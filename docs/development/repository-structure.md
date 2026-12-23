@@ -43,14 +43,17 @@ apps/api/
 │  ├─ app.module.ts         корневой модуль
 │  ├─ app.setup.ts          общая настройка приложения, CORS, Helmet, CSRF и body limits
 │  ├─ instrument.ts         ранняя инициализация Sentry
+│  ├─ auth/                 регистрация, подтверждение email и Argon2id
 │  ├─ config/               env schema, пути .env, CORS
 │  ├─ common/
 │  │  ├─ errors/            Problem Details и глобальный фильтр
 │  │  ├─ http/              requestId и контекст запроса
 │  │  ├─ logging/           конфигурация pino
+│  │  ├─ rate-limit/        Redis fixed-window лимитер
 │  │  └─ security/          CSRF, cookie и security-заголовки
 │  ├─ health/               health endpoints и indicators
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
+│  ├─ mail/                 SMTP-отправка писем подтверждения
 │  ├─ database/             Drizzle-схема данных
 │  ├─ openapi/              загрузка спецификации и Swagger UI
 │  ├─ queue/                BullMQ producer и очереди
@@ -72,7 +75,10 @@ apps/api/
 Текущие endpoints:
 
 - `GET /api/v1/health/live`;
-- `GET /api/v1/health/ready`.
+- `GET /api/v1/health/ready`;
+- `POST /api/v1/auth/register`;
+- `POST /api/v1/auth/email/verify`;
+- `POST /api/v1/auth/email/resend`.
 
 Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
 
@@ -84,8 +90,11 @@ apps/api/
 apps/web/
 ├─ src/
 │  ├─ main.tsx              точка входа
-│  ├─ App.tsx               стартовая страница
-│  ├─ index.css             базовые стили
+│  ├─ App.tsx               маршруты SPA
+│  ├─ api.ts                обёртка над fetch и Problem Details
+│  ├─ components/           Layout и форма повторной отправки
+│  ├─ pages/                главная, регистрация, подтверждение email
+│  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
 ├─ vite.config.ts           dev-сервер и proxy /api
@@ -93,7 +102,7 @@ apps/web/
 └─ package.json
 ```
 
-Текущая страница проверяет доступность API и показывает статус подключения.
+Реализованы маршруты `/`, `/register` и `/verify-email`. Главная проверяет доступность API и показывает статус подключения.
 
 ## 4. `packages/shared`
 
@@ -155,7 +164,8 @@ docs/
 │  ├─ 0007-api-conventions-and-openapi.md
 │  ├─ 0008-bullmq-worker.md
 │  ├─ 0009-docker-stack-and-images.md
-│  └─ 0010-security-headers-csrf-https.md
+│  ├─ 0010-security-headers-csrf-https.md
+│  └─ 0011-registration-email-verification.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -164,6 +174,7 @@ docs/
 │  ├─ backend.md
 │  ├─ api-conventions.md
 │  ├─ queues.md
+│  ├─ auth.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

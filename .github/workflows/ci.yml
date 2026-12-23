@@ -67,6 +67,11 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Apply database migrations
+        run: pnpm --filter @authority/api db:migrate
+        env:
+          DATABASE_URL: postgresql://authority:authority_dev_password@localhost:5432/authority
+
       - name: Tests
         run: pnpm test
 

@@ -81,6 +81,8 @@ pnpm dev
 pnpm worker:dev
 ```
 
+Регистрация доступна на `http://localhost:5173/register`. Письма подтверждения в локальной среде попадают в Mailpit: `http://localhost:8025`.
+
 Команда `pnpm dev`:
 
 1. собирает `packages/shared`;

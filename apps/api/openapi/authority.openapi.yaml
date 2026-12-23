@@ -141,7 +141,7 @@ paths:
       tags: [Auth]
       summary: Регистрация по email и паролю
       operationId: register
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       parameters:
         - $ref: '#/components/parameters/RequestIdHeader'
@@ -170,7 +170,7 @@ paths:
       tags: [Auth]
       summary: Подтверждение email
       operationId: verifyEmail
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       requestBody:
         required: true
@@ -181,6 +181,27 @@ paths:
       responses:
         '204':
           description: Email подтверждён.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/email/resend:
+    post:
+      tags: [Auth]
+      summary: Повторная отправка письма подтверждения
+      operationId: resendEmailVerification
+      x-authority-implementation-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '204':
+          description: Письмо отправлено, если аккаунт существует и email ещё не подтверждён.
         '400':
           $ref: '#/components/responses/BadRequest'
         '429':
@@ -1247,17 +1268,17 @@ components:
           minLength: 2
           maxLength: 100
         avatarUrl:
-          type: string
+          type: [string, 'null']
           format: uri
         globalRole:
           $ref: '#/components/schemas/UserRole'
         status:
           $ref: '#/components/schemas/UserStatus'
         emailVerifiedAt:
-          type: string
+          type: [string, 'null']
           format: date-time
         lastLoginAt:
-          type: string
+          type: [string, 'null']
           format: date-time
         createdAt:
           type: string
@@ -1317,6 +1338,14 @@ components:
         token:
           type: string
           minLength: 16
+    EmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
     PasswordForgotRequest:
       type: object
       required: [email]

@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 
+import { AuthModule } from './auth/auth.module';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
 import { createLoggerParams } from './common/logging/logger.config';
 import { appConfigOptions } from './config/config.options';
@@ -21,6 +22,7 @@ import { QueueModule } from './queue/queue.module';
     }),
     InfrastructureModule,
     QueueModule,
+    AuthModule,
     HealthModule,
   ],
   providers: [

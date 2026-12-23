@@ -58,7 +58,15 @@ export const envSchema = z.object({
   API_PORT: port.default(3000),
   WEB_ORIGIN: originList,
   COOKIE_SECURE: booleanString('true'),
+  TRUST_PROXY: booleanString('false'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  AUTH_RATE_LIMIT_REGISTER_PER_HOUR: z.coerce.number().int().positive().default(20),
+  AUTH_RATE_LIMIT_RESEND_PER_HOUR: z.coerce.number().int().positive().default(5),
+  EMAIL_VERIFICATION_TTL_MINUTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(24 * 60),
 
   DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
   REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),

@@ -8,7 +8,8 @@ process.env.NODE_ENV = 'test';
 process.env.API_PORT = '3001';
 process.env.WEB_ORIGIN = 'http://localhost:5173';
 process.env.COOKIE_SECURE = 'false';
-process.env.LOG_LEVEL = 'silent';
+process.env.AUTH_RATE_LIMIT_REGISTER_PER_HOUR = '1000';
+process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL ?? 'silent';
 process.env.DATABASE_URL ??=
   'postgresql://authority:authority_dev_password@localhost:5432/authority';
 process.env.REDIS_URL ??= 'redis://localhost:6379';

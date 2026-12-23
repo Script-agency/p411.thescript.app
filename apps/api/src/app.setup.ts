@@ -24,6 +24,10 @@ export function configureApp(app: INestApplication, config: ConfigService<Env, t
 
   expressInstance.disable('x-powered-by');
 
+  if (config.get('TRUST_PROXY', { infer: true })) {
+    expressInstance.set('trust proxy', 1);
+  }
+
   app.use(
     helmet({
       contentSecurityPolicy: {

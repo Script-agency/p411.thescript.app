@@ -50,6 +50,8 @@ pnpm stage:up
 | API | http://localhost:3000/api/v1 |
 | Swagger UI | http://localhost:8080/api/docs |
 | OpenAPI JSON | http://localhost:8080/api/docs-json |
+| Регистрация | http://localhost:8080/register |
+| Mailpit | http://localhost:8025 |
 | HTTPS (профиль `stage`) | `https://localhost:8443` при локальной настройке; HTTP редиректит на HTTPS |
 | PostgreSQL | `localhost:55432` в текущем локальном `.env` |
 | Redis | `localhost:56379` в текущем локальном `.env` |

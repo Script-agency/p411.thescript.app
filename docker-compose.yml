@@ -5,6 +5,7 @@ x-app-environment: &app-environment
   API_PORT: '3000'
   WEB_ORIGIN: ${WEB_ORIGIN_DOCKER:-http://localhost:8080}
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  TRUST_PROXY: 'true'
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DATABASE_URL: postgresql://${POSTGRES_USER:-authority}:${POSTGRES_PASSWORD:-authority_dev_password}@postgres:5432/${POSTGRES_DB:-authority}
   REDIS_URL: redis://redis:6379

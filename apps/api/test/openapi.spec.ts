@@ -19,6 +19,9 @@ describe('OpenAPI contract', () => {
       expect.arrayContaining([
         '/api/v1/health/live',
         '/api/v1/health/ready',
+        '/api/v1/auth/register',
+        '/api/v1/auth/email/verify',
+        '/api/v1/auth/email/resend',
         '/api/v1/auth/login',
         '/api/v1/auth/refresh',
         '/api/v1/me',
@@ -31,6 +34,18 @@ describe('OpenAPI contract', () => {
     );
 
     expect(document.paths['/api/v1/health/live']?.get?.description).toBeDefined();
+
+    for (const path of [
+      '/api/v1/auth/register',
+      '/api/v1/auth/email/verify',
+      '/api/v1/auth/email/resend',
+    ]) {
+      expect(
+        (document.paths[path]?.post as Record<string, unknown> | undefined)?.[
+          'x-authority-implementation-status'
+        ],
+      ).toBe('implemented');
+    }
   });
 
   it('includes security, errors, pagination, idempotency and SSE contracts', () => {
