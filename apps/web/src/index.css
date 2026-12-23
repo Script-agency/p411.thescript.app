@@ -884,6 +884,26 @@ textarea:focus {
   gap: 14px;
 }
 
+.markdown-editor-component {
+  display: grid;
+  gap: 12px;
+}
+
+.markdown-editor-layout {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.markdown-editor-layout--editor,
+.markdown-editor-layout--preview {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.markdown-editor-layout--split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .markdown-editor-head {
   display: flex;
   align-items: center;
@@ -917,10 +937,6 @@ textarea:focus {
 .markdown-tabs button.is-active {
   background: rgba(125, 149, 255, 0.18);
   color: #ffffff;
-}
-
-.entry-editor--preview .markdown-toolbar {
-  display: none;
 }
 
 .markdown-toolbar {
@@ -1036,6 +1052,12 @@ textarea:focus {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .markdown-editor-layout--split {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 820px) {

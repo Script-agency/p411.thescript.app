@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
@@ -10,7 +10,7 @@ import {
   type EntryType,
 } from '../api';
 import { ENTRY_TYPE_LABELS } from './entry-ui';
-import { MarkdownPreview } from './MarkdownPreview';
+import { MarkdownEditor } from './MarkdownEditor';
 
 export type EntryFormValues = {
   type: EntryType;
@@ -85,10 +85,8 @@ export function EntryEditorForm({
   const [tagSuggestions, setTagSuggestions] = useState<EntryTag[]>([]);
   const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'editor' | 'preview'>('editor');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -170,39 +168,6 @@ export function EntryEditorForm({
     setTags((current) => current.filter((item) => item !== tag));
   }
 
-  function applyWrap(prefix: string, suffix: string, placeholder: string): void {
-    const textarea = bodyRef.current;
-
-    if (!textarea) {
-      return;
-    }
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = bodyMd.slice(start, end) || placeholder;
-    const next = `${bodyMd.slice(0, start)}${prefix}${selected}${suffix}${bodyMd.slice(end)}`;
-
-    setBodyMd(next);
-    window.requestAnimationFrame(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
-    });
-  }
-
-  function insertBlock(block: string): void {
-    const textarea = bodyRef.current;
-    const start = textarea?.selectionStart ?? bodyMd.length;
-    const end = textarea?.selectionEnd ?? bodyMd.length;
-    const next = `${bodyMd.slice(0, start)}${block}${bodyMd.slice(end)}`;
-
-    setBodyMd(next);
-    window.requestAnimationFrame(() => {
-      textarea?.focus();
-      const position = start + block.length;
-      textarea?.setSelectionRange(position, position);
-    });
-  }
-
   async function submit(publish: boolean): Promise<void> {
     if (saving) {
       return;
@@ -254,7 +219,7 @@ export function EntryEditorForm({
 
   return (
     <form
-      className={`entry-editor entry-editor--${viewMode}`}
+      className="entry-editor"
       onSubmit={(event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         void submit(false);
@@ -404,82 +369,7 @@ export function EntryEditorForm({
         </div>
       </div>
 
-      <div className="markdown-editor-head">
-        <span className="field-label">Содержимое</span>
-        <div className="markdown-tabs" role="tablist" aria-label="Режим редактора">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === 'editor'}
-            className={viewMode === 'editor' ? 'is-active' : ''}
-            onClick={() => setViewMode('editor')}
-          >
-            Редактор
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === 'preview'}
-            className={viewMode === 'preview' ? 'is-active' : ''}
-            onClick={() => setViewMode('preview')}
-          >
-            Предпросмотр
-          </button>
-        </div>
-      </div>
-
-      <div className="markdown-toolbar" aria-label="Форматирование Markdown">
-        <button type="button" onClick={() => applyWrap('## ', '', 'Заголовок')}>
-          H2
-        </button>
-        <button type="button" onClick={() => applyWrap('**', '**', 'жирный текст')}>
-          B
-        </button>
-        <button type="button" onClick={() => applyWrap('*', '*', 'курсив')}>
-          I
-        </button>
-        <button type="button" onClick={() => applyWrap('`', '`', 'код')}>
-          Код
-        </button>
-        <button type="button" onClick={() => applyWrap('```\n', '\n```', 'код')}>
-          Блок кода
-        </button>
-        <button type="button" onClick={() => applyWrap('[', '](https://)', 'ссылка')}>
-          Ссылка
-        </button>
-        <button type="button" onClick={() => applyWrap('![', '](https://)', 'изображение')}>
-          Изображение
-        </button>
-        <button type="button" onClick={() => applyWrap('> ', '', 'цитата')}>
-          Цитата
-        </button>
-        <button type="button" onClick={() => applyWrap('- ', '', 'пункт')}>
-          Список
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            insertBlock('\n| Колонка 1 | Колонка 2 |\n| --- | --- |\n| Значение | Значение |\n')
-          }
-        >
-          Таблица
-        </button>
-      </div>
-
-      {viewMode === 'editor' ? (
-        <textarea
-          ref={bodyRef}
-          className="markdown-editor"
-          value={bodyMd}
-          onChange={(event) => setBodyMd(event.target.value)}
-          rows={18}
-          placeholder="Напишите статью или вставьте код в Markdown..."
-        />
-      ) : (
-        <div className="markdown-preview-shell">
-          <MarkdownPreview markdown={bodyMd} />
-        </div>
-      )}
+      <MarkdownEditor value={bodyMd} onChange={setBodyMd} />
 
       <div className="entry-actions">
         <button className="button" type="submit" disabled={saving}>

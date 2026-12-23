@@ -69,6 +69,7 @@ docs/
     0018-my-entries-and-basic-editor.md
     0019-categories-and-tags.md
     0020-entry-editor-and-safe-markdown-preview.md
+    0021-markdown-editor-modes-and-hotkeys.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
