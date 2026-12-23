@@ -17,7 +17,13 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import type { Env } from '../config/env.schema';
-import { emailVerificationTokens, refreshSessions, users, type User } from '../database/schema';
+import {
+  emailVerificationTokens,
+  passwordResetTokens,
+  refreshSessions,
+  users,
+  type User,
+} from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
 import { MailService } from '../mail/mail.service';
 import { createVerificationToken, hashToken } from './auth.tokens';
@@ -289,6 +295,114 @@ export class AuthService {
     await this.sendVerificationEmail(user, verification.token);
   }
 
+  async requestPasswordReset(rawEmail: string): Promise<void> {
+    const email = normalizeEmail(rawEmail);
+    const forgotLimit = this.config.get('AUTH_RATE_LIMIT_PASSWORD_FORGOT_PER_HOUR', {
+      infer: true,
+    });
+    const limit = await this.rateLimit.consume(
+      `password-forgot:${hashToken(email)}`,
+      forgotLimit,
+      60 * 60,
+    );
+
+    if (!limit.allowed) {
+      throw rateLimited();
+    }
+
+    const [user] = await this.db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+      })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`)
+      .limit(1);
+
+    if (!user) {
+      return;
+    }
+
+    const ttlMinutes = this.config.get('PASSWORD_RESET_TTL_MINUTES', { infer: true });
+    const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
+    const reset = createVerificationToken();
+
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
+
+      await transaction.insert(passwordResetTokens).values({
+        userId: user.id,
+        tokenHash: reset.tokenHash,
+        expiresAt,
+      });
+    });
+
+    await this.sendPasswordResetEmail(user, reset.token);
+  }
+
+  async resetPassword(rawToken: string, newPassword: string, ip: string): Promise<void> {
+    const resetLimit = this.config.get('AUTH_RATE_LIMIT_PASSWORD_RESET_PER_HOUR', {
+      infer: true,
+    });
+    const limit = await this.rateLimit.consume(`password-reset:${ip}`, resetLimit, 60 * 60);
+
+    if (!limit.allowed) {
+      throw rateLimited();
+    }
+
+    const now = new Date();
+    const passwordHash = await this.passwords.hash(newPassword);
+    const tokenHash = hashToken(rawToken);
+
+    await this.db.transaction(async (transaction) => {
+      const [token] = await transaction
+        .select()
+        .from(passwordResetTokens)
+        .where(eq(passwordResetTokens.tokenHash, tokenHash))
+        .limit(1)
+        .for('update');
+
+      if (!token || token.usedAt || token.expiresAt <= now) {
+        throw new BadRequestException({
+          code: 'PASSWORD_RESET_TOKEN_INVALID',
+          detail: 'Password reset token is invalid or expired',
+        });
+      }
+
+      const [updatedUser] = await transaction
+        .update(users)
+        .set({
+          passwordHash,
+          updatedAt: now,
+        })
+        .where(eq(users.id, token.userId))
+        .returning({ id: users.id });
+
+      if (!updatedUser) {
+        throw new BadRequestException({
+          code: 'PASSWORD_RESET_TOKEN_INVALID',
+          detail: 'Password reset token is invalid or expired',
+        });
+      }
+
+      await transaction
+        .update(passwordResetTokens)
+        .set({ usedAt: now })
+        .where(
+          and(eq(passwordResetTokens.userId, token.userId), isNull(passwordResetTokens.usedAt)),
+        );
+
+      await transaction
+        .update(refreshSessions)
+        .set({ revokedAt: now })
+        .where(and(eq(refreshSessions.userId, token.userId), isNull(refreshSessions.revokedAt)));
+    });
+  }
+
   async login(dto: LoginDto, ip: string, userAgent: string | null): Promise<SessionResult> {
     const email = normalizeEmail(dto.email);
     const [record] = await this.db
@@ -495,6 +609,27 @@ export class AuthService {
       sub: userId,
       sid: sessionId,
     } satisfies AccessTokenPayload);
+  }
+
+  private async sendPasswordResetEmail(
+    user: Pick<PublicUser, 'id' | 'email' | 'displayName'>,
+    token: string,
+  ): Promise<void> {
+    try {
+      await this.mail.sendPasswordResetEmail({
+        to: user.email,
+        displayName: user.displayName,
+        token,
+      });
+    } catch (error) {
+      this.logger.error(
+        {
+          userId: user.id,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Failed to send password reset email',
+      );
+    }
   }
 
   private async sendVerificationEmail(user: PublicUser, token: string): Promise<void> {

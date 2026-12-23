@@ -19,6 +19,7 @@
 | Поднять весь стек в Docker | [Docker-развёртывание](operations/docker.md) |
 | Понять регистрацию и подтверждение email | [Регистрация и подтверждение email](development/auth.md) |
 | Понять вход, сессии и refresh | [Вход и сессии](development/sessions.md) |
+| Понять восстановление пароля | [Восстановление пароля](development/password-reset.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -53,6 +54,7 @@ docs/
     0010-security-headers-csrf-https.md
     0011-registration-email-verification.md
     0012-stateless-access-and-rotating-refresh.md
+    0013-password-reset-and-session-revocation.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -61,6 +63,7 @@ docs/
     queues.md                BullMQ, worker, retries, DLQ и метрики
     auth.md                  регистрация, подтверждение email и rate limit
     sessions.md              вход, access/refresh, ротация и logout
+    password-reset.md        forgot/reset, TTL, отзыв сессий
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

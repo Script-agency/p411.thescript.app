@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiError } from '../api';
 import { useAuth } from '../auth/AuthContext';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { status, login } = useAuth();
+  const resetSuccess = searchParams.get('reset') === 'success';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -69,6 +71,10 @@ export function LoginPage() {
           Введите email и пароль. Access-токен живёт 15 минут, сессия продлевается автоматически.
         </p>
 
+        {resetSuccess ? (
+          <p className="alert alert--success">Пароль изменён. Войдите с новым паролем.</p>
+        ) : null}
+
         <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
           <label>
             <span>Email</span>
@@ -97,6 +103,12 @@ export function LoginPage() {
               placeholder="Ваш пароль"
             />
           </label>
+
+          <p className="muted">
+            <Link className="text-link" to="/forgot-password">
+              Забыли пароль?
+            </Link>
+          </p>
 
           {error ? <p className="alert alert--error">{error}</p> : null}
 

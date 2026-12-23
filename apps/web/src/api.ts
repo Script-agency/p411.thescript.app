@@ -46,6 +46,10 @@ function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
+export function clearAccessToken(): void {
+  accessToken = null;
+}
+
 function readCookie(name: string): string | null {
   const prefix = `${name}=`;
   const cookie = document.cookie.split('; ').find((value) => value.startsWith(prefix));
@@ -107,6 +111,12 @@ async function rawRequest<T>(
     return undefined as T;
   }
 
+  const contentType = response.headers.get('content-type');
+
+  if (!contentType?.includes('application/json')) {
+    return undefined as T;
+  }
+
   return (await response.json()) as T;
 }
 
@@ -122,6 +132,32 @@ export async function login(email: string, password: string): Promise<AuthRespon
 
   setAccessToken(response.accessToken);
   return response;
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await rawRequest<void>(
+    '/auth/password/forgot',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    },
+    null,
+  );
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  try {
+    await rawRequest<void>(
+      '/auth/password/reset',
+      {
+        method: 'POST',
+        body: JSON.stringify({ token, newPassword }),
+      },
+      null,
+    );
+  } finally {
+    clearAccessToken();
+  }
 }
 
 export async function refreshSession(): Promise<AuthResponse | null> {

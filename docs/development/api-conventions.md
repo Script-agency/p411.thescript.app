@@ -46,6 +46,7 @@
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 400 | Ошибка DTO или бизнес-валидации |
 | `EMAIL_VERIFICATION_TOKEN_INVALID` | 400 | Токен подтверждения email недействителен или истёк |
+| `PASSWORD_RESET_TOKEN_INVALID` | 400 | Токен сброса пароля недействителен или истёк |
 | `INVALID_CREDENTIALS` | 401 | Неверный email или пароль |
 | `INVALID_REFRESH_TOKEN` | 401 | Refresh-токен отсутствует, недействителен или просрочен |
 | `REFRESH_TOKEN_REUSED` | 401 | Обнаружено повторное использование старого refresh-токена |

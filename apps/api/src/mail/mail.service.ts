@@ -11,6 +11,12 @@ export interface VerificationEmailPayload {
   token: string;
 }
 
+export interface PasswordResetEmailPayload {
+  to: string;
+  displayName: string;
+  token: string;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -69,5 +75,32 @@ export class MailService implements OnModuleDestroy {
     });
 
     this.logger.info({ messageId: result.messageId }, 'Verification email sent');
+  }
+
+  async sendPasswordResetEmail(payload: PasswordResetEmailPayload): Promise<void> {
+    const link = new URL('/reset-password', this.webOrigin);
+    link.searchParams.set('token', payload.token);
+
+    const result = await this.transporter.sendMail({
+      from: this.from,
+      to: payload.to,
+      subject: 'Сброс пароля — Authority',
+      text: [
+        `Здравствуйте, ${payload.displayName}!`,
+        '',
+        'Чтобы установить новый пароль, перейдите по ссылке:',
+        link.toString(),
+        '',
+        'Ссылка одноразовая и ограничена по сроку действия. Если вы не запрашивали сброс, проигнорируйте письмо.',
+      ].join('\n'),
+      html: [
+        `<p>Здравствуйте, ${escapeHtml(payload.displayName)}!</p>`,
+        '<p>Чтобы установить новый пароль, перейдите по ссылке:</p>',
+        `<p><a href="${link.toString()}">Установить новый пароль</a></p>`,
+        '<p>Ссылка одноразовая и ограничена по сроку действия. Если вы не запрашивали сброс, проигнорируйте письмо.</p>',
+      ].join(''),
+    });
+
+    this.logger.info({ messageId: result.messageId }, 'Password reset email sent');
   }
 }

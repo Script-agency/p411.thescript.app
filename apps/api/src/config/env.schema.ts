@@ -67,6 +67,9 @@ export const envSchema = z.object({
     .int()
     .positive()
     .default(24 * 60),
+  AUTH_RATE_LIMIT_PASSWORD_FORGOT_PER_HOUR: z.coerce.number().int().positive().default(5),
+  AUTH_RATE_LIMIT_PASSWORD_RESET_PER_HOUR: z.coerce.number().int().positive().default(20),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ACCESS_TTL_SECONDS: z.coerce
     .number()

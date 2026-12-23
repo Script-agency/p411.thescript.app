@@ -312,7 +312,7 @@ paths:
       summary: Запрос восстановления пароля
       description: Ответ одинаков для существующего и несуществующего email.
       operationId: requestPasswordReset
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       requestBody:
         required: true
@@ -333,7 +333,7 @@ paths:
       tags: [Auth]
       summary: Установка нового пароля
       operationId: resetPassword
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       requestBody:
         required: true

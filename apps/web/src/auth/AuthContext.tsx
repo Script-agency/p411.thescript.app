@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import {
+  clearAccessToken,
   login as loginRequest,
   logout as logoutRequest,
   logoutAll as logoutAllRequest,
@@ -16,6 +17,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
+  clearSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -65,8 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous');
   }
 
+  function clearSession(): void {
+    clearAccessToken();
+    setUser(null);
+    setStatus('anonymous');
+  }
+
   return (
-    <AuthContext.Provider value={{ user, status, login, logout, logoutAll }}>
+    <AuthContext.Provider value={{ user, status, login, logout, logoutAll, clearSession }}>
       {children}
     </AuthContext.Provider>
   );

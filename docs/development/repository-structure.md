@@ -43,7 +43,7 @@ apps/api/
 │  ├─ app.module.ts         корневой модуль
 │  ├─ app.setup.ts          общая настройка приложения, CORS, Helmet, CSRF и body limits
 │  ├─ instrument.ts         ранняя инициализация Sentry
-│  ├─ auth/                 регистрация, сессии, Argon2id, JWT и guard
+│  ├─ auth/                 регистрация, сессии, сброс пароля, JWT и guard
 │  ├─ config/               env schema, пути .env, CORS
 │  ├─ common/
 │  │  ├─ errors/            Problem Details и глобальный фильтр
@@ -83,6 +83,8 @@ apps/api/
 - `POST /api/v1/auth/refresh`;
 - `POST /api/v1/auth/logout`;
 - `POST /api/v1/auth/logout-all`;
+- `POST /api/v1/auth/password/forgot`;
+- `POST /api/v1/auth/password/reset`;
 - `GET /api/v1/me`.
 
 Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
@@ -99,7 +101,7 @@ apps/web/
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, вход, регистрация, профиль, подтверждение
+│  ├─ pages/                главная, вход, регистрация, профиль, forgot/reset
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -172,7 +174,8 @@ docs/
 │  ├─ 0009-docker-stack-and-images.md
 │  ├─ 0010-security-headers-csrf-https.md
 │  ├─ 0011-registration-email-verification.md
-│  └─ 0012-stateless-access-and-rotating-refresh.md
+│  ├─ 0012-stateless-access-and-rotating-refresh.md
+│  └─ 0013-password-reset-and-session-revocation.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -183,6 +186,7 @@ docs/
 │  ├─ queues.md
 │  ├─ auth.md
 │  ├─ sessions.md
+│  ├─ password-reset.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

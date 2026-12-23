@@ -20,6 +20,8 @@ import type { Env } from '../config/env.schema';
 import { AuthService, type RegisterResult } from './auth.service';
 import type { AuthResponse, AuthenticatedRequest } from './auth.types';
 import { LoginDto } from './dto/login.dto';
+import { PasswordForgotDto } from './dto/password-forgot.dto';
+import { PasswordResetDto } from './dto/password-reset.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { TokenDto } from './dto/token.dto';
@@ -47,6 +49,23 @@ export class AuthController {
   @HttpCode(204)
   async resendVerification(@Body() dto: ResendVerificationDto): Promise<void> {
     await this.authService.resendVerification(dto.email);
+  }
+
+  @Post('password/forgot')
+  @HttpCode(202)
+  async requestPasswordReset(@Body() dto: PasswordForgotDto): Promise<void> {
+    await this.authService.requestPasswordReset(dto.email);
+  }
+
+  @Post('password/reset')
+  @HttpCode(204)
+  async resetPassword(
+    @Body() dto: PasswordResetDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await this.authService.resetPassword(dto.token, dto.newPassword, request.ip ?? 'unknown');
+    this.clearRefreshCookie(response);
   }
 
   @Post('login')
