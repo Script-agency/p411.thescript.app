@@ -104,8 +104,9 @@ apps/api/
 - `GET/PATCH/DELETE /api/v1/entries/{id}`;
 - `POST /api/v1/entries/{id}/publish`;
 - `POST /api/v1/entries/{id}/restore`;
-- `POST /api/v1/entries/{id}/attachments`;
+- `GET/POST /api/v1/entries/{id}/attachments`;
 - `GET /api/v1/attachments/{id}`;
+- `GET /api/v1/attachments/{id}/link`;
 - `GET /api/v1/attachments/{id}/content`;
 - `GET/POST /api/v1/entries/{id}/comments`;
 - `PATCH/DELETE /api/v1/comments/{id}`;
@@ -132,7 +133,7 @@ apps/web/
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
 │  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, создание, страница и редактор записи
-│  ├─ entries/              статусы, карточка, автор, фильтры, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
+│  ├─ entries/              статусы, карточка, автор, фильтры, вложения, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
 │  ├─ search/               глобальный поиск, подсказки, debounce, карточка результата и URL-состояние
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
@@ -227,7 +228,8 @@ docs/
 │  ├─ 0030-search-outbox-sync.md
 │  ├─ 0031-search-api.md
 │  ├─ 0032-search-autocomplete.md
-│  └─ 0033-search-ui.md
+│  ├─ 0033-search-ui.md
+│  └─ 0034-attachments-ui.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -256,6 +258,7 @@ docs/
 │  ├─ search-api.md
 │  ├─ search-suggest.md
 │  ├─ search-ui.md
+│  ├─ attachments-ui.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

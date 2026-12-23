@@ -773,6 +773,33 @@ paths:
           $ref: '#/components/responses/Gone'
 
   /api/v1/entries/{id}/attachments:
+    get:
+      tags: [Entries]
+      summary: Список вложений записи
+      operationId: listEntryAttachments
+      x-authority-implementation-status: implemented
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Вложения, доступные текущему пользователю.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Attachment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     post:
       tags: [Entries]
       summary: Загрузка вложения
@@ -811,6 +838,33 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/attachments/{id}/link:
+    get:
+      tags: [Entries]
+      summary: Получение подписанной ссылки на вложение в JSON
+      operationId: getAttachmentLink
+      x-authority-implementation-status: implemented
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '200':
+          description: Подписанная ссылка с ограниченным сроком.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 

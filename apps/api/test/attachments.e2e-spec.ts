@@ -283,6 +283,62 @@ describe('Attachments security (e2e)', () => {
     expect(foreign.status).toBe(403);
   });
 
+  it('lists attachments according to entry visibility and scan status', async () => {
+    const author = await createUser('attachment-list-author');
+    const entryId = await createEntry(author);
+    const uploaded = await upload(author, entryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(uploaded.status).toBe(201);
+    const attachmentId = uploaded.body.id as string;
+
+    const authorList = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${entryId}/attachments`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorList.status).toBe(200);
+    expect(authorList.body.items).toHaveLength(1);
+    expect(authorList.body.items[0]).toMatchObject({
+      id: attachmentId,
+      scanStatus: 'pending',
+    });
+
+    const draftGuest = await request(app.getHttpServer()).get(
+      `/api/v1/entries/${entryId}/attachments`,
+    );
+    expect(draftGuest.status).toBe(404);
+
+    const draftLink = await request(app.getHttpServer()).get(
+      `/api/v1/attachments/${attachmentId}/link`,
+    );
+    expect(draftLink.status).toBe(404);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entryId}/publish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+
+    const pendingGuest = await request(app.getHttpServer()).get(
+      `/api/v1/entries/${entryId}/attachments`,
+    );
+    expect(pendingGuest.status).toBe(200);
+    expect(pendingGuest.body.items).toEqual([]);
+
+    await db
+      .update(attachments)
+      .set({ scanStatus: 'clean' })
+      .where(eq(attachments.id, attachmentId));
+
+    const cleanGuest = await request(app.getHttpServer()).get(
+      `/api/v1/entries/${entryId}/attachments`,
+    );
+    expect(cleanGuest.status).toBe(200);
+    expect(cleanGuest.body.items).toHaveLength(1);
+    expect(cleanGuest.body.items[0].id).toBe(attachmentId);
+
+    const cleanLink = await request(app.getHttpServer()).get(
+      `/api/v1/attachments/${attachmentId}/link`,
+    );
+    expect(cleanLink.status).toBe(200);
+    expect(cleanLink.body.url).toContain(`/api/v1/attachments/${attachmentId}/content?`);
+  });
+
   it('serves only clean attachments through short signed links', async () => {
     const author = await createUser('attachment-download-author');
     const entryId = await createEntry(author);

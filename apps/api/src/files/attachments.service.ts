@@ -13,7 +13,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Readable } from 'node:stream';
 
@@ -191,6 +191,32 @@ export class AttachmentsService {
     }
 
     return this.serialize(created);
+  }
+
+  async list(actor: EntryActor | null, entryId: string): Promise<{ items: AttachmentResponse[] }> {
+    const entry = await this.findEntry(entryId);
+
+    if (!entry || !canViewEntry(entry, actor)) {
+      throw new NotFoundException({
+        code: 'ENTRY_NOT_FOUND',
+        detail: 'Entry not found',
+      });
+    }
+
+    const canManage = actor ? canManageEntry(entry, actor) : false;
+    const conditions = [eq(attachments.entryId, entryId)];
+
+    if (!canManage) {
+      conditions.push(eq(attachments.scanStatus, 'clean'));
+    }
+
+    const rows = await this.db
+      .select()
+      .from(attachments)
+      .where(and(...conditions))
+      .orderBy(desc(attachments.createdAt));
+
+    return { items: rows.map((row) => this.serialize(row)) };
   }
 
   async createSignedUrl(attachmentId: string, actor: EntryActor | null): Promise<string> {

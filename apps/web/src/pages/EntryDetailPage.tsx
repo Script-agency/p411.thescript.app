@@ -10,6 +10,7 @@ import {
   type EntryRecord,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { AttachmentsSection } from '../entries/AttachmentsSection';
 import { CommentsSection } from '../entries/CommentsSection';
 import { CopyTextButton } from '../entries/CopyTextButton';
 import { EntryAuthor } from '../entries/EntryAuthor';
@@ -164,6 +165,9 @@ export function EntryDetailPage() {
     (isAuthor ||
       (user.globalRole === 'admin' && entry.roomId === null && entry.status !== 'draft')),
   );
+  const canUploadAttachments = Boolean(
+    canManage && entry.status !== 'deleted' && entry.deletedAt === null,
+  );
   const canPublish = Boolean(isAuthor && entry.status === 'draft' && entry.deletedAt === null);
   const canRestore = canManage && entry.status === 'deleted' && canRestoreEntry(entry);
   const canModerateComments = Boolean(
@@ -249,6 +253,8 @@ export function EntryDetailPage() {
             <div className="entry-markdown">
               <MarkdownPreview markdown={entry.bodyMd} />
             </div>
+
+            <AttachmentsSection entryId={entry.id} canUpload={canUploadAttachments} />
 
             <section className="entry-ai-placeholder" aria-labelledby="entry-ai-title">
               <div>

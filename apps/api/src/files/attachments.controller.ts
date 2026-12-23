@@ -33,6 +33,22 @@ function contentDisposition(fileName: string): string {
 export class AttachmentsController {
   constructor(private readonly attachments: AttachmentsService) {}
 
+  @OptionalAuth()
+  @Get('entries/:id/attachments')
+  list(
+    @Param('id', new ParseUUIDPipe()) entryId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<{ items: AttachmentResponse[] }> {
+    const actor = request.auth
+      ? {
+          id: request.auth.user.id,
+          globalRole: request.auth.user.globalRole,
+        }
+      : null;
+
+    return this.attachments.list(actor, entryId);
+  }
+
   @Post('entries/:id/attachments')
   @HttpCode(201)
   @UseInterceptors(
@@ -50,6 +66,23 @@ export class AttachmentsController {
     @Req() request: AuthenticatedRequest,
   ): Promise<AttachmentResponse> {
     return this.attachments.upload(this.requireActor(request), entryId, file, idempotencyKey);
+  }
+
+  @OptionalAuth()
+  @Get('attachments/:id/link')
+  async link(
+    @Param('id', new ParseUUIDPipe()) attachmentId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<{ url: string }> {
+    const actor = request.auth
+      ? {
+          id: request.auth.user.id,
+          globalRole: request.auth.user.globalRole,
+        }
+      : null;
+    const url = await this.attachments.createSignedUrl(attachmentId, actor);
+
+    return { url };
   }
 
   @OptionalAuth()

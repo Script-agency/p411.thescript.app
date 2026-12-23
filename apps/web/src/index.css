@@ -1146,6 +1146,116 @@ textarea:focus {
   width: 100%;
 }
 
+.attachments-section {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.attachments-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.attachments-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.attachment-dropzone {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px dashed rgba(125, 149, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(125, 149, 255, 0.05);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.attachment-dropzone.is-dragging {
+  border-color: rgba(125, 149, 255, 0.9);
+  background: rgba(125, 149, 255, 0.14);
+}
+
+.attachment-dropzone p {
+  margin: 0;
+}
+
+.attachment-upload-state {
+  display: grid;
+  gap: 6px;
+  color: #c6cee0;
+  font-size: 0.85rem;
+}
+
+.attachment-upload-state progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #7d95ff;
+}
+
+.attachment-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachment-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.attachment-item-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.attachment-name {
+  color: #f2f5ff;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.attachment-status {
+  font-size: 0.78rem;
+}
+
+.attachment-status--pending {
+  color: #f2c94c;
+}
+
+.attachment-status--clean {
+  color: #7ee2a8;
+}
+
+.attachment-status--infected,
+.attachment-status--failed {
+  color: #ff8a8a;
+}
+
+.attachment-item--infected,
+.attachment-item--failed {
+  border-color: rgba(255, 138, 138, 0.35);
+}
+
 .entry-ai-placeholder {
   display: flex;
   align-items: center;
@@ -1962,6 +2072,9 @@ textarea:focus {
 :root[data-theme='light'] .markdown-preview-shell,
 :root[data-theme='light'] .search-result-card,
 :root[data-theme='light'] .global-search-suggestions,
+:root[data-theme='light'] .attachments-section,
+:root[data-theme='light'] .attachment-item,
+:root[data-theme='light'] .attachment-dropzone,
 :root[data-theme='light'] .tag,
 :root[data-theme='light'] .filter-chip {
   border-color: rgba(15, 23, 42, 0.1);
@@ -2017,6 +2130,27 @@ textarea:focus {
 :root[data-theme='light'] .global-search-suggestion-type,
 :root[data-theme='light'] .global-search-status {
   color: #64748b;
+}
+
+:root[data-theme='light'] .attachment-name {
+  color: #0f172a;
+}
+
+:root[data-theme='light'] .attachment-upload-state {
+  color: #475569;
+}
+
+:root[data-theme='light'] .attachment-status--pending {
+  color: #b45309;
+}
+
+:root[data-theme='light'] .attachment-status--clean {
+  color: #047857;
+}
+
+:root[data-theme='light'] .attachment-status--infected,
+:root[data-theme='light'] .attachment-status--failed {
+  color: #b91c1c;
 }
 
 :root[data-theme='light'] .entry-author-name,

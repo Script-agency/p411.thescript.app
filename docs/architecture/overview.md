@@ -53,7 +53,7 @@ Authority — веб-платформа обмена знаниями для к�
 | Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема, аватар в S3, смена пароля и настройки |
 | Записи | `apps/api/src/entries`, `apps/web/src/pages`, `apps/web/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги, идемпотентность, серверные фильтры и UI панели фильтров с состоянием в URL, форма создания/редактирования, публичный каталог, карточка, счётчик уникальных просмотров, MarkdownEditor, безопасный предпросмотр и блоки кода |
 | Категории и теги | `apps/api/src/categories`, `apps/api/src/tags` | Дерево категорий, seed, автодополнение тегов и административное управление таксономией |
-| Вложения | `apps/api/src/files`, `apps/api/src/worker` | Белый список файлов, приватный S3, ClamAV-сканирование, карантин и подписанная выдача |
+| Вложения | `apps/api/src/files`, `apps/api/src/worker`, `apps/web/src/entries` | Белый список, приватный S3, ClamAV-сканирование, карантин, список, drag-and-drop, прогресс и подписанное скачивание |
 | Комментарии | `apps/api/src/comments`, `apps/web/src/entries` | Markdown-комментарии, права автора, базовая модерация администратора и мягкое удаление |
 | Поиск | `apps/api/src/search`, `apps/api/src/outbox`, `apps/web/src/search` | Версионированный индекс Elasticsearch, алиас, ru/en-анализаторы, outbox с ретраями и DLQ, `GET /search` и `/search/suggest`, глобальное поле в шапке, страница `/search`, подсветка, фильтры и cursor-пагинация API |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |

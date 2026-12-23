@@ -44,6 +44,7 @@
 | Проверить текущие меры безопасности | [Security baseline](security/security-baseline.md) |
 | Понять защиту Markdown от XSS | [Markdown и XSS](security/markdown-and-xss.md) |
 | Проверить безопасность вложений | [Загрузка и выдача вложений](security/file-uploads.md) |
+| Загрузить и скачать вложение | [UI вложений](development/attachments-ui.md) |
 | Понять принятые технические решения | [ADR](adr/README.md) |
 
 ## Структура документации
@@ -94,6 +95,7 @@ docs/
     0031-search-api.md
     0032-search-autocomplete.md
     0033-search-ui.md
+    0034-attachments-ui.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -120,6 +122,7 @@ docs/
     search-api.md            поисковый API, ранжирование и права
     search-suggest.md        автодополнение, популярные запросы и кеш
     search-ui.md             страница поиска, шапка и клавиатурная навигация
+    attachments-ui.md        загрузка, список и скачивание вложений
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

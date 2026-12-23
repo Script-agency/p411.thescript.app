@@ -73,6 +73,24 @@ export interface EntryRecord extends EntrySummary {
   bodyMd: string;
 }
 
+export type AttachmentScanStatus = 'pending' | 'clean' | 'infected' | 'failed';
+export type AttachmentKind = 'image' | 'file' | 'archive';
+
+export interface AttachmentRecord {
+  id: string;
+  entryId: string;
+  fileName: string;
+  sizeBytes: number;
+  mimeType: string;
+  kind: AttachmentKind;
+  scanStatus: AttachmentScanStatus;
+  createdAt: string;
+}
+
+export interface AttachmentListResponse {
+  items: AttachmentRecord[];
+}
+
 export interface CommentRecord {
   id: string;
   entryId: string;
@@ -575,6 +593,96 @@ export async function fetchMyEntries(params: {
 
 export async function fetchEntry(id: string): Promise<EntryRecord> {
   return apiRequest<EntryRecord>(`/entries/${id}`);
+}
+
+export async function fetchAttachments(entryId: string): Promise<AttachmentListResponse> {
+  return apiRequest<AttachmentListResponse>(`/entries/${entryId}/attachments`);
+}
+
+export async function fetchAttachmentLink(attachmentId: string): Promise<string> {
+  const response = await apiRequest<{ url: string }>(`/attachments/${attachmentId}/link`);
+
+  return resolveApiUrl(response.url);
+}
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+
+  const base = /^https?:\/\//i.test(apiBaseUrl) ? apiBaseUrl : window.location.origin;
+  return new URL(path, base).toString();
+}
+
+export function uploadAttachment(
+  entryId: string,
+  file: File,
+  idempotencyKey: string,
+  onProgress?: (percent: number) => void,
+): Promise<AttachmentRecord> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+
+    request.open('POST', `${apiBaseUrl}/entries/${entryId}/attachments`);
+    request.withCredentials = true;
+    request.responseType = 'text';
+
+    const token = getAccessToken();
+
+    if (token) {
+      request.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    const csrfToken = readCookie('csrf_token');
+
+    if (csrfToken) {
+      request.setRequestHeader('X-CSRF-Token', csrfToken);
+    }
+
+    request.setRequestHeader('Idempotency-Key', idempotencyKey);
+
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    request.onload = () => {
+      let body: unknown;
+
+      try {
+        body = request.responseText ? JSON.parse(request.responseText) : null;
+      } catch {
+        body = null;
+      }
+
+      if (request.status >= 200 && request.status < 300) {
+        resolve(body as AttachmentRecord);
+        return;
+      }
+
+      const problem = body as ProblemDetails | null;
+      reject(
+        new ApiError(
+          request.status,
+          problem?.code ?? 'REQUEST_FAILED',
+          problem?.detail ?? `Request failed with status ${request.status}`,
+        ),
+      );
+    };
+
+    request.onerror = () => {
+      reject(new ApiError(0, 'NETWORK_ERROR', 'Не удалось загрузить файл'));
+    };
+
+    request.onabort = () => {
+      reject(new ApiError(0, 'UPLOAD_ABORTED', 'Загрузка отменена'));
+    };
+
+    const formData = new FormData();
+    formData.append('file', file);
+    request.send(formData);
+  });
 }
 
 export async function updateEntry(id: string, input: EntryUpdateInput): Promise<EntryRecord> {
