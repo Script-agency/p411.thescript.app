@@ -130,7 +130,7 @@ apps/web/
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
 │  ├─ pages/                главная, auth, профиль, каталог, мои записи, создание, страница и редактор записи
-│  ├─ entries/              статусы, карточка, автор, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
+│  ├─ entries/              статусы, карточка, автор, фильтры, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -218,7 +218,8 @@ docs/
 │  ├─ 0024-secure-attachments.md
 │  ├─ 0025-entry-page-cards-and-views.md
 │  ├─ 0026-comments.md
-│  └─ 0027-backend-filters.md
+│  ├─ 0027-backend-filters.md
+│  └─ 0028-filter-ui-and-url-state.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -241,6 +242,7 @@ docs/
 │  ├─ entry-page.md
 │  ├─ comments.md
 │  ├─ filters.md
+│  ├─ filter-ui.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

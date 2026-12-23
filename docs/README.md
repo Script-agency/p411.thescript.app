@@ -31,6 +31,7 @@
 | Открыть страницу записи | [Страница записи](development/entry-page.md) |
 | Работать с комментариями | [Комментарии](development/comments.md) |
 | Фильтровать выдачу записей | [Фильтры](development/filters.md) |
+| Пользоваться панелью фильтров | [UI фильтров](development/filter-ui.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -82,6 +83,7 @@ docs/
     0025-entry-page-cards-and-views.md
     0026-comments.md
     0027-backend-filters.md
+    0028-filter-ui-and-url-state.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -102,6 +104,7 @@ docs/
     entry-page.md            страница, карточка и просмотры записи
     comments.md              комментарии, права и модерация
     filters.md               серверные фильтры выдачи записей
+    filter-ui.md             панель фильтров и состояние в URL
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

@@ -350,12 +350,18 @@ export async function createEntry(
 export async function fetchEntries(params: {
   page?: number;
   pageSize?: number;
+  limit?: number;
   q?: string;
   type?: EntryType;
   categoryId?: string;
   authorId?: string;
+  dateFrom?: string;
+  dateTo?: string;
   language?: string;
   tag?: string;
+  tags?: string[];
+  tagsMode?: 'and' | 'or';
+  isTemplate?: boolean;
   sort?: string;
 }): Promise<EntryListResponse> {
   const search = new URLSearchParams();
@@ -366,6 +372,10 @@ export async function fetchEntries(params: {
 
   if (params.pageSize) {
     search.set('pageSize', String(params.pageSize));
+  }
+
+  if (params.limit) {
+    search.set('limit', String(params.limit));
   }
 
   if (params.q) {
@@ -388,8 +398,28 @@ export async function fetchEntries(params: {
     search.set('language', params.language);
   }
 
+  if (params.dateFrom) {
+    search.set('dateFrom', params.dateFrom);
+  }
+
+  if (params.dateTo) {
+    search.set('dateTo', params.dateTo);
+  }
+
   if (params.tag) {
     search.set('tag', params.tag);
+  }
+
+  if (params.tags && params.tags.length > 0) {
+    search.set('tags', params.tags.join(','));
+  }
+
+  if (params.tagsMode) {
+    search.set('tagsMode', params.tagsMode);
+  }
+
+  if (params.isTemplate !== undefined) {
+    search.set('isTemplate', String(params.isTemplate));
   }
 
   if (params.sort) {
