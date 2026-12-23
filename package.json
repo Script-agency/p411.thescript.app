@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm --filter @authority/shared build && pnpm -r --if-present typecheck",
     "test": "pnpm --filter @authority/shared build && pnpm -r --if-present test",
+    "openapi:validate": "pnpm --filter @authority/api openapi:validate",
     "prepare": "husky",
     "hooks:install": "husky",
     "infra:up": "docker compose up -d --wait",

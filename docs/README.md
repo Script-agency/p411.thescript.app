@@ -14,6 +14,7 @@
 | Поднять PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV | [Локальная инфраструктура](development/infrastructure.md) |
 | Понять конфигурацию, ошибки, логи и health API | [Backend foundation](development/backend.md) |
 | Посмотреть таблицы, связи и миграции БД | [Модель данных](database/schema.md) |
+| Узнать правила REST API и OpenAPI | [Соглашения API](development/api-conventions.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -42,10 +43,12 @@ docs/
     0004-object-storage-silo.md
     0005-backend-foundation.md
     0006-drizzle-and-mvp-schema.md
+    0007-api-conventions-and-openapi.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
     backend.md               конфигурация, ошибки, логи, health, Sentry
+    api-conventions.md       REST, пагинация, ошибки, SSE, OpenAPI
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
     repository-structure.md  назначение каталогов и пакетов
@@ -64,9 +67,10 @@ docs/
 4. [Локальная инфраструктура](development/infrastructure.md) — какие зависимости поднимаются в Docker.
 5. [Backend foundation](development/backend.md) — как устроен базовый API.
 6. [Модель данных](database/schema.md) — таблицы, связи и миграции.
-7. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
-8. [Соглашения разработки](development/conventions.md) — как вносить изменения.
-9. [Статус реализации](project/status.md) — что уже готово и что дальше.
+7. [Соглашения API](development/api-conventions.md) — REST, ошибки, пагинация, идемпотентность, SSE.
+8. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
+9. [Соглашения разработки](development/conventions.md) — как вносить изменения.
+10. [Статус реализации](project/status.md) — что уже готово и что дальше.
 
 ## Правила ведения документации
 

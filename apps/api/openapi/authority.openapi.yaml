@@ -1,0 +1,1696 @@
+openapi: 3.1.0
+info:
+  title: Authority API
+  version: 1.0.0
+  description: |
+    Контракт REST API платформы «Авторитет» (Authority).
+
+    Базовый путь: `/api/v1`. Формат ошибок — Problem Details (RFC 9457),
+    аутентификация — Bearer access-токен и refresh-токен в HttpOnly-cookie.
+
+    Статус реализации операции указан расширением
+    `x-authority-implementation-status`:
+
+    - `implemented` — операция реализована в API;
+    - `planned` — операция зафиксирована контрактом этапа 1 и будет реализована
+      в соответствующем модуле.
+
+    Соглашения по пагинации, сортировке, идемпотентности, версионированию и SSE
+    описаны в `docs/development/api-conventions.md`.
+  x-authority-contract-status: draft
+  x-authority-conventions: docs/development/api-conventions.md
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: https://api.authority.example
+    description: Stage example host
+
+tags:
+  - name: Health
+    description: Проверка жизнеспособности и готовности API.
+  - name: Auth
+    description: Регистрация, вход, сессии и восстановление доступа.
+  - name: Profile
+    description: Личный кабинет текущего пользователя.
+  - name: Entries
+    description: Статьи, фрагменты кода, вложения и публикация.
+  - name: Comments
+    description: Комментарии к записям.
+  - name: Search
+    description: Полнотекстовый поиск и подсказки.
+  - name: Taxonomy
+    description: Категории и теги.
+  - name: Admin
+    description: Администрирование и модерация.
+  - name: Streaming
+    description: Потоковые ответы Server-Sent Events.
+
+paths:
+  /api/v1/health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      description: Проверяет, что процесс API запущен. Не обращается к внешним зависимостям.
+      operationId: getHealthLive
+      x-authority-implementation-status: implemented
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: API-процесс жив.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveHealthResponse'
+              example:
+                status: ok
+                service: api
+
+  /api/v1/health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe
+      description: Проверяет PostgreSQL, Redis, Elasticsearch и S3.
+      operationId: getHealthReady
+      x-authority-implementation-status: implemented
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Все зависимости доступны.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCheckResult'
+              example:
+                status: ok
+                info:
+                  postgres:
+                    status: up
+                  redis:
+                    status: up
+                  elasticsearch:
+                    clusterStatus: green
+                    status: up
+                  s3:
+                    status: up
+                error: {}
+                details:
+                  postgres:
+                    status: up
+                  redis:
+                    status: up
+                  elasticsearch:
+                    clusterStatus: green
+                    status: up
+                  s3:
+                    status: up
+        '503':
+          description: Одна или несколько зависимостей недоступны.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCheckResult'
+              example:
+                status: error
+                info: {}
+                error:
+                  redis:
+                    status: down
+                    message: Redis is unavailable
+                details:
+                  postgres:
+                    status: up
+                  redis:
+                    status: down
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация по email и паролю
+      operationId: register
+      x-authority-implementation-status: planned
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Пользователь создан, требуется подтверждение email.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/email/verify:
+    post:
+      tags: [Auth]
+      summary: Подтверждение email
+      operationId: verifyEmail
+      x-authority-implementation-status: planned
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '204':
+          description: Email подтверждён.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Вход в систему
+      operationId: login
+      x-authority-implementation-status: planned
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Access-токен выдан, refresh-токен установлен в cookie.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Обновление access-токена
+      operationId: refreshSession
+      x-authority-implementation-status: planned
+      security:
+        - refreshCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfTokenHeader'
+      responses:
+        '200':
+          description: Access-токен обновлён, refresh-токен ротирован.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Выход из текущей сессии
+      operationId: logout
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+          refreshCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfTokenHeader'
+      responses:
+        '204':
+          description: Сессия завершена.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/password/forgot:
+    post:
+      tags: [Auth]
+      summary: Запрос восстановления пароля
+      description: Ответ одинаков для существующего и несуществующего email.
+      operationId: requestPasswordReset
+      x-authority-implementation-status: planned
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordForgotRequest'
+      responses:
+        '202':
+          description: Запрос принят.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/password/reset:
+    post:
+      tags: [Auth]
+      summary: Установка нового пароля
+      operationId: resetPassword
+      x-authority-implementation-status: planned
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '204':
+          description: Пароль изменён, сессии отозваны.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/me:
+    get:
+      tags: [Profile]
+      summary: Текущий пользователь
+      operationId: getMe
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Профиль текущего пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Profile]
+      summary: Обновление профиля
+      operationId: updateMe
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+      responses:
+        '200':
+          description: Профиль обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/me/entries:
+    get:
+      tags: [Profile]
+      summary: Записи текущего пользователя
+      operationId: listMyEntries
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Sort'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/EntryStatus'
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/EntryType'
+      responses:
+        '200':
+          description: Записи пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/entries:
+    get:
+      tags: [Entries]
+      summary: Список опубликованных записей
+      operationId: listEntries
+      x-authority-implementation-status: planned
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Sort'
+        - name: q
+          in: query
+          description: Необязательная строка поиска.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/EntryType'
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: tag
+          in: query
+          description: Slug тега.
+          schema:
+            type: string
+            maxLength: 50
+        - name: authorId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: language
+          in: query
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        '200':
+          description: Страница записей.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags: [Entries]
+      summary: Создание записи
+      operationId: createEntry
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryCreateRequest'
+            example:
+              type: snippet
+              title: Retry запроса с проверкой ошибки
+              description: Пример повторного запроса с экспоненциальной задержкой.
+              bodyMd: |
+                ```ts
+                await retry(() => fetch(url), { attempts: 3 });
+                ```
+              language: typescript
+              tags: [http, retry]
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/entries/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EntryId'
+    get:
+      tags: [Entries]
+      summary: Запись по идентификатору
+      operationId: getEntry
+      x-authority-implementation-status: planned
+      security: []
+      responses:
+        '200':
+          description: Запись.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Entries]
+      summary: Редактирование записи
+      operationId: updateEntry
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryUpdateRequest'
+      responses:
+        '200':
+          description: Запись обновлена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Entries]
+      summary: Мягкое удаление записи
+      operationId: deleteEntry
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Запись скрыта и доступна для восстановления в течение 30 дней.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/entries/{id}/publish:
+    post:
+      tags: [Entries]
+      summary: Публикация записи
+      operationId: publishEntry
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Запись опубликована.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/entries/{id}/attachments:
+    post:
+      tags: [Entries]
+      summary: Загрузка вложения
+      operationId: uploadEntryAttachment
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Файл загружен и поставлен на проверку.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/attachments/{id}:
+    get:
+      tags: [Entries]
+      summary: Получение подписанной ссылки на вложение
+      operationId: downloadAttachment
+      x-authority-implementation-status: planned
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '302':
+          description: Перенаправление на подписанную ссылку с ограниченным сроком.
+          headers:
+            Location:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/entries/{id}/comments:
+    get:
+      tags: [Comments]
+      summary: Комментарии к записи
+      operationId: listComments
+      x-authority-implementation-status: planned
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Комментарии записи.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Comments]
+      summary: Добавление комментария
+      operationId: createComment
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentCreateRequest'
+      responses:
+        '201':
+          description: Комментарий создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/comments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    patch:
+      tags: [Comments]
+      summary: Редактирование комментария
+      operationId: updateComment
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentCreateRequest'
+      responses:
+        '200':
+          description: Комментарий обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Comments]
+      summary: Удаление комментария
+      operationId: deleteComment
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Комментарий удалён.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/search:
+    get:
+      tags: [Search]
+      summary: Полнотекстовый поиск
+      description: |
+        Ищет по заголовку, описанию, тексту, коду и тегам с учётом прав.
+        Записи комнат, в которых пользователь не состоит, в выдаче отсутствуют.
+      operationId: search
+      x-authority-implementation-status: planned
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Sort'
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/EntryType'
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: tag
+          in: query
+          schema:
+            type: string
+            maxLength: 50
+        - name: authorId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: language
+          in: query
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        '200':
+          description: Результаты поиска.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/search/suggest:
+    get:
+      tags: [Search]
+      summary: Подсказки поиска
+      operationId: suggestSearch
+      x-authority-implementation-status: planned
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: Подсказки по заголовкам, тегам и запросам.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/categories:
+    get:
+      tags: [Taxonomy]
+      summary: Дерево категорий
+      operationId: listCategories
+      x-authority-implementation-status: planned
+      security: []
+      responses:
+        '200':
+          description: Категории.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryListResponse'
+
+  /api/v1/tags:
+    get:
+      tags: [Taxonomy]
+      summary: Теги
+      operationId: listTags
+      x-authority-implementation-status: planned
+      security: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        '200':
+          description: Теги.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagListResponse'
+
+  /api/v1/admin/users:
+    get:
+      tags: [Admin]
+      summary: Пользователи платформы
+      operationId: listAdminUsers
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Sort'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+      responses:
+        '200':
+          description: Пользователи.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/users/{id}:
+    patch:
+      tags: [Admin]
+      summary: Изменение роли или статуса пользователя
+      operationId: updateAdminUser
+      x-authority-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserUpdateRequest'
+      responses:
+        '200':
+          description: Пользователь обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Короткоживущий access-токен, до 15 минут. Передаётся в заголовке
+        `Authorization: Bearer <token>`.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: |
+        HttpOnly/Secure/SameSite cookie. Для операций с cookie требуется
+        заголовок `X-CSRF-Token`.
+  headers:
+    XRequestId:
+      description: Идентификатор запроса для корреляции логов и ошибок.
+      schema:
+        type: string
+        example: 8e2d7d64-4a5a-4f9e-9a62-4b2f6a1d8c11
+    RefreshCookie:
+      description: |
+        Set-Cookie с refresh-токеном: HttpOnly, Secure, SameSite=Lax.
+      schema:
+        type: string
+        example: refresh_token=opaque-value; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax
+  parameters:
+    RequestIdHeader:
+      name: x-request-id
+      in: header
+      required: false
+      description: Необязательный идентификатор запроса; сервер сохранит его или сгенерирует UUID.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    CsrfTokenHeader:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: CSRF-токен для операций, использующих refresh-cookie.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 256
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Уникальный ключ идемпотентности операции создания или загрузки.
+        Повторный запрос с тем же ключом возвращает исходный результат.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    EntryId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AttachmentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CommentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Номер страницы, начиная с 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: Количество элементов на странице.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        Сортировка в формате `field:asc` или `field:desc`.
+        Допустимые поля определяются операцией.
+      schema:
+        type: string
+        example: createdAt:desc
+  responses:
+    BadRequest:
+      description: Некорректный запрос или ошибка валидации.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://authority.local/problems/validation-error
+            title: Bad Request
+            status: 400
+            detail: Request validation failed
+            code: VALIDATION_ERROR
+            requestId: 8e2d7d64-4a5a-4f9e-9a62-4b2f6a1d8c11
+            errors:
+              - name must be a string
+    Unauthorized:
+      description: Требуется аутентификация или сессия недействительна.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: Недостаточно прав.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Ресурс не найден или недоступен пользователю.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: Конфликт состояния или повторное использование Idempotency-Key.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    PayloadTooLarge:
+      description: Размер запроса или файла превышает допустимый лимит.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    UnsupportedMediaType:
+      description: Тип файла или содержимого не поддерживается.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    TooManyRequests:
+      description: Превышен лимит частоты запросов.
+      headers:
+        Retry-After:
+          description: Время до следующей попытки в секундах.
+          schema:
+            type: integer
+            minimum: 1
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    SseStream:
+      description: |
+        Поток Server-Sent Events. События `token`, `sources`, `done`, `error`.
+        Клиент может закрыть соединение для отмены генерации.
+      content:
+        text/event-stream:
+          schema:
+            type: string
+          examples:
+            token:
+              value: |
+                event: token
+                data: {"text":"Пример "}
+
+                event: done
+                data: {"finishReason":"stop"}
+  schemas:
+    ErrorCode:
+      type: string
+      description: Стабильный код ошибки API.
+      enum:
+        - BAD_REQUEST
+        - VALIDATION_ERROR
+        - UNAUTHORIZED
+        - FORBIDDEN
+        - NOT_FOUND
+        - CONFLICT
+        - IDEMPOTENCY_KEY_REUSED
+        - PAYLOAD_TOO_LARGE
+        - UNSUPPORTED_MEDIA_TYPE
+        - TOO_MANY_REQUESTS
+        - INTERNAL_SERVER_ERROR
+        - SERVICE_UNAVAILABLE
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail, code, requestId]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI типа ошибки.
+          example: https://authority.local/problems/validation-error
+        title:
+          type: string
+          example: Bad Request
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+          example: 400
+        detail:
+          type: string
+          description: Понятное человеку описание без внутренних деталей.
+          example: Request validation failed
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        requestId:
+          type: string
+          example: 8e2d7d64-4a5a-4f9e-9a62-4b2f6a1d8c11
+        errors:
+          type: array
+          description: Ошибки валидации, если запрос не прошёл проверку DTO.
+          items:
+            type: string
+          example:
+            - name must be a string
+    LiveHealthResponse:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          const: ok
+        service:
+          type: string
+          const: api
+    HealthCheckResult:
+      type: object
+      required: [status, info, error, details]
+      properties:
+        status:
+          type: string
+          enum: [ok, error, degraded]
+        info:
+          type: object
+          additionalProperties: true
+        error:
+          type: object
+          additionalProperties: true
+        details:
+          type: object
+          additionalProperties: true
+    PaginationMeta:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+    UserRole:
+      type: string
+      enum: [user, admin]
+    UserStatus:
+      type: string
+      enum: [active, blocked]
+    User:
+      type: object
+      required: [id, email, displayName, globalRole, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        avatarUrl:
+          type: string
+          format: uri
+        globalRole:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        emailVerifiedAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          minLength: 10
+          maxLength: 200
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 100
+    RegisterResponse:
+      type: object
+      required: [user, message]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        message:
+          type: string
+          example: Подтвердите email
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 200
+    AuthResponse:
+      type: object
+      required: [accessToken, user]
+      properties:
+        accessToken:
+          type: string
+          description: JWT access-токен сроком до 15 минут.
+        user:
+          $ref: '#/components/schemas/User'
+    TokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 16
+    PasswordForgotRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    PasswordResetRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          minLength: 16
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 200
+    ProfileUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        avatarUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+    EntryType:
+      type: string
+      enum: [article, snippet]
+    EntryStatus:
+      type: string
+      enum: [draft, published, hidden, deleted]
+    Tag:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 50
+        slug:
+          type: string
+          maxLength: 50
+    Category:
+      type: object
+      required: [id, name, slug, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        parentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 120
+        slug:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+        sortOrder:
+          type: integer
+    EntrySummary:
+      type: object
+      required:
+        - id
+        - type
+        - title
+        - description
+        - authorId
+        - status
+        - viewsCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/EntryType'
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        authorId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        language:
+          type: string
+          maxLength: 50
+        status:
+          $ref: '#/components/schemas/EntryStatus'
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Tag'
+        viewsCount:
+          type: integer
+          minimum: 0
+        publishedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Entry:
+      allOf:
+        - $ref: '#/components/schemas/EntrySummary'
+        - type: object
+          required: [bodyMd]
+          properties:
+            bodyMd:
+              type: string
+              description: Markdown-содержимое статьи или код сниппета.
+            deletedAt:
+              type: string
+              format: date-time
+    EntryCreateRequest:
+      type: object
+      required: [type, title, description]
+      properties:
+        type:
+          $ref: '#/components/schemas/EntryType'
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        bodyMd:
+          type: string
+          default: ''
+        categoryId:
+          type: string
+          format: uuid
+        language:
+          type: string
+          maxLength: 50
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+    EntryUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        type:
+          $ref: '#/components/schemas/EntryType'
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        bodyMd:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        language:
+          type: string
+          maxLength: 50
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+    EntryListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntrySummary'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    Attachment:
+      type: object
+      required:
+        - id
+        - entryId
+        - fileName
+        - sizeBytes
+        - mimeType
+        - kind
+        - scanStatus
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+          maxLength: 255
+        sizeBytes:
+          type: integer
+          minimum: 1
+        mimeType:
+          type: string
+        kind:
+          type: string
+          enum: [image, file, archive]
+        scanStatus:
+          type: string
+          enum: [pending, clean, infected, failed]
+        createdAt:
+          type: string
+          format: date-time
+    Comment:
+      type: object
+      required: [id, entryId, authorId, bodyMd, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        bodyMd:
+          type: string
+        status:
+          type: string
+          enum: [visible, hidden, deleted]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CommentCreateRequest:
+      type: object
+      required: [bodyMd]
+      properties:
+        bodyMd:
+          type: string
+          minLength: 1
+          maxLength: 10000
+    CommentListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    SearchHighlight:
+      type: object
+      required: [field, snippet]
+      properties:
+        field:
+          type: string
+          enum: [title, description, bodyMd, tags, fileName]
+        snippet:
+          type: string
+    SearchHit:
+      type: object
+      required: [entry, highlights]
+      properties:
+        entry:
+          $ref: '#/components/schemas/EntrySummary'
+        highlights:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHighlight'
+    SearchResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    Suggestion:
+      type: object
+      required: [type, value, label]
+      properties:
+        type:
+          type: string
+          enum: [entry, tag, query]
+        value:
+          type: string
+        label:
+          type: string
+    SuggestionListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suggestion'
+    CategoryListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    TagListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+    UserListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    AdminUserUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        globalRole:
+          $ref: '#/components/schemas/UserRole'
+    SseEvent:
+      type: object
+      description: Одно событие в потоке Server-Sent Events.
+      required: [event, data]
+      properties:
+        id:
+          type: string
+          description: Идентификатор события для восстановления потока.
+        event:
+          type: string
+          enum: [token, sources, done, error]
+        data:
+          type: string
+          description: JSON-полезная нагрузка события.
+        retry:
+          type: integer
+          minimum: 0

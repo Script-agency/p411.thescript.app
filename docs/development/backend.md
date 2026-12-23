@@ -160,9 +160,17 @@ pnpm --filter @authority/api build
 - Команды: `db:generate`, `db:migrate`, `test:db`.
 - Подробности, ER-диаграмма и стратегия отката — в [модели данных](../database/schema.md).
 
-## 11. Текущие ограничения
+## 11. OpenAPI и документация
 
-- OpenAPI/Swagger будет добавлен в `ARC-02`.
+- Контракт: `apps/api/openapi/authority.openapi.yaml` (OpenAPI 3.1).
+- Swagger UI: `/api/docs`.
+- JSON-документ: `/api/docs-json`.
+- Проверка: `pnpm openapi:validate`.
+- Соглашения: [api-conventions.md](api-conventions.md).
+- Операции этапа 1 отмечены `x-authority-implementation-status: planned`; реализованные — `implemented`.
+
+## 12. Текущие ограничения
+
 - Аутентификация и бизнес-модули ещё отсутствуют.
 - Health-check не кешируется и выполняет реальные запросы к зависимостям при каждом обращении.
 - Sentry-интеграция проверяется на уровне конфигурации и redaction; реальная отправка требует DSN.

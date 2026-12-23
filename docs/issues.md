@@ -111,7 +111,7 @@ Labels: infra, devops, ci-cd, must
 GitHub Actions / GitLab CI, Docker Buildx, Container Registry (GHCR/GitLab Registry/ Harbor), Nginx/Traefik с Let's Encrypt, Flyway/Prisma/TypeORM migrations, SOPS/Vault/secrets CI.
 
 ## Чеклист
-- [ ] Создан pipeline lint/typecheck/test/build
+- [x] Создан pipeline lint/typecheck/test/build
 - [ ] Настроена сборка и публикация образов
 - [ ] Настроен деплой на stage
 - [ ] Настроены секреты и защищённые переменные
@@ -231,12 +231,12 @@ Labels: backend, api, architecture, must
 NestJS Swagger, OpenAPI 3.1, Redoc/Swagger UI, Spectral для линтинга OpenAPI, Markdown ADR, генерация типов клиента (openapi-typescript/orval).
 
 ## Чеклист
-- [ ] Описаны общие схемы и соглашения API
-- [ ] Подготовлен черновик OpenAPI по модулям этапа 1
-- [ ] Настроена валидация спецификации в CI
-- [ ] Добавлены примеры запросов/ответов и коды ошибок
-- [ ] Опубликована документация на stage
-- [ ] Создан ADR по архитектуре и API
+- [x] Описаны общие схемы и соглашения API
+- [x] Подготовлен черновик OpenAPI по модулям этапа 1
+- [x] Настроена валидация спецификации в CI
+- [x] Добавлены примеры запросов/ответов и коды ошибок
+- [ ] Опубликована документация на stage (после `INF-03`)
+- [x] Создан ADR по архитектуре и API
 
 ---
 

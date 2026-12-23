@@ -4,6 +4,7 @@ import { API_PREFIX } from '@authority/shared';
 
 import type { Env } from './config/env.schema';
 import { parseCorsOrigins } from './config/cors';
+import { setupOpenApi } from './openapi/setup-openapi';
 
 export function configureApp(app: INestApplication, config: ConfigService<Env, true>): void {
   app.setGlobalPrefix(API_PREFIX.replace(/^\//, ''));
@@ -12,4 +13,5 @@ export function configureApp(app: INestApplication, config: ConfigService<Env, t
     credentials: true,
   });
   app.enableShutdownHooks();
+  setupOpenApi(app);
 }

@@ -8,9 +8,11 @@
 
 ## Как проверить
 
+- [ ] `pnpm format:check`
 - [ ] `pnpm lint`
 - [ ] `pnpm typecheck`
 - [ ] `pnpm test`
+- [ ] `pnpm openapi:validate`
 - [ ] `pnpm build`
 
 ## Чек-лист

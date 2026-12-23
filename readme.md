@@ -35,6 +35,7 @@ pnpm infra:up
 pnpm infra:down
 pnpm infra:logs
 pnpm infra:reset
+pnpm openapi:validate
 ```
 
 Подробности о локальных сервисах — в [`docs/development/infrastructure.md`](docs/development/infrastructure.md).

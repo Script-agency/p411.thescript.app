@@ -35,7 +35,7 @@
 - Даты: ISO 8601 UTC.
 - Имена полей: camelCase.
 - Ошибки: Problem Details (RFC 9457) с `requestId`; формат реализован в `INF-04`.
-- Каждая операция должна иметь понятную схему в OpenAPI — реализуется в `ARC-02`.
+- Каждая операция должна иметь понятную схему в OpenAPI; общие правила — в [соглашениях API](api-conventions.md).
 - Права проверяются на сервере, а не только в интерфейсе.
 
 ## 5. Frontend
@@ -84,6 +84,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm format:check
+pnpm openapi:validate
 ```
 
 ## 9. Git-хуки

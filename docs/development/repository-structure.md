@@ -16,7 +16,7 @@
 ├─ docker-compose.yml       локальные зависимости
 ├─ .env.example             шаблон переменных окружения
 ├─ .gitattributes           LF для shell-скриптов и хуков
-├─ .github/                 шаблон pull request
+├─ .github/                 шаблон pull request, workflow CI
 ├─ .husky/                  Git-хуки
 ├─ .vscode/                 настройки и рекомендации VS Code
 ├─ package.json             корневые скрипты и инструменты
@@ -50,9 +50,12 @@ apps/api/
 │  ├─ health/               health endpoints и indicators
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
 │  ├─ database/             Drizzle-схема данных
+│  ├─ openapi/              загрузка спецификации и Swagger UI
 │  └─ sentry/               sanitizer событий и breadcrumbs
+├─ openapi/                 OpenAPI 3.1 YAML-контракт
+├─ scripts/                 служебные скрипты, включая проверку OpenAPI
 ├─ drizzle/                 SQL-миграции и метаданные Drizzle
-├─ test/                    e2e- и интеграционные тесты
+├─ test/                    unit, e2e- и интеграционные тесты
 ├─ vitest.config.mts        конфигурация тестов API
 ├─ drizzle.config.ts        конфигурация Drizzle Kit
 ├─ nest-cli.json            конфигурация Nest CLI
@@ -143,13 +146,15 @@ docs/
 │  ├─ 0003-quality-gates.md
 │  ├─ 0004-object-storage-silo.md
 │  ├─ 0005-backend-foundation.md
-│  └─ 0006-drizzle-and-mvp-schema.md
+│  ├─ 0006-drizzle-and-mvp-schema.md
+│  └─ 0007-api-conventions-and-openapi.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
 │  ├─ getting-started.md
 │  ├─ infrastructure.md
 │  ├─ backend.md
+│  ├─ api-conventions.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/
@@ -179,6 +184,7 @@ docs/
 | Новый экран SPA | `apps/web/src/<feature>` |
 | Общий тип или константа | `packages/shared/src` |
 | Изменение схемы БД | `apps/api/src/database/schema.ts` и новая миграция в `apps/api/drizzle` |
+| Новый API-контракт | `apps/api/openapi/authority.openapi.yaml` и `docs/development/api-conventions.md` |
 | Архитектурное решение | `docs/adr/` |
 | Описание новой функции | `docs/architecture/` или `docs/project/` |
 | Инструкция для разработчиков | `docs/development/` |

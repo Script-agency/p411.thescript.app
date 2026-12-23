@@ -45,6 +45,7 @@ Authority — веб-платформа обмена знаниями для к�
 | API-сервер | `apps/api` | REST API, health endpoints, конфигурация, ошибки, логи, Sentry и будущие доменные модули |
 | Общие контракты | `packages/shared` | Константы, типы и функции, используемые обоими приложениями |
 | Схема данных | `apps/api/src/database`, `apps/api/drizzle` | Drizzle-схема БД, SQL-миграции и типизированный клиент |
+| API-контракт | `apps/api/openapi`, `docs/development/api-conventions.md` | OpenAPI 3.1, Swagger UI, соглашения REST, ошибок и пагинации |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |
 | Конфигурация репозитория | корень | pnpm workspaces, TypeScript, ESLint, Prettier, Husky, commitlint |
@@ -144,9 +145,9 @@ API (NestJS, модульный монолит)
 - Схема БД ядра MVP и Drizzle-клиент готовы, но доменные endpoints и репозитории ещё не реализованы.
 - Таблицы комнат, ИИ, шаблонов, архивов, жалоб и уведомлений появятся на будущих этапах.
 - Нет аутентификации и доменных сущностей.
-- Нет CI/CD и stage-стенда.
+- Базовый CI workflow запускает проверки качества, но сборка образов, stage-стенд и деплой ещё не настроены.
 - Нет проверки прав, rate limiting, security-заголовков и CSRF-защиты.
-- OpenAPI/Swagger ещё не подключены.
+- OpenAPI-контракт описывает операции этапа 1, но большинство из них пока имеет статус `planned`; Swagger UI доступен по `/api/docs`.
 - Sentry проверен на уровне конфигурации и redaction; реальная отправка требует DSN.
 
 Эти ограничения закрываются задачами этапа 0 и этапа 1 из [issues.md](../issues.md).

@@ -87,6 +87,8 @@ pnpm dev
 - API: http://localhost:3000/api/v1
 - health-check: http://localhost:3000/api/v1/health/live
 - readiness-check: http://localhost:3000/api/v1/health/ready
+- Swagger UI: http://localhost:3000/api/docs
+- OpenAPI JSON: http://localhost:3000/api/docs-json
 - Elasticsearch: http://localhost:9200
 - S3 Console: http://localhost:9001
 - Mailpit: http://localhost:8025
@@ -113,6 +115,7 @@ pnpm dev
 | `pnpm --filter @authority/api db:migrate` | Применить миграции БД |
 | `pnpm --filter @authority/api db:generate` | Сгенерировать миграцию по схеме |
 | `pnpm --filter @authority/api test:db` | Проверить миграции на чистой БД |
+| `pnpm openapi:validate` | Проверить OpenAPI-спецификацию |
 | `pnpm --filter @authority/api start` | Запуск собранного API |
 | `pnpm --filter @authority/web preview` | Предпросмотр собранного SPA |
 
@@ -167,6 +170,7 @@ npm install -g pnpm@10.34.10
 
 - [Структура репозитория](repository-structure.md)
 - [Backend foundation](backend.md)
+- [Соглашения API](api-conventions.md)
 - [Соглашения разработки](conventions.md)
 - [Архитектурный обзор](../architecture/overview.md)
 - [Статус реализации](../project/status.md)

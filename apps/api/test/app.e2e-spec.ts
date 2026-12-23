@@ -69,6 +69,16 @@ describe('API foundation (e2e)', () => {
     );
   });
 
+  it('serves the OpenAPI JSON document', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/docs-json')
+      .set('x-request-id', 'openapi-request-1234');
+
+    expect(response.status).toBe(200);
+    expect(response.body.openapi).toBe('3.1.0');
+    expect(response.body.info?.title).toBe('Authority API');
+  });
+
   it('returns Problem Details for unknown routes', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/does-not-exist')

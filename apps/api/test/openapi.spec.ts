@@ -1,0 +1,62 @@
+import SwaggerParser from '@apidevtools/swagger-parser';
+import { describe, expect, it } from 'vitest';
+
+import { loadOpenApiDocument } from '../src/openapi/openapi';
+
+describe('OpenAPI contract', () => {
+  it('is a valid OpenAPI 3.1 document', async () => {
+    const document = loadOpenApiDocument();
+
+    await expect(SwaggerParser.validate(structuredClone(document) as never)).resolves.toBeDefined();
+    expect(document.openapi).toBe('3.1.0');
+  });
+
+  it('describes implemented and planned stage 1 modules', () => {
+    const document = loadOpenApiDocument();
+    const pathNames = Object.keys(document.paths);
+
+    expect(pathNames).toEqual(
+      expect.arrayContaining([
+        '/api/v1/health/live',
+        '/api/v1/health/ready',
+        '/api/v1/auth/login',
+        '/api/v1/auth/refresh',
+        '/api/v1/me',
+        '/api/v1/entries',
+        '/api/v1/entries/{id}',
+        '/api/v1/search',
+        '/api/v1/entries/{id}/comments',
+        '/api/v1/admin/users',
+      ]),
+    );
+
+    expect(document.paths['/api/v1/health/live']?.get?.description).toBeDefined();
+  });
+
+  it('includes security, errors, pagination, idempotency and SSE contracts', () => {
+    const document = loadOpenApiDocument();
+
+    expect(document.components?.securitySchemes).toMatchObject({
+      bearerAuth: expect.objectContaining({ type: 'http', scheme: 'bearer' }),
+      refreshCookie: expect.objectContaining({ type: 'apiKey', in: 'cookie' }),
+    });
+    expect(document.components?.schemas).toMatchObject({
+      ProblemDetails: expect.any(Object),
+      PaginationMeta: expect.any(Object),
+      SseEvent: expect.any(Object),
+    });
+    expect(document.components?.responses).toMatchObject({
+      BadRequest: expect.any(Object),
+      Unauthorized: expect.any(Object),
+      TooManyRequests: expect.any(Object),
+      SseStream: expect.any(Object),
+    });
+
+    expect(JSON.stringify(document.paths['/api/v1/entries']?.post)).toContain(
+      '#/components/parameters/IdempotencyKey',
+    );
+    expect(JSON.stringify(document.paths['/api/v1/entries/{id}/attachments']?.post)).toContain(
+      '#/components/parameters/IdempotencyKey',
+    );
+  });
+});
