@@ -147,9 +147,14 @@ export function MyEntriesPage() {
             <p className="eyebrow">Личный кабинет</p>
             <h1 className="auth-title">Мои записи</h1>
           </div>
-          <Link className="text-link" to="/me">
-            Настройки профиля
-          </Link>
+          <div className="entries-heading-actions">
+            <Link className="button button--small" to="/entries/new">
+              Создать запись
+            </Link>
+            <Link className="text-link" to="/me">
+              Настройки профиля
+            </Link>
+          </div>
         </div>
 
         <div className="entries-toolbar">

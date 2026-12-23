@@ -122,8 +122,8 @@ apps/web/
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, auth, профиль, мои записи, карточка и редактор записи
-│  ├─ entries/              подписи статусов, форматирование дат и проверка окна восстановления
+│  ├─ pages/                главная, auth, профиль, мои записи, создание, карточка и редактор записи
+│  ├─ entries/              статусы, даты, форма, Markdown-предпросмотр и проверка окна восстановления
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -203,7 +203,8 @@ docs/
 │  ├─ 0016-rbac-core-and-entry-policy.md
 │  ├─ 0017-entries-crud-and-idempotency.md
 │  ├─ 0018-my-entries-and-basic-editor.md
-│  └─ 0019-categories-and-tags.md
+│  ├─ 0019-categories-and-tags.md
+│  └─ 0020-entry-editor-and-safe-markdown-preview.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -221,6 +222,7 @@ docs/
 │  ├─ entries.md
 │  ├─ my-entries.md
 │  ├─ taxonomy.md
+│  ├─ entry-editor.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

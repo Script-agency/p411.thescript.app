@@ -26,6 +26,7 @@
 | Понять права и guard-ы | [RBAC и серверная авторизация](development/rbac.md) |
 | Управлять своими записями | [Мои записи](development/my-entries.md) |
 | Понять категории и теги | [Категории и теги](development/taxonomy.md) |
+| Создавать записи | [Форма записи](development/entry-editor.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -67,6 +68,7 @@ docs/
     0017-entries-crud-and-idempotency.md
     0018-my-entries-and-basic-editor.md
     0019-categories-and-tags.md
+    0020-entry-editor-and-safe-markdown-preview.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -82,6 +84,7 @@ docs/
     entries.md               записи, статусы, публикация и восстановление
     my-entries.md            личный кабинет, список записей и базовый редактор
     taxonomy.md              дерево категорий, seed и управление тегами
+    entry-editor.md          форма записи и безопасный Markdown-предпросмотр
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

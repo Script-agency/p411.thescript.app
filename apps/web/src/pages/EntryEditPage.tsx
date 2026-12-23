@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import { ApiError, fetchEntry, updateEntry, type EntryRecord, type EntryType } from '../api';
+import { ApiError, fetchEntry, publishEntry, updateEntry, type EntryRecord } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { ENTRY_TYPE_LABELS } from '../entries/entry-ui';
+import { EntryEditorForm, type EntryFormValues } from '../entries/EntryEditorForm';
 
 export function EntryEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -11,8 +11,6 @@ export function EntryEditPage() {
   const { user, status: authStatus } = useAuth();
   const [entry, setEntry] = useState<EntryRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!id || authStatus !== 'authenticated') {
@@ -49,47 +47,6 @@ export function EntryEditPage() {
       active = false;
     };
   }, [authStatus, id]);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-
-    if (!entry) {
-      return;
-    }
-
-    const formData = new FormData(event.currentTarget);
-    const type = String(formData.get('type') ?? 'article') as EntryType;
-    const title = String(formData.get('title') ?? '').trim();
-    const description = String(formData.get('description') ?? '').trim();
-    const language = String(formData.get('language') ?? '').trim();
-    const tags = String(formData.get('tags') ?? '')
-      .split(',')
-      .map((tag) => tag.trim())
-      .filter(Boolean);
-    const bodyMd = String(formData.get('bodyMd') ?? '');
-
-    setSaving(true);
-    setFormError(null);
-
-    try {
-      await updateEntry(entry.id, {
-        type,
-        title,
-        description,
-        language: language || null,
-        tags,
-        bodyMd,
-      });
-
-      navigate(`/entries/${entry.id}`);
-    } catch (requestError) {
-      setFormError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось сохранить запись',
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
 
   if (authStatus === 'loading') {
     return (
@@ -163,6 +120,30 @@ export function EntryEditPage() {
     );
   }
 
+  const initialValues: EntryFormValues = {
+    type: entry.type,
+    title: entry.title,
+    description: entry.description,
+    categoryId: entry.categoryId,
+    language: entry.language ?? '',
+    tags: entry.tags.map((tag) => tag.name),
+    bodyMd: entry.bodyMd,
+  };
+
+  async function handleSubmit(values: EntryFormValues, publish: boolean): Promise<void> {
+    if (!entry) {
+      return;
+    }
+
+    await updateEntry(entry.id, values);
+
+    if (publish) {
+      await publishEntry(entry.id);
+    }
+
+    navigate(`/entries/${entry.id}`);
+  }
+
   return (
     <section className="auth-page">
       <div className="auth-card auth-card--wide">
@@ -170,78 +151,15 @@ export function EntryEditPage() {
           ← К записи
         </Link>
         <p className="eyebrow">Редактирование записи</p>
-        <h1 className="auth-title">Редактор записи</h1>
-        <p className="muted">
-          Базовый редактор ACC-05. Полноценный Markdown-редактор с предпросмотром появится в KB-02.
-        </p>
+        <h1 className="auth-title">Редактирование</h1>
 
-        {formError ? <p className="alert alert--error">{formError}</p> : null}
-
-        <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
-          <label>
-            <span>Тип</span>
-            <select name="type" defaultValue={entry.type}>
-              {(Object.keys(ENTRY_TYPE_LABELS) as EntryType[]).map((type) => (
-                <option key={type} value={type}>
-                  {ENTRY_TYPE_LABELS[type]}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            <span>Заголовок</span>
-            <input
-              name="title"
-              type="text"
-              defaultValue={entry.title}
-              required
-              minLength={3}
-              maxLength={200}
-            />
-          </label>
-
-          <label>
-            <span>Описание</span>
-            <textarea
-              name="description"
-              defaultValue={entry.description}
-              rows={3}
-              maxLength={2000}
-            />
-          </label>
-
-          <label>
-            <span>Язык</span>
-            <input name="language" type="text" defaultValue={entry.language ?? ''} maxLength={50} />
-          </label>
-
-          <label>
-            <span>Теги через запятую</span>
-            <input
-              name="tags"
-              type="text"
-              defaultValue={entry.tags.map((tag) => tag.name).join(', ')}
-              placeholder="javascript, nestjs"
-            />
-          </label>
-
-          <label>
-            <span>Содержимое (Markdown)</span>
-            <textarea name="bodyMd" defaultValue={entry.bodyMd} rows={16} />
-          </label>
-
-          <p className="muted">Категорию можно изменить в полном редакторе KB-02.</p>
-
-          <div className="entry-actions">
-            <button className="button" type="submit" disabled={saving}>
-              {saving ? 'Сохраняем…' : 'Сохранить'}
-            </button>
-            <Link className="button button--secondary" to={`/entries/${entry.id}`}>
-              Отмена
-            </Link>
-          </div>
-        </form>
+        <EntryEditorForm
+          mode="edit"
+          initialValues={initialValues}
+          allowPublish={entry.status === 'draft'}
+          onSubmit={handleSubmit}
+          onCancelPath={`/entries/${entry.id}`}
+        />
       </div>
     </section>
   );

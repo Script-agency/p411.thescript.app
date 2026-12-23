@@ -84,6 +84,26 @@ export interface EntryUpdateInput {
   tags?: string[];
 }
 
+export interface EntryCreateInput {
+  type: EntryType;
+  title: string;
+  description: string;
+  bodyMd: string;
+  categoryId?: string | null;
+  language?: string | null;
+  tags: string[];
+}
+
+export interface CategoryNode {
+  id: string;
+  parentId: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+  children: CategoryNode[];
+}
+
 interface ProblemDetails {
   code?: string;
   detail?: string;
@@ -271,6 +291,29 @@ export async function uploadAvatar(file: File): Promise<AuthUser> {
   return apiRequest<AuthUser>('/me/avatar', {
     method: 'POST',
     body: formData,
+  });
+}
+
+export async function fetchCategories(): Promise<{ items: CategoryNode[] }> {
+  return apiRequest<{ items: CategoryNode[] }>('/categories');
+}
+
+export async function autocompleteTags(query: string): Promise<{ items: EntryTag[] }> {
+  const search = new URLSearchParams({ q: query });
+
+  return apiRequest<{ items: EntryTag[] }>(`/tags/autocomplete?${search.toString()}`);
+}
+
+export async function createEntry(
+  input: EntryCreateInput,
+  idempotencyKey: string,
+): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>('/entries', {
+    method: 'POST',
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(input),
   });
 }
 

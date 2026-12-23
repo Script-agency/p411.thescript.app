@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider } from './auth/AuthContext';
 import { Layout } from './components/Layout';
+import { EntryCreatePage } from './pages/EntryCreatePage';
 import { EntryDetailPage } from './pages/EntryDetailPage';
 import { EntryEditPage } from './pages/EntryEditPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -27,6 +28,7 @@ function App() {
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route path="me" element={<ProfilePage />} />
             <Route path="me/entries" element={<MyEntriesPage />} />
+            <Route path="entries/new" element={<EntryCreatePage />} />
             <Route path="entries/:id" element={<EntryDetailPage />} />
             <Route path="entries/:id/edit" element={<EntryEditPage />} />
           </Route>

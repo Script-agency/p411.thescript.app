@@ -10,6 +10,7 @@ import {
   type EntryRecord,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { MarkdownPreview } from '../entries/MarkdownPreview';
 import {
   canRestoreEntry,
   ENTRY_STATUS_LABELS,
@@ -253,7 +254,9 @@ export function EntryDetailPage() {
           </div>
         ) : null}
 
-        <pre className="entry-body">{entry.bodyMd || 'Содержимое пока не заполнено'}</pre>
+        <div className="entry-markdown">
+          <MarkdownPreview markdown={entry.bodyMd} />
+        </div>
       </div>
     </section>
   );
