@@ -1,0 +1,146 @@
+# Структура репозитория
+
+Актуально на **23.12.2026**.
+
+## 1. Верхний уровень
+
+```text
+.
+├─ apps/
+│  ├─ api/                  NestJS API
+│  └─ web/                  React + TypeScript + Vite
+├─ packages/
+│  └─ shared/               общие типы, константы и контракты
+├─ docs/                    требования, архитектура и процесс разработки
+├─ .github/                 шаблон pull request
+├─ .husky/                  Git-хуки
+├─ .vscode/                 настройки и рекомендации VS Code
+├─ package.json             корневые скрипты и инструменты
+├─ pnpm-workspace.yaml      список workspace-пакетов
+├─ pnpm-lock.yaml           зафиксированные версии зависимостей
+├─ tsconfig.base.json       общие настройки TypeScript
+├─ eslint.config.mjs        ESLint
+├─ .prettierrc.json         Prettier
+├─ commitlint.config.mjs    Commitlint
+├─ .env.example             шаблон переменных окружения
+├─ .editorconfig            единые настройки редактора
+├─ CONTRIBUTING.md          правила работы с репозиторием
+└─ readme.md                исходный черновик ТЗ и быстрый старт
+```
+
+## 2. `apps/api`
+
+Назначение: REST API на NestJS.
+
+```text
+apps/api/
+├─ src/
+│  ├─ main.ts               bootstrap, CORS, глобальный префикс
+│  ├─ app.module.ts         корневой модуль
+│  └─ health.controller.ts  health endpoints
+├─ nest-cli.json            конфигурация Nest CLI
+├─ tsconfig.json            TypeScript для API
+├─ tsconfig.build.json      сборка без тестов
+└─ package.json
+```
+
+Текущие endpoints:
+
+- `GET /api/v1/health/live`;
+- `GET /api/v1/health/ready`.
+
+Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
+
+## 3. `apps/web`
+
+Назначение: SPA-клиент на React.
+
+```text
+apps/web/
+├─ src/
+│  ├─ main.tsx              точка входа
+│  ├─ App.tsx               стартовая страница
+│  ├─ index.css             базовые стили
+│  └─ vite-env.d.ts         типы Vite
+├─ index.html
+├─ vite.config.ts           dev-сервер и proxy /api
+├─ tsconfig.json
+└─ package.json
+```
+
+Текущая страница проверяет доступность API и показывает статус подключения.
+
+## 4. `packages/shared`
+
+Назначение: один источник общих констант, типов и контрактов для frontend и backend.
+
+```text
+packages/shared/
+├─ src/
+│  ├─ index.ts              экспорт констант, типов и функций
+│  └─ index.test.ts         тесты shared-пакета
+├─ tsconfig.json
+└─ package.json
+```
+
+Пакет собирается командой:
+
+```bash
+pnpm --filter @authority/shared build
+```
+
+Результат находится в `packages/shared/dist`. Каталог `dist` не коммитится.
+
+## 5. `docs`
+
+```text
+docs/
+├─ README.md                        индекс документации
+├─ Authority_TZ.md                  актуальное ТЗ
+├─ PROJECT_SOLUTION.md              проектное решение
+├─ issues.md                        декомпозиция задач
+├─ tech-spec.md                     указатель на актуальную спецификацию
+├─ mvp/
+│  └─ MVP_ROADMAP.md                границы MVP и модульный план
+├─ architecture/
+│  └─ overview.md                   текущая архитектура
+├─ adr/
+│  ├─ README.md                     реестр ADR
+│  ├─ 0001-monorepo-and-stack.md
+│  ├─ 0002-shared-contracts.md
+│  └─ 0003-quality-gates.md
+├─ development/
+│  ├─ getting-started.md
+│  ├─ repository-structure.md
+│  └─ conventions.md
+├─ project/
+│  └─ status.md
+└─ security/
+   └─ security-baseline.md
+```
+
+## 6. Генерируемые и локальные каталоги
+
+Не коммитятся:
+
+- `node_modules/`;
+- `dist/`;
+- `coverage/`;
+- `.env`;
+- `.vite/`;
+- локальные кеши и инструменты.
+
+Правила исключений описаны в [`.gitignore`](../../.gitignore).
+
+## 7. Что куда добавлять
+
+| Что нужно | Куда |
+| --- | --- |
+| Новый API-модуль | `apps/api/src/<module>` |
+| Новый экран SPA | `apps/web/src/<feature>` |
+| Общий тип или константа | `packages/shared/src` |
+| Архитектурное решение | `docs/adr/` |
+| Описание новой функции | `docs/architecture/` или `docs/project/` |
+| Инструкция для разработчиков | `docs/development/` |
+| Правила безопасности | `docs/security/` |
+| Требования и планы | соответствующие документы в `docs/` |

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.tools/
+.corepack/
+.npm-cache/
+.pnpm-store/
+.pnpm-cache/
+docs/
+readme.md
+license.md
+pnpm-lock.yaml

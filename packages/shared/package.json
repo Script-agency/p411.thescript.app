@@ -1,0 +1,20 @@
+{
+  "name": "@authority/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Общие типы, константы и контракты для приложений Authority",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

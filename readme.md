@@ -1,5 +1,37 @@
 # Техническое задание на разработку веб-платформы "Authority"
 
+> Этот файл содержит исходный черновик ТЗ. Актуальная редакция требований — в [`docs/Authority_TZ.md`](docs/Authority_TZ.md), план MVP — в [`docs/mvp/MVP_ROADMAP.md`](docs/mvp/MVP_ROADMAP.md). Полная документация проекта — в [`docs/README.md`](docs/README.md).
+
+## Быстрый старт разработки
+
+Требования: Node.js 20+ и pnpm 10+.
+
+Для первичной установки pnpm можно использовать Corepack: `corepack enable`.
+
+```bash
+pnpm install
+pnpm dev
+```
+
+После запуска:
+
+- SPA-клиент: http://localhost:5173
+- API: http://localhost:3000/api/v1/health/live
+
+Основные команды:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm format
+```
+
+Структура репозитория и правила работы описаны в [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+---
+
 ## 1. Общие сведения
 **Название проекта:** Authority (Сайт обмена знаний).
 **Тип продукта:** Web-приложение.

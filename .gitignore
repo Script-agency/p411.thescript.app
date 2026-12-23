@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Local tooling and caches
+.tools/
+.tools-*/
+.corepack/
+.npm-cache/
+.pnpm-store/
+.pnpm-cache/
+.vite/
+
+# IDE and OS
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# VS Code (keep project recommendations)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Local application data
+uploads/
+tmp/
