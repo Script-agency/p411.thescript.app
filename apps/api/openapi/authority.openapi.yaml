@@ -520,7 +520,7 @@ paths:
       tags: [Entries]
       summary: Список опубликованных записей
       operationId: listEntries
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -573,7 +573,7 @@ paths:
       tags: [Entries]
       summary: Создание записи
       operationId: createEntry
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -617,7 +617,7 @@ paths:
       tags: [Entries]
       summary: Запись по идентификатору
       operationId: getEntry
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       responses:
         '200':
@@ -632,7 +632,7 @@ paths:
       tags: [Entries]
       summary: Редактирование записи
       operationId: updateEntry
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       requestBody:
@@ -656,11 +656,13 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
     delete:
       tags: [Entries]
       summary: Мягкое удаление записи
       operationId: deleteEntry
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       responses:
@@ -678,7 +680,7 @@ paths:
       tags: [Entries]
       summary: Публикация записи
       operationId: publishEntry
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -698,6 +700,36 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/entries/{id}/restore:
+    post:
+      tags: [Entries]
+      summary: Восстановление мягко удалённой записи
+      operationId: restoreEntry
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Запись восстановлена в статус до удаления.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
 
   /api/v1/entries/{id}/attachments:
     post:
@@ -1231,6 +1263,15 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
+    Gone:
+      description: Ресурс больше недоступен, например истёк срок восстановления.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
     PayloadTooLarge:
       description: Размер запроса или файла превышает допустимый лимит.
       headers:
@@ -1578,10 +1619,13 @@ components:
         - title
         - description
         - authorId
+        - roomId
         - status
+        - isOfficialTemplate
         - viewsCount
         - createdAt
         - updatedAt
+        - deletedAt
       properties:
         id:
           type: string
@@ -1599,10 +1643,13 @@ components:
           type: string
           format: uuid
         categoryId:
-          type: string
+          type: [string, 'null']
+          format: uuid
+        roomId:
+          type: [string, 'null']
           format: uuid
         language:
-          type: string
+          type: [string, 'null']
           maxLength: 50
         status:
           $ref: '#/components/schemas/EntryStatus'
@@ -1611,17 +1658,22 @@ components:
           maxItems: 10
           items:
             $ref: '#/components/schemas/Tag'
+        isOfficialTemplate:
+          type: boolean
         viewsCount:
           type: integer
           minimum: 0
         publishedAt:
-          type: string
+          type: [string, 'null']
           format: date-time
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
+          format: date-time
+        deletedAt:
+          type: [string, 'null']
           format: date-time
     Entry:
       allOf:
@@ -1632,9 +1684,6 @@ components:
             bodyMd:
               type: string
               description: Markdown-содержимое статьи или код сниппета.
-            deletedAt:
-              type: string
-              format: date-time
     EntryCreateRequest:
       type: object
       required: [type, title, description]
@@ -1680,10 +1729,10 @@ components:
         bodyMd:
           type: string
         categoryId:
-          type: string
+          type: [string, 'null']
           format: uuid
         language:
-          type: string
+          type: [string, 'null']
           maxLength: 50
         tags:
           type: array

@@ -34,6 +34,8 @@ describe('OpenAPI contract', () => {
         '/api/v1/avatars/{userId}',
         '/api/v1/entries',
         '/api/v1/entries/{id}',
+        '/api/v1/entries/{id}/publish',
+        '/api/v1/entries/{id}/restore',
         '/api/v1/search',
         '/api/v1/entries/{id}/comments',
         '/api/v1/admin/users',
@@ -77,6 +79,22 @@ describe('OpenAPI contract', () => {
         'x-authority-implementation-status'
       ],
     ).toBe('implemented');
+
+    for (const [path, method] of [
+      ['/api/v1/entries', 'get'],
+      ['/api/v1/entries', 'post'],
+      ['/api/v1/entries/{id}', 'get'],
+      ['/api/v1/entries/{id}', 'patch'],
+      ['/api/v1/entries/{id}', 'delete'],
+      ['/api/v1/entries/{id}/publish', 'post'],
+      ['/api/v1/entries/{id}/restore', 'post'],
+    ] as const) {
+      expect(
+        (document.paths[path]?.[method] as Record<string, unknown> | undefined)?.[
+          'x-authority-implementation-status'
+        ],
+      ).toBe('implemented');
+    }
   });
 
   it('includes security, errors, pagination, idempotency and SSE contracts', () => {

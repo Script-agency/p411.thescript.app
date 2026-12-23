@@ -4,12 +4,15 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 
 import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { RolesGuard } from './auth/roles.guard';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
 import { createLoggerParams } from './common/logging/logger.config';
 import { ApiRateLimitGuard } from './common/rate-limit/api-rate-limit.guard';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { appConfigOptions } from './config/config.options';
 import type { Env } from './config/env.schema';
+import { EntriesModule } from './entries/entries.module';
 import { HealthModule } from './health/health.module';
 import { InfrastructureModule } from './infrastructure/infrastructure.module';
 import { ProfileModule } from './profile/profile.module';
@@ -28,6 +31,7 @@ import { QueueModule } from './queue/queue.module';
     QueueModule,
     AuthModule,
     ProfileModule,
+    EntriesModule,
     HealthModule,
   ],
   providers: [
@@ -38,6 +42,14 @@ import { QueueModule } from './queue/queue.module';
     {
       provide: APP_GUARD,
       useClass: ApiRateLimitGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useExisting: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
     {
       provide: APP_PIPE,

@@ -6,11 +6,13 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { and, eq } from 'drizzle-orm';
 
 import { refreshSessions, users } from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
+import { IS_OPTIONAL_AUTH_KEY, IS_PUBLIC_KEY } from './access.decorators';
 import type { AccessTokenPayload, AuthenticatedRequest, Database } from './auth.types';
 import { publicUserColumns } from './auth.types';
 
@@ -19,11 +21,29 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     @Inject(DRIZZLE) private readonly db: Database,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true;
+    }
+
+    const isOptional = this.reflector.getAllAndOverride<boolean>(IS_OPTIONAL_AUTH_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     const authorization = request.headers.authorization;
+
+    if (isOptional && !authorization) {
+      return true;
+    }
 
     if (!authorization?.startsWith('Bearer ')) {
       throw new UnauthorizedException({

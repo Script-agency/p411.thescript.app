@@ -10,6 +10,7 @@ import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { LoginAttemptService } from './login-attempt.service';
 import { PasswordService } from './password.service';
+import { RolesGuard } from './roles.guard';
 
 @Module({
   imports: [
@@ -26,7 +27,14 @@ import { PasswordService } from './password.service';
     MailModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService, LoginAttemptService, CaptchaService, JwtAuthGuard],
-  exports: [AuthService, PasswordService, JwtAuthGuard, JwtModule],
+  providers: [
+    AuthService,
+    PasswordService,
+    LoginAttemptService,
+    CaptchaService,
+    JwtAuthGuard,
+    RolesGuard,
+  ],
+  exports: [AuthService, PasswordService, JwtAuthGuard, RolesGuard, JwtModule],
 })
 export class AuthModule {}

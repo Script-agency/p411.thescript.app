@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  Post,
-  Req,
-  Res,
-  UnauthorizedException,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 
@@ -17,6 +8,7 @@ import {
   getRefreshCookieOptions,
 } from '../common/security/auth-cookies';
 import type { Env } from '../config/env.schema';
+import { Public } from './access.decorators';
 import { AuthService, type RegisterResult } from './auth.service';
 import type { AuthResponse, AuthenticatedRequest } from './auth.types';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -26,7 +18,6 @@ import { PasswordResetDto } from './dto/password-reset.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { TokenDto } from './dto/token.dto';
-import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -35,29 +26,34 @@ export class AuthController {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
+  @Public()
   @Post('register')
   register(@Body() dto: RegisterDto, @Req() request: Request): Promise<RegisterResult> {
     return this.authService.register(dto, request.ip ?? 'unknown');
   }
 
+  @Public()
   @Post('email/verify')
   @HttpCode(204)
   async verifyEmail(@Body() dto: TokenDto): Promise<void> {
     await this.authService.verifyEmail(dto.token);
   }
 
+  @Public()
   @Post('email/resend')
   @HttpCode(204)
   async resendVerification(@Body() dto: ResendVerificationDto): Promise<void> {
     await this.authService.resendVerification(dto.email);
   }
 
+  @Public()
   @Post('password/forgot')
   @HttpCode(202)
   async requestPasswordReset(@Body() dto: PasswordForgotDto): Promise<void> {
     await this.authService.requestPasswordReset(dto.email);
   }
 
+  @Public()
   @Post('password/reset')
   @HttpCode(204)
   async resetPassword(
@@ -71,7 +67,6 @@ export class AuthController {
 
   @Post('password/change')
   @HttpCode(204)
-  @UseGuards(JwtAuthGuard)
   async changePassword(
     @Body() dto: ChangePasswordDto,
     @Req() request: AuthenticatedRequest,
@@ -93,6 +88,7 @@ export class AuthController {
     );
   }
 
+  @Public()
   @Post('login')
   @HttpCode(200)
   async login(
@@ -112,6 +108,7 @@ export class AuthController {
     return result.response;
   }
 
+  @Public()
   @Post('refresh')
   @HttpCode(200)
   async refresh(
@@ -140,7 +137,6 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(204)
-  @UseGuards(JwtAuthGuard)
   async logout(
     @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
@@ -160,7 +156,6 @@ export class AuthController {
 
   @Post('logout-all')
   @HttpCode(204)
-  @UseGuards(JwtAuthGuard)
   async logoutAll(
     @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,

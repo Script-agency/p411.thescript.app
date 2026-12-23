@@ -1,0 +1,729 @@
+import { createHash } from 'node:crypto';
+
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  GoneException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+
+import type { Database } from '../auth/auth.types';
+import type { Env } from '../config/env.schema';
+import { categories, entries, entryTags, tags, type Entry, type Tag } from '../database/schema';
+import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
+import type { CreateEntryDto } from './dto/create-entry.dto';
+import type { ListEntriesQueryDto } from './dto/list-entries.query';
+import type { UpdateEntryDto } from './dto/update-entry.dto';
+import { normalizeTagNames, slugifyTag } from './entries.utils';
+import { canManageEntry, canViewEntry } from './entry.policy';
+import type { EntryActor } from './entries.types';
+import type { EntryStatus, EntryType } from './entries.types';
+
+type TagResponse = Pick<Tag, 'id' | 'name' | 'slug'>;
+
+type EntryResponseBase = {
+  id: string;
+  type: EntryType;
+  title: string;
+  description: string;
+  authorId: string;
+  categoryId: string | null;
+  roomId: string | null;
+  status: EntryStatus;
+  language: string | null;
+  isOfficialTemplate: boolean;
+  viewsCount: number;
+  publishedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+  tags: TagResponse[];
+};
+
+export type EntrySummaryResponse = EntryResponseBase;
+
+export type EntryResponse = EntryResponseBase & {
+  bodyMd: string;
+};
+
+export type EntryListResponse = {
+  items: EntrySummaryResponse[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+function entryNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'ENTRY_NOT_FOUND',
+    detail: 'Entry not found',
+  });
+}
+
+function forbidden(): ForbiddenException {
+  return new ForbiddenException({
+    code: 'FORBIDDEN',
+    detail: 'Insufficient permissions',
+  });
+}
+
+function entryDeleted(): ConflictException {
+  return new ConflictException({
+    code: 'ENTRY_DELETED',
+    detail: 'Deleted entry cannot be changed',
+  });
+}
+
+function isIdempotencyUniqueViolation(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+
+  const code = 'code' in error ? (error as { code?: unknown }).code : undefined;
+  const constraint =
+    'constraint' in error ? (error as { constraint?: unknown }).constraint : undefined;
+
+  return (
+    code === '23505' &&
+    (String(constraint ?? '').includes('idempotency') ||
+      (error instanceof Error && error.message.includes('idempotency')))
+  );
+}
+
+@Injectable()
+export class EntriesService {
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
+
+  async list(query: ListEntriesQueryDto): Promise<EntryListResponse> {
+    const conditions: SQL[] = [
+      eq(entries.status, 'published'),
+      isNull(entries.deletedAt),
+      isNull(entries.roomId),
+    ];
+
+    if (query.q) {
+      const pattern = `%${query.q}%`;
+      conditions.push(or(ilike(entries.title, pattern), ilike(entries.description, pattern))!);
+    }
+
+    if (query.type) {
+      conditions.push(eq(entries.type, query.type));
+    }
+
+    if (query.categoryId) {
+      conditions.push(eq(entries.categoryId, query.categoryId));
+    }
+
+    if (query.authorId) {
+      conditions.push(eq(entries.authorId, query.authorId));
+    }
+
+    if (query.language) {
+      conditions.push(eq(entries.language, query.language));
+    }
+
+    if (query.tag) {
+      conditions.push(
+        exists(
+          this.db
+            .select({ one: sql`1` })
+            .from(entryTags)
+            .innerJoin(tags, eq(tags.id, entryTags.tagId))
+            .where(and(eq(entryTags.entryId, entries.id), eq(tags.slug, query.tag))),
+        ),
+      );
+    }
+
+    const [sortField, sortDirection] = query.sort.split(':') as [
+      'createdAt' | 'updatedAt' | 'publishedAt',
+      'asc' | 'desc',
+    ];
+    const sortColumn =
+      sortField === 'updatedAt'
+        ? entries.updatedAt
+        : sortField === 'publishedAt'
+          ? entries.publishedAt
+          : entries.createdAt;
+    const orderBy = sortDirection === 'asc' ? asc(sortColumn) : desc(sortColumn);
+    const offset = (query.page - 1) * query.pageSize;
+    const where = and(...conditions);
+
+    const totalRows = await this.db.select({ total: count() }).from(entries).where(where);
+    const total = totalRows[0]?.total ?? 0;
+    const rows = await this.db
+      .select()
+      .from(entries)
+      .where(where)
+      .orderBy(orderBy, desc(entries.id))
+      .limit(query.pageSize)
+      .offset(offset);
+
+    const tagsByEntry = await this.getTagsByEntryIds(rows.map((entry) => entry.id));
+
+    return {
+      items: rows.map((entry) => this.toEntrySummary(entry, tagsByEntry.get(entry.id) ?? [])),
+      pagination: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / query.pageSize),
+      },
+    };
+  }
+
+  async getById(id: string, actor: EntryActor | null): Promise<EntryResponse> {
+    const entry = await this.findEntry(id);
+
+    if (!entry || !canViewEntry(entry, actor)) {
+      throw entryNotFound();
+    }
+
+    return this.toEntryResponse(entry, await this.getTagsForEntry(entry.id));
+  }
+
+  async create(
+    actor: EntryActor,
+    dto: CreateEntryDto,
+    rawIdempotencyKey: string | undefined,
+  ): Promise<EntryResponse> {
+    const idempotencyKey = this.validateIdempotencyKey(rawIdempotencyKey);
+    const tagNames = normalizeTagNames(dto.tags);
+    const requestHash = this.hashCreateRequest(dto, tagNames);
+    const existing = await this.findEntryByIdempotencyKey(actor.id, idempotencyKey);
+
+    if (existing) {
+      return this.resolveIdempotency(existing, requestHash);
+    }
+
+    if (dto.categoryId) {
+      await this.assertCategoryExists(dto.categoryId);
+    }
+
+    try {
+      const created = await this.db.transaction(async (transaction) => {
+        const [entry] = await transaction
+          .insert(entries)
+          .values({
+            type: dto.type,
+            title: dto.title.trim(),
+            description: dto.description.trim(),
+            bodyMd: dto.bodyMd ?? '',
+            authorId: actor.id,
+            categoryId: dto.categoryId ?? null,
+            language: dto.language?.trim() || null,
+            status: 'draft',
+            deletedFromStatus: null,
+            isOfficialTemplate: false,
+            roomId: null,
+            idempotencyKey,
+            idempotencyRequestHash: requestHash,
+          })
+          .returning();
+
+        if (!entry) {
+          throw new Error('Entry was not created');
+        }
+
+        await this.replaceTags(transaction, entry.id, tagNames);
+
+        return entry;
+      });
+
+      return this.toEntryResponse(created, await this.getTagsForEntry(created.id));
+    } catch (error) {
+      if (isIdempotencyUniqueViolation(error)) {
+        const raceWinner = await this.findEntryByIdempotencyKey(actor.id, idempotencyKey);
+
+        if (raceWinner) {
+          return this.resolveIdempotency(raceWinner, requestHash);
+        }
+      }
+
+      throw error;
+    }
+  }
+
+  async update(actor: EntryActor, id: string, dto: UpdateEntryDto): Promise<EntryResponse> {
+    const entry = await this.findEntry(id);
+
+    if (!entry) {
+      throw entryNotFound();
+    }
+
+    if (!canManageEntry(entry, actor)) {
+      throw forbidden();
+    }
+
+    if (entry.status === 'deleted' || entry.deletedAt) {
+      throw entryDeleted();
+    }
+
+    const hasUpdate =
+      dto.type !== undefined ||
+      dto.title !== undefined ||
+      dto.description !== undefined ||
+      dto.bodyMd !== undefined ||
+      dto.categoryId !== undefined ||
+      dto.language !== undefined ||
+      dto.tags !== undefined;
+
+    if (!hasUpdate) {
+      throw new BadRequestException({
+        code: 'EMPTY_ENTRY_UPDATE',
+        detail: 'At least one entry field is required',
+      });
+    }
+
+    if (dto.categoryId) {
+      await this.assertCategoryExists(dto.categoryId);
+    }
+
+    const tagNames = dto.tags !== undefined ? normalizeTagNames(dto.tags) : null;
+    const values: Partial<typeof entries.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+
+    if (dto.type !== undefined) {
+      values.type = dto.type;
+    }
+
+    if (dto.title !== undefined) {
+      values.title = dto.title.trim();
+    }
+
+    if (dto.description !== undefined) {
+      values.description = dto.description.trim();
+    }
+
+    if (dto.bodyMd !== undefined) {
+      values.bodyMd = dto.bodyMd;
+    }
+
+    if (dto.categoryId !== undefined) {
+      values.categoryId = dto.categoryId;
+    }
+
+    if (dto.language !== undefined) {
+      values.language = dto.language === null ? null : dto.language.trim() || null;
+    }
+
+    const updated = await this.db.transaction(async (transaction) => {
+      const [row] = await transaction
+        .update(entries)
+        .set(values)
+        .where(eq(entries.id, id))
+        .returning();
+
+      if (tagNames !== null) {
+        await this.replaceTags(transaction, id, tagNames);
+      }
+
+      if (!row) {
+        throw new Error('Entry was not updated');
+      }
+
+      return row;
+    });
+
+    return this.toEntryResponse(updated, await this.getTagsForEntry(updated.id));
+  }
+
+  async remove(actor: EntryActor, id: string): Promise<void> {
+    const entry = await this.findEntry(id);
+
+    if (!entry) {
+      throw entryNotFound();
+    }
+
+    if (!canManageEntry(entry, actor)) {
+      throw forbidden();
+    }
+
+    if (entry.status === 'deleted' || entry.deletedAt) {
+      return;
+    }
+
+    const now = new Date();
+
+    await this.db
+      .update(entries)
+      .set({
+        status: 'deleted',
+        deletedFromStatus: entry.status,
+        deletedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(entries.id, id));
+  }
+
+  async publish(actor: EntryActor, id: string): Promise<EntryResponse> {
+    const entry = await this.findEntry(id);
+
+    if (!entry) {
+      throw entryNotFound();
+    }
+
+    if (entry.authorId !== actor.id) {
+      throw forbidden();
+    }
+
+    if (entry.status === 'deleted' || entry.deletedAt) {
+      throw entryDeleted();
+    }
+
+    if (entry.status === 'hidden') {
+      throw new ConflictException({
+        code: 'ENTRY_NOT_PUBLISHABLE',
+        detail: 'Hidden entry cannot be published by the author',
+      });
+    }
+
+    if (entry.status === 'published') {
+      return this.toEntryResponse(entry, await this.getTagsForEntry(entry.id));
+    }
+
+    const now = new Date();
+    const [updated] = await this.db
+      .update(entries)
+      .set({
+        status: 'published',
+        publishedAt: entry.publishedAt ?? now,
+        updatedAt: now,
+      })
+      .where(eq(entries.id, id))
+      .returning();
+
+    if (!updated) {
+      throw new Error('Entry was not published');
+    }
+
+    return this.toEntryResponse(updated, await this.getTagsForEntry(updated.id));
+  }
+
+  async restore(actor: EntryActor, id: string): Promise<EntryResponse> {
+    const entry = await this.findEntry(id);
+
+    if (!entry) {
+      throw entryNotFound();
+    }
+
+    if (!canManageEntry(entry, actor)) {
+      throw forbidden();
+    }
+
+    if (entry.status !== 'deleted' || !entry.deletedAt) {
+      throw new ConflictException({
+        code: 'ENTRY_NOT_DELETED',
+        detail: 'Entry is not deleted',
+      });
+    }
+
+    const restoreWindowDays = this.config.get('ENTRY_RESTORE_WINDOW_DAYS', {
+      infer: true,
+    });
+    const restoreWindowMs = restoreWindowDays * 24 * 60 * 60 * 1000;
+
+    if (Date.now() - entry.deletedAt.getTime() > restoreWindowMs) {
+      await this.db.delete(entries).where(eq(entries.id, id));
+
+      throw new GoneException({
+        code: 'ENTRY_RESTORE_WINDOW_EXPIRED',
+        detail: 'Entry restore window has expired',
+      });
+    }
+
+    const now = new Date();
+    const restoredStatus =
+      entry.deletedFromStatus && entry.deletedFromStatus !== 'deleted'
+        ? entry.deletedFromStatus
+        : 'draft';
+    const [updated] = await this.db
+      .update(entries)
+      .set({
+        status: restoredStatus,
+        deletedFromStatus: null,
+        deletedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(entries.id, id))
+      .returning();
+
+    if (!updated) {
+      throw new Error('Entry was not restored');
+    }
+
+    return this.toEntryResponse(updated, await this.getTagsForEntry(updated.id));
+  }
+
+  private async findEntry(id: string): Promise<Entry | undefined> {
+    const [entry] = await this.db.select().from(entries).where(eq(entries.id, id)).limit(1);
+
+    return entry;
+  }
+
+  private async findEntryByIdempotencyKey(
+    authorId: string,
+    idempotencyKey: string,
+  ): Promise<Entry | undefined> {
+    const [entry] = await this.db
+      .select()
+      .from(entries)
+      .where(and(eq(entries.authorId, authorId), eq(entries.idempotencyKey, idempotencyKey)))
+      .limit(1);
+
+    return entry;
+  }
+
+  private async resolveIdempotency(entry: Entry, requestHash: string): Promise<EntryResponse> {
+    if (entry.idempotencyRequestHash !== requestHash) {
+      throw new ConflictException({
+        code: 'IDEMPOTENCY_KEY_REUSED',
+        detail: 'Idempotency-Key was already used with a different request',
+      });
+    }
+
+    return this.toEntryResponse(entry, await this.getTagsForEntry(entry.id));
+  }
+
+  private validateIdempotencyKey(raw: string | undefined): string {
+    if (!raw) {
+      throw new BadRequestException({
+        code: 'IDEMPOTENCY_KEY_REQUIRED',
+        detail: 'Idempotency-Key header is required',
+      });
+    }
+
+    const key = raw.trim();
+
+    if (key.length < 8 || key.length > 128) {
+      throw new BadRequestException({
+        code: 'IDEMPOTENCY_KEY_INVALID',
+        detail: 'Idempotency-Key must contain 8 to 128 characters',
+      });
+    }
+
+    return key;
+  }
+
+  private hashCreateRequest(dto: CreateEntryDto, tagNames: string[]): string {
+    const payload = {
+      type: dto.type,
+      title: dto.title.trim(),
+      description: dto.description.trim(),
+      bodyMd: dto.bodyMd ?? '',
+      categoryId: dto.categoryId ?? null,
+      language: dto.language?.trim() || null,
+      tags: [...tagNames].sort(),
+    };
+
+    return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  }
+
+  private async assertCategoryExists(categoryId: string): Promise<void> {
+    const [category] = await this.db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(eq(categories.id, categoryId))
+      .limit(1);
+
+    if (!category) {
+      throw new BadRequestException({
+        code: 'INVALID_CATEGORY',
+        detail: 'Category does not exist',
+      });
+    }
+  }
+
+  private async replaceTags(
+    transaction: Parameters<Parameters<Database['transaction']>[0]>[0],
+    entryId: string,
+    tagNames: string[],
+  ): Promise<void> {
+    await transaction.delete(entryTags).where(eq(entryTags.entryId, entryId));
+
+    if (tagNames.length === 0) {
+      return;
+    }
+
+    const tagIds: string[] = [];
+
+    for (const name of tagNames) {
+      const tag = await this.ensureTag(transaction, name);
+      tagIds.push(tag.id);
+    }
+
+    await transaction.insert(entryTags).values(
+      tagIds.map((tagId) => ({
+        entryId,
+        tagId,
+      })),
+    );
+  }
+
+  private async ensureTag(
+    transaction: Parameters<Parameters<Database['transaction']>[0]>[0],
+    name: string,
+  ): Promise<Tag> {
+    const [existing] = await transaction
+      .select()
+      .from(tags)
+      .where(sql`lower(${tags.name}) = ${name}`)
+      .limit(1);
+
+    if (existing) {
+      return existing;
+    }
+
+    let slug = slugifyTag(name);
+    const [slugOwner] = await transaction
+      .select({ id: tags.id })
+      .from(tags)
+      .where(eq(tags.slug, slug))
+      .limit(1);
+
+    if (slugOwner) {
+      const suffix = createHash('sha256').update(name).digest('hex').slice(0, 8);
+      slug = `${slug.slice(0, 41)}-${suffix}`;
+    }
+
+    const [created] = await transaction
+      .insert(tags)
+      .values({ name, slug })
+      .onConflictDoNothing()
+      .returning();
+
+    if (created) {
+      return created;
+    }
+
+    const [byName] = await transaction
+      .select()
+      .from(tags)
+      .where(sql`lower(${tags.name}) = ${name}`)
+      .limit(1);
+
+    if (byName) {
+      return byName;
+    }
+
+    const [bySlug] = await transaction.select().from(tags).where(eq(tags.slug, slug)).limit(1);
+
+    if (bySlug) {
+      return bySlug;
+    }
+
+    throw new Error(`Unable to resolve tag "${name}"`);
+  }
+
+  private async getTagsForEntry(entryId: string): Promise<Tag[]> {
+    return this.db
+      .select({
+        id: tags.id,
+        name: tags.name,
+        slug: tags.slug,
+        createdAt: tags.createdAt,
+      })
+      .from(entryTags)
+      .innerJoin(tags, eq(tags.id, entryTags.tagId))
+      .where(eq(entryTags.entryId, entryId))
+      .orderBy(asc(tags.name));
+  }
+
+  private async getTagsByEntryIds(entryIds: string[]): Promise<Map<string, Tag[]>> {
+    if (entryIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.db
+      .select({
+        entryId: entryTags.entryId,
+        id: tags.id,
+        name: tags.name,
+        slug: tags.slug,
+        createdAt: tags.createdAt,
+      })
+      .from(entryTags)
+      .innerJoin(tags, eq(tags.id, entryTags.tagId))
+      .where(inArray(entryTags.entryId, entryIds))
+      .orderBy(asc(tags.name));
+
+    const result = new Map<string, Tag[]>();
+
+    for (const row of rows) {
+      const entryTagsForRow = result.get(row.entryId) ?? [];
+      entryTagsForRow.push({
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        createdAt: row.createdAt,
+      });
+      result.set(row.entryId, entryTagsForRow);
+    }
+
+    return result;
+  }
+
+  private toTagResponse(tag: Tag): TagResponse {
+    return {
+      id: tag.id,
+      name: tag.name,
+      slug: tag.slug,
+    };
+  }
+
+  private toEntryBase(entry: Entry, entryTagsForEntry: Tag[]): EntryResponseBase {
+    return {
+      id: entry.id,
+      type: entry.type,
+      title: entry.title,
+      description: entry.description,
+      authorId: entry.authorId,
+      categoryId: entry.categoryId,
+      roomId: entry.roomId,
+      status: entry.status,
+      language: entry.language,
+      isOfficialTemplate: entry.isOfficialTemplate,
+      viewsCount: entry.viewsCount,
+      publishedAt: entry.publishedAt,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+      deletedAt: entry.deletedAt,
+      tags: entryTagsForEntry.map((tag) => this.toTagResponse(tag)),
+    };
+  }
+
+  private toEntrySummary(entry: Entry, entryTagsForEntry: Tag[]): EntrySummaryResponse {
+    return this.toEntryBase(entry, entryTagsForEntry);
+  }
+
+  private toEntryResponse(entry: Entry, entryTagsForEntry: Tag[]): EntryResponse {
+    return {
+      ...this.toEntryBase(entry, entryTagsForEntry),
+      bodyMd: entry.bodyMd,
+    };
+  }
+}

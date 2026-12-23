@@ -51,15 +51,16 @@ Authority — веб-платформа обмена знаниями для к�
 | Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS |
 | Аутентификация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/auth`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, JWT/refresh-сессии, reset/logout и SPA-страницы |
 | Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема, аватар в S3, смена пароля и настройки |
+| Записи | `apps/api/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги и идемпотентность |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |
 | Конфигурация репозитория | корень | pnpm workspaces, TypeScript, ESLint, Prettier, Husky, commitlint |
 
 ## 4. Границы модулей
 
-На текущем этапе в API есть базовые модули `health`, `infrastructure`, `queue`, `worker`, `auth` (регистрация, вход, сессии и восстановление пароля), `profile` (профиль, тема, аватар и смена пароля), а также общий слой ошибок, логирования, rate limiting и конфигурации. Остальные доменные модули появятся на следующих этапах:
+На текущем этапе в API есть базовые модули `health`, `infrastructure`, `queue`, `worker`, `auth` (регистрация, вход, сессии, восстановление пароля и глобальные guard-ы), `profile` (профиль, тема, аватар и смена пароля), `entries` (записи, статусы, публикация, восстановление и идемпотентность), а также общий слой ошибок, логирования, rate limiting и конфигурации. Остальные доменные модули появятся на следующих этапах:
 
-- `kb` и `taxonomy`;
+- `taxonomy` (категории и теги);
 - `search`;
 - `comments`;
 - `files`;

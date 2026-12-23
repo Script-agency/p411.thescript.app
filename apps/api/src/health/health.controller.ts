@@ -3,12 +3,14 @@ import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
 import type { Response } from 'express';
 import { getApiHealth, type ApiHealthResponse } from '@authority/shared';
 
+import { Public } from '../auth/access.decorators';
 import { ElasticsearchHealthIndicator } from './indicators/elasticsearch.health';
 import { PostgresHealthIndicator } from './indicators/postgres.health';
 import { RedisHealthIndicator } from './indicators/redis.health';
 import { S3HealthIndicator } from './indicators/s3.health';
 
 @Controller('health')
+@Public()
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,

@@ -68,6 +68,7 @@ export const envSchema = z.object({
   AUTH_LOGIN_BASE_BLOCK_SECONDS: z.coerce.number().int().positive().default(60),
   AUTH_LOGIN_MAX_BLOCK_SECONDS: z.coerce.number().int().positive().default(3600),
   AUTH_LOGIN_FAILURE_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
+  ENTRY_RESTORE_WINDOW_DAYS: z.coerce.number().int().positive().max(365).default(30),
   EMAIL_VERIFICATION_TTL_MINUTES: z.coerce
     .number()
     .int()

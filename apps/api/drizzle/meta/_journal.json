@@ -15,6 +15,13 @@
       "when": 1798050898681,
       "tag": "0001_cuddly_naoko",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798053729582,
+      "tag": "0002_steep_marvel_apes",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,8 @@ ADR фиксируют значимые технические решения, �
 | [ADR-0013](0013-password-reset-and-session-revocation.md) | Восстановление пароля и отзыв сессий | Принято | 23.12.2026 |
 | [ADR-0014](0014-profile-settings-and-avatar-storage.md) | Профиль, тема, аватар и смена пароля | Принято | 23.12.2026 |
 | [ADR-0015](0015-rate-limiting-and-login-protection.md) | Rate limiting, антибрутфорс и заготовка капчи | Принято | 23.12.2026 |
+| [ADR-0016](0016-rbac-core-and-entry-policy.md) | Глобальный auth guard, RBAC-ядро и политика записей | Принято | 23.12.2026 |
+| [ADR-0017](0017-entries-crud-and-idempotency.md) | Записи KB-01, статусы и идемпотентность создания | Принято | 23.12.2026 |
 
 ## Формат нового ADR
 

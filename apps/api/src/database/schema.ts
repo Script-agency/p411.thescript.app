@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -167,10 +168,15 @@ export const entries = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'restrict' }),
+    roomId: uuid('room_id'),
     status: entryStatusEnum('status').notNull().default('draft'),
+    deletedFromStatus: entryStatusEnum('deleted_from_status'),
     language: varchar('language', { length: 50 }),
+    isOfficialTemplate: boolean('is_official_template').notNull().default(false),
     viewsCount: integer('views_count').notNull().default(0),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    idempotencyKey: varchar('idempotency_key', { length: 128 }),
+    idempotencyRequestHash: varchar('idempotency_request_hash', { length: 64 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -178,6 +184,7 @@ export const entries = pgTable(
   (table) => [
     index('entries_author_id_idx').on(table.authorId),
     index('entries_category_id_idx').on(table.categoryId),
+    index('entries_room_id_idx').on(table.roomId),
     index('entries_status_idx').on(table.status),
     index('entries_type_idx').on(table.type),
     index('entries_created_at_idx').on(table.createdAt),
@@ -186,9 +193,17 @@ export const entries = pgTable(
       .on(table.status, table.publishedAt)
       .where(sql`${table.deletedAt} is null`),
     index('entries_language_idx').on(table.language),
+    index('entries_is_official_template_idx').on(table.isOfficialTemplate),
+    uniqueIndex('entries_author_idempotency_key_unique')
+      .on(table.authorId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} is not null`),
     check('entries_title_length_check', sql`char_length(${table.title}) between 3 and 200`),
     check('entries_description_length_check', sql`char_length(${table.description}) <= 2000`),
     check('entries_views_count_non_negative_check', sql`${table.viewsCount} >= 0`),
+    check(
+      'entries_idempotency_pair_check',
+      sql`(${table.idempotencyKey} is null) = (${table.idempotencyRequestHash} is null)`,
+    ),
   ],
 );
 

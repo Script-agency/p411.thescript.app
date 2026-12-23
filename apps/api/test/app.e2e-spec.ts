@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post, type INestApplication } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { IsNotEmpty, IsString } from 'class-validator';
@@ -6,6 +6,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module';
+import { Public } from '../src/auth/access.decorators';
 import { configureApp } from '../src/app.setup';
 import type { Env } from '../src/config/env.schema';
 
@@ -16,6 +17,7 @@ class ValidationTestDto {
 }
 
 @Controller('test-validation')
+@Public()
 class ValidationTestController {
   @Post()
   create(@Body() dto: ValidationTestDto): ValidationTestDto {
@@ -24,10 +26,19 @@ class ValidationTestController {
 }
 
 @Controller('test-csrf')
+@Public()
 class CsrfTestController {
   @Post()
   @HttpCode(200)
   create(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Controller('test-protected')
+class ProtectedTestController {
+  @Get()
+  get(): { ok: true } {
     return { ok: true };
   }
 }
@@ -52,7 +63,7 @@ describe('API foundation (e2e)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-      controllers: [ValidationTestController, CsrfTestController],
+      controllers: [ValidationTestController, CsrfTestController, ProtectedTestController],
     }).compile();
 
     app = moduleRef.createNestApplication({ bufferLogs: true });
@@ -206,6 +217,13 @@ describe('API foundation (e2e)', () => {
 
     expect(result.status).toBe(200);
     expect(result.body).toEqual({ ok: true });
+  });
+
+  it('requires explicit public access for unannotated routes', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/test-protected');
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('UNAUTHORIZED');
   });
 
   it('rejects request bodies larger than the configured limit', async () => {

@@ -56,6 +56,7 @@ apps/api/
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
 │  ├─ mail/                 SMTP-отправка писем подтверждения
 │  ├─ profile/              профиль, тема, аватар и смена пароля
+│  ├─ entries/              записи, статусы, права и идемпотентность
 │  ├─ database/             Drizzle-схема данных
 │  ├─ openapi/              загрузка спецификации и Swagger UI
 │  ├─ queue/                BullMQ producer и очереди
@@ -91,7 +92,11 @@ apps/api/
 - `GET /api/v1/me`;
 - `PATCH /api/v1/me`;
 - `POST /api/v1/me/avatar`;
-- `GET /api/v1/avatars/{userId}`.
+- `GET /api/v1/avatars/{userId}`;
+- `GET/POST /api/v1/entries`;
+- `GET/PATCH/DELETE /api/v1/entries/{id}`;
+- `POST /api/v1/entries/{id}/publish`;
+- `POST /api/v1/entries/{id}/restore`.
 
 Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
 
@@ -183,7 +188,9 @@ docs/
 │  ├─ 0012-stateless-access-and-rotating-refresh.md
 │  ├─ 0013-password-reset-and-session-revocation.md
 │  ├─ 0014-profile-settings-and-avatar-storage.md
-│  └─ 0015-rate-limiting-and-login-protection.md
+│  ├─ 0015-rate-limiting-and-login-protection.md
+│  ├─ 0016-rbac-core-and-entry-policy.md
+│  └─ 0017-entries-crud-and-idempotency.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -197,6 +204,8 @@ docs/
 │  ├─ password-reset.md
 │  ├─ profile.md
 │  ├─ rate-limiting.md
+│  ├─ rbac.md
+│  ├─ entries.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

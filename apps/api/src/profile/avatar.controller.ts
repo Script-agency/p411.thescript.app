@@ -13,6 +13,7 @@ import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Response } from 'express';
 
+import { Public } from '../auth/access.decorators';
 import type { Env } from '../config/env.schema';
 import { S3_CLIENT } from '../infrastructure/infrastructure.tokens';
 import { getAvatarKey } from './profile.constants';
@@ -32,6 +33,7 @@ function isS3NotFound(error: unknown): boolean {
 }
 
 @Controller('avatars')
+@Public()
 export class AvatarController {
   constructor(
     @Inject(S3_CLIENT) private readonly s3: S3Client,

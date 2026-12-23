@@ -90,6 +90,7 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
       expect.arrayContaining([
         'users_email_lower_unique',
         'entries_published_idx',
+        'entries_author_idempotency_key_unique',
         'outbox_events_status_available_idx',
         'entry_tags_entry_id_tag_id_pk',
       ]),

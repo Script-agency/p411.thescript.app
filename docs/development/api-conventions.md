@@ -51,6 +51,10 @@
 | `EMPTY_PROFILE_UPDATE` | 400 | PATCH профиля не содержит полей |
 | `AVATAR_REQUIRED` | 400 | Файл аватара не передан |
 | `AVATAR_INVALID_TYPE` | 400 | Тип файла аватара не JPEG/PNG/WebP |
+| `EMPTY_ENTRY_UPDATE` | 400 | PATCH записи не содержит полей |
+| `INVALID_CATEGORY` | 400 | Указанная категория не существует |
+| `IDEMPOTENCY_KEY_REQUIRED` | 400 | Отсутствует Idempotency-Key для создания записи |
+| `IDEMPOTENCY_KEY_INVALID` | 400 | Idempotency-Key не соответствует допустимой длине |
 | `INVALID_CREDENTIALS` | 401 | Неверный email или пароль |
 | `INVALID_REFRESH_TOKEN` | 401 | Refresh-токен отсутствует, недействителен или просрочен |
 | `REFRESH_TOKEN_REUSED` | 401 | Обнаружено повторное использование старого refresh-токена |
@@ -62,9 +66,14 @@
 | `NOT_FOUND` | 404 | Ресурс не найден или скрыт |
 | `USER_NOT_FOUND` | 404 | Пользователь не найден |
 | `AVATAR_NOT_FOUND` | 404 | Аватар не найден |
+| `ENTRY_NOT_FOUND` | 404 | Запись не найдена или недоступна пользователю |
 | `CONFLICT` | 409 | Конфликт состояния |
 | `EMAIL_ALREADY_REGISTERED` | 409 | Email уже зарегистрирован |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Тот же ключ использован с другим телом запроса |
+| `ENTRY_DELETED` | 409 | Удалённую запись нельзя изменить |
+| `ENTRY_NOT_PUBLISHABLE` | 409 | Скрытую запись нельзя опубликовать от имени автора |
+| `ENTRY_NOT_DELETED` | 409 | Попытка восстановить неудалённую запись |
+| `ENTRY_RESTORE_WINDOW_EXPIRED` | 410 | Срок восстановления записи истёк |
 | `PAYLOAD_TOO_LARGE` | 413 | Превышен размер файла или тела запроса |
 | `AVATAR_TOO_LARGE` | 413 | Аватар больше 2 MB |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Недопустимый тип содержимого |

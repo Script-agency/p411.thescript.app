@@ -22,6 +22,9 @@ import {
 
 const PASSWORD = 'StrongPass123!';
 const NEW_PASSWORD = 'NewStrongPass456!';
+const TEST_RESET_IP = `10.${Math.floor(Math.random() * 250) + 1}.${
+  Math.floor(Math.random() * 250) + 1
+}.${Math.floor(Math.random() * 250) + 1}`;
 
 const verificationMessages: VerificationEmailPayload[] = [];
 const resetMessages: PasswordResetEmailPayload[] = [];
@@ -190,6 +193,7 @@ describe('Password reset flow (e2e)', () => {
 
     const reset = await request(app.getHttpServer())
       .post('/api/v1/auth/password/reset')
+      .set('X-Forwarded-For', TEST_RESET_IP)
       .send({ token, newPassword: NEW_PASSWORD });
 
     expect(reset.status).toBe(204);
@@ -221,6 +225,7 @@ describe('Password reset flow (e2e)', () => {
 
     const reuse = await request(app.getHttpServer())
       .post('/api/v1/auth/password/reset')
+      .set('X-Forwarded-For', TEST_RESET_IP)
       .send({ token, newPassword: NEW_PASSWORD });
 
     expect(reuse.status).toBe(400);
@@ -239,6 +244,7 @@ describe('Password reset flow (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/password/reset')
+      .set('X-Forwarded-For', TEST_RESET_IP)
       .send({ token, newPassword: NEW_PASSWORD });
 
     expect(response.status).toBe(400);
