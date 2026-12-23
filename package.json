@@ -20,6 +20,8 @@
     "worker:start": "pnpm --filter @authority/api worker:start",
     "test:queues": "pnpm --filter @authority/api test:queues",
     "test:db": "pnpm --filter @authority/api test:db",
+    "test:search": "pnpm --filter @authority/api test:search",
+    "search:ensure": "pnpm --filter @authority/api search:ensure",
     "prepare": "husky",
     "hooks:install": "husky",
     "infra:up": "docker compose up -d --wait",

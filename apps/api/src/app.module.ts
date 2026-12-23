@@ -20,6 +20,7 @@ import { HealthModule } from './health/health.module';
 import { InfrastructureModule } from './infrastructure/infrastructure.module';
 import { ProfileModule } from './profile/profile.module';
 import { QueueModule } from './queue/queue.module';
+import { SearchModule } from './search/search.module';
 import { TagsModule } from './tags/tags.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { TagsModule } from './tags/tags.module';
     CommentsModule,
     CategoriesModule,
     TagsModule,
+    SearchModule,
     HealthModule,
   ],
   providers: [

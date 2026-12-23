@@ -40,6 +40,20 @@ jobs:
           --health-timeout 3s
           --health-retries 10
 
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: 'false'
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -s -f 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' > /dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -77,6 +91,9 @@ jobs:
 
       - name: Queue tests
         run: pnpm test:queues
+
+      - name: Search index tests
+        run: pnpm test:search
 
       - name: Database migration tests
         run: pnpm test:db
