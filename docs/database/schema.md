@@ -59,7 +59,7 @@ erDiagram
 | `refresh_sessions` | `user_id`, `token_hash`, `expires_at`, `revoked_at`, `user_agent`, `ip` | Уникальный `token_hash`, FK на `users` с каскадным удалением, индексы по пользователю и сроку |
 | `email_verification_tokens` | `user_id`, `token_hash`, `expires_at`, `used_at` | Уникальный `token_hash`, FK на `users` с каскадом |
 | `password_reset_tokens` | `user_id`, `token_hash`, `expires_at`, `used_at` | Уникальный `token_hash`, FK на `users` с каскадом |
-| `categories` | `parent_id`, `name`, `slug`, `description`, `sort_order`, `created_by` | Уникальный `slug`, самоссылка с `DELETE RESTRICT`, FK автора, индексы parent/sort |
+| `categories` | `parent_id`, `name`, `slug`, `description`, `sort_order`, `created_by` | Уникальный `slug`, самоссылка с `DELETE RESTRICT`, FK автора, индексы parent/sort; 7 предустановленных категорий создаются seed-миграцией `0003` |
 | `tags` | `name`, `slug` | Уникальный `slug`, уникальный индекс по `lower(name)` |
 | `entries` | `type`, `title`, `description`, `body_md`, `author_id`, `category_id`, `room_id`, `status`, `deleted_from_status`, `language`, `is_official_template`, `views_count`, `published_at`, `idempotency_key`, `idempotency_request_hash`, `deleted_at` | FK автора и категории с `RESTRICT`, `room_id` зарезервирован до появления таблицы комнат, check длины заголовка и описания, check неотрицательных просмотров и парности idempotency-полей, партиальный уникальный индекс `(author_id, idempotency_key)`, индексы фильтров и partial index опубликованных |
 | `entry_tags` | `entry_id`, `tag_id` | Составной PK, каскадное удаление связей |
@@ -81,7 +81,8 @@ pnpm --filter @authority/api test:db
 
 - `db:generate` генерирует SQL-миграцию по изменениям `apps/api/src/database/schema.ts`;
 - миграция `0001` добавляет профильные поля `job_title`, `stack`, `theme` и check-ограничение темы;
-- миграция `0002` добавляет поля записи `room_id`, `is_official_template`, `deleted_from_status` и служебные поля идемпотентности.
+- миграция `0002` добавляет поля записи `room_id`, `is_official_template`, `deleted_from_status` и служебные поля идемпотентности;
+- миграция `0003` добавляет идемпотентный seed семи предустановленных категорий.
 - `db:migrate` применяет миграции к базе из `DATABASE_URL`.
 - `test:db` создаёт временную базу, применяет миграции с нуля и проверяет схему.
 

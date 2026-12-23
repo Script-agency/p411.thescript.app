@@ -55,6 +55,12 @@
 | `INVALID_CATEGORY` | 400 | Указанная категория не существует |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Отсутствует Idempotency-Key для создания записи |
 | `IDEMPOTENCY_KEY_INVALID` | 400 | Idempotency-Key не соответствует допустимой длине |
+| `EMPTY_CATEGORY_UPDATE` | 400 | PATCH категории не содержит полей |
+| `CATEGORY_PARENT_NOT_FOUND` | 400 | Родительская категория не существует |
+| `CATEGORY_SLUG_INVALID` | 400 | Slug категории пуст после нормализации |
+| `EMPTY_TAG_UPDATE` | 400 | PATCH тега не содержит полей |
+| `TAG_SLUG_INVALID` | 400 | Slug тега пуст после нормализации |
+| `TAG_MERGE_SAME` | 400 | Исходный и целевой тег совпадают |
 | `INVALID_CREDENTIALS` | 401 | Неверный email или пароль |
 | `INVALID_REFRESH_TOKEN` | 401 | Refresh-токен отсутствует, недействителен или просрочен |
 | `REFRESH_TOKEN_REUSED` | 401 | Обнаружено повторное использование старого refresh-токена |
@@ -67,12 +73,20 @@
 | `USER_NOT_FOUND` | 404 | Пользователь не найден |
 | `AVATAR_NOT_FOUND` | 404 | Аватар не найден |
 | `ENTRY_NOT_FOUND` | 404 | Запись не найдена или недоступна пользователю |
+| `CATEGORY_NOT_FOUND` | 404 | Категория не найдена |
+| `TAG_NOT_FOUND` | 404 | Тег не найден |
 | `CONFLICT` | 409 | Конфликт состояния |
 | `EMAIL_ALREADY_REGISTERED` | 409 | Email уже зарегистрирован |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Тот же ключ использован с другим телом запроса |
 | `ENTRY_DELETED` | 409 | Удалённую запись нельзя изменить |
 | `ENTRY_NOT_PUBLISHABLE` | 409 | Скрытую запись нельзя опубликовать от имени автора |
 | `ENTRY_NOT_DELETED` | 409 | Попытка восстановить неудалённую запись |
+| `CATEGORY_HAS_CHILDREN` | 409 | Нельзя удалить категорию с дочерними категориями |
+| `CATEGORY_HAS_ENTRIES` | 409 | Нельзя удалить категорию с записями |
+| `CATEGORY_CYCLE` | 409 | Перемещение категории создаёт цикл |
+| `CATEGORY_SLUG_CONFLICT` | 409 | Slug категории уже используется |
+| `TAG_ALREADY_EXISTS` | 409 | Тег с таким именем уже существует |
+| `TAG_SLUG_CONFLICT` | 409 | Slug тега уже используется |
 | `ENTRY_RESTORE_WINDOW_EXPIRED` | 410 | Срок восстановления записи истёк |
 | `PAYLOAD_TOO_LARGE` | 413 | Превышен размер файла или тела запроса |
 | `AVATAR_TOO_LARGE` | 413 | Аватар больше 2 MB |

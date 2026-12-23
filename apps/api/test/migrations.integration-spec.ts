@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -30,6 +30,7 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
   let adminClient: Client;
   let testClient: Client;
   let databaseCreated = false;
+  let migrationsFolder: string | undefined;
 
   beforeAll(async () => {
     const adminUrl = new URL(databaseUrl as string);
@@ -47,7 +48,7 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
     testClient = new Client({ connectionString: testUrl.toString() });
     await testClient.connect();
 
-    const migrationsFolder = [
+    migrationsFolder = [
       resolve(process.cwd(), 'drizzle'),
       resolve(process.cwd(), 'apps/api/drizzle'),
     ].find((candidate) => existsSync(candidate));
@@ -97,6 +98,35 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
     );
   });
 
+  it('seeds default categories idempotently', async () => {
+    if (!migrationsFolder) {
+      throw new Error('Drizzle migrations folder is missing');
+    }
+
+    const seedSql = readFileSync(
+      resolve(migrationsFolder, '0003_seed_default_categories.sql'),
+      'utf8',
+    );
+    await testClient.query(seedSql);
+    await testClient.query(seedSql);
+
+    const result = await testClient.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM categories
+       WHERE slug IN (
+         'frontend',
+         'backend',
+         'devops',
+         'bazy-dannykh',
+         'bezopasnost',
+         'mobilnaya-razrabotka',
+         'instrumenty-i-okruzhenie'
+       )`,
+    );
+
+    expect(result.rows[0]?.count).toBe('7');
+  });
+
   it('enforces case-insensitive unique email', async () => {
     await testClient.query(
       `INSERT INTO users (email, password_hash, display_name)
@@ -134,7 +164,7 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
 
     const category = await testClient.query<{ id: string }>(
       `INSERT INTO categories (name, slug) VALUES ($1, $2) RETURNING id`,
-      ['Backend', 'backend'],
+      ['Checks Backend', 'checks-backend'],
     );
     const categoryId = category.rows[0]?.id;
 

@@ -983,7 +983,7 @@ paths:
       tags: [Taxonomy]
       summary: Дерево категорий
       operationId: listCategories
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       responses:
         '200':
@@ -998,7 +998,7 @@ paths:
       tags: [Taxonomy]
       summary: Теги
       operationId: listTags
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       parameters:
         - name: q
@@ -1013,6 +1013,202 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TagListResponse'
+
+  /api/v1/tags/autocomplete:
+    get:
+      tags: [Taxonomy]
+      summary: Автодополнение тегов
+      operationId: autocompleteTags
+      x-authority-implementation-status: implemented
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        '200':
+          description: Подходящие теги.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagListResponse'
+
+  /api/v1/admin/categories:
+    post:
+      tags: [Admin]
+      summary: Создание категории
+      operationId: createCategory
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+      responses:
+        '201':
+          description: Категория создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/categories/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags: [Admin]
+      summary: Изменение или перемещение категории
+      operationId: updateCategory
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryUpdateRequest'
+      responses:
+        '200':
+          description: Категория обновлена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Admin]
+      summary: Удаление пустой категории
+      operationId: deleteCategory
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Категория удалена.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/tags/merge:
+    post:
+      tags: [Admin]
+      summary: Объединение тегов
+      operationId: mergeTags
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagMergeRequest'
+      responses:
+        '200':
+          description: Исходный тег объединён с целевым.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/tags/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags: [Admin]
+      summary: Переименование тега
+      operationId: renameTag
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagUpdateRequest'
+      responses:
+        '200':
+          description: Тег обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Admin]
+      summary: Удаление тега
+      operationId: deleteTag
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Тег удалён и отвязан от записей.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/admin/users:
     get:
@@ -1591,6 +1787,27 @@ components:
         slug:
           type: string
           maxLength: 50
+    TagUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        slug:
+          type: string
+          maxLength: 50
+    TagMergeRequest:
+      type: object
+      required: [sourceTagId, targetTagId]
+      properties:
+        sourceTagId:
+          type: string
+          format: uuid
+        targetTagId:
+          type: string
+          format: uuid
     Category:
       type: object
       required: [id, name, slug, sortOrder]
@@ -1599,7 +1816,7 @@ components:
           type: string
           format: uuid
         parentId:
-          type: string
+          type: [string, 'null']
           format: uuid
         name:
           type: string
@@ -1608,9 +1825,53 @@ components:
           type: string
           maxLength: 120
         description:
-          type: string
+          type: [string, 'null']
         sortOrder:
           type: integer
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    CategoryCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        slug:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        parentId:
+          type: string
+          format: uuid
+        sortOrder:
+          type: integer
+          minimum: 0
+    CategoryUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        slug:
+          type: string
+          maxLength: 120
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+        parentId:
+          type: [string, 'null']
+          format: uuid
+        sortOrder:
+          type: integer
+          minimum: 0
     EntrySummary:
       type: object
       required:

@@ -57,6 +57,8 @@ apps/api/
 │  ├─ mail/                 SMTP-отправка писем подтверждения
 │  ├─ profile/              профиль, тема, аватар и смена пароля
 │  ├─ entries/              записи, статусы, права и идемпотентность
+│  ├─ categories/           дерево категорий, seed и административный CRUD
+│  ├─ tags/                 теги, автодополнение, rename/merge/delete
 │  ├─ database/             Drizzle-схема данных
 │  ├─ openapi/              загрузка спецификации и Swagger UI
 │  ├─ queue/                BullMQ producer и очереди
@@ -97,7 +99,14 @@ apps/api/
 - `GET/POST /api/v1/entries`;
 - `GET/PATCH/DELETE /api/v1/entries/{id}`;
 - `POST /api/v1/entries/{id}/publish`;
-- `POST /api/v1/entries/{id}/restore`.
+- `POST /api/v1/entries/{id}/restore`;
+- `GET /api/v1/categories`;
+- `GET /api/v1/tags`;
+- `GET /api/v1/tags/autocomplete`;
+- `POST /api/v1/admin/categories`;
+- `PATCH/DELETE /api/v1/admin/categories/{id}`;
+- `PATCH/DELETE /api/v1/admin/tags/{id}`;
+- `POST /api/v1/admin/tags/merge`.
 
 Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
 
@@ -193,7 +202,8 @@ docs/
 │  ├─ 0015-rate-limiting-and-login-protection.md
 │  ├─ 0016-rbac-core-and-entry-policy.md
 │  ├─ 0017-entries-crud-and-idempotency.md
-│  └─ 0018-my-entries-and-basic-editor.md
+│  ├─ 0018-my-entries-and-basic-editor.md
+│  └─ 0019-categories-and-tags.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -210,6 +220,7 @@ docs/
 │  ├─ rbac.md
 │  ├─ entries.md
 │  ├─ my-entries.md
+│  ├─ taxonomy.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

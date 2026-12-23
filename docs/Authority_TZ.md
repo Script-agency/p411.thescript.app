@@ -471,6 +471,7 @@
 | --- | --- |
 | Аутентификация | POST /auth/register, POST /auth/login, POST /auth/refresh, POST /auth/logout, POST /auth/password/forgot, POST /auth/password/reset, POST /auth/email/verify |
 | Профиль и ключи | GET/PATCH /me, GET /me/entries, GET /me/rooms, GET/POST/DELETE /me/api-keys, GET/DELETE /me/ai-conversations |
+| Категории и теги | GET /categories, GET /tags, GET /tags/autocomplete, CRUD /admin/categories, PATCH/DELETE /admin/tags/{id}, POST /admin/tags/merge |
 | Записи и вложения | GET/POST /entries, GET/PATCH/DELETE /entries/{id}, POST /entries/{id}/publish, POST /entries/{id}/restore, POST /entries/{id}/attachments, GET /entries/{id}/files, GET /attachments/{id}, GET/POST /entries/{id}/comments |
 | Поиск | GET /search, GET /search/suggest, GET /search/facets |
 | Комнаты | GET/POST /rooms, GET/PATCH/DELETE /rooms/{id}, GET /rooms/{id}/members, DELETE /rooms/{id}/members/{userId}, POST /rooms/{id}/leave, POST /rooms/{id}/transfer, GET/POST/DELETE /rooms/{id}/invitations, POST /invitations/{token}/accept |
