@@ -104,6 +104,7 @@ export class AuthController {
       dto,
       request.ip ?? 'unknown',
       request.get('user-agent') ?? null,
+      request.get('x-captcha-token') ?? null,
     );
 
     this.setRefreshCookie(response, result.refreshToken, result.refreshExpiresAt);

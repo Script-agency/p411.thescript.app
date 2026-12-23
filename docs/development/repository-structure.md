@@ -48,8 +48,9 @@ apps/api/
 │  ├─ common/
 │  │  ├─ errors/            Problem Details и глобальный фильтр
 │  │  ├─ http/              requestId и контекст запроса
+│  │  ├─ captcha/           hCaptcha/Yandex-заготовка
 │  │  ├─ logging/           конфигурация pino
-│  │  ├─ rate-limit/        Redis fixed-window лимитер
+│  │  ├─ rate-limit/        Redis-лимитер, глобальный guard и Retry-After
 │  │  └─ security/          CSRF, cookie и security-заголовки
 │  ├─ health/               health endpoints и indicators
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
@@ -181,7 +182,8 @@ docs/
 │  ├─ 0011-registration-email-verification.md
 │  ├─ 0012-stateless-access-and-rotating-refresh.md
 │  ├─ 0013-password-reset-and-session-revocation.md
-│  └─ 0014-profile-settings-and-avatar-storage.md
+│  ├─ 0014-profile-settings-and-avatar-storage.md
+│  └─ 0015-rate-limiting-and-login-protection.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -194,6 +196,7 @@ docs/
 │  ├─ sessions.md
 │  ├─ password-reset.md
 │  ├─ profile.md
+│  ├─ rate-limiting.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

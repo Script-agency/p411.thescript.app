@@ -21,6 +21,7 @@
 | Понять вход, сессии и refresh | [Вход и сессии](development/sessions.md) |
 | Понять восстановление пароля | [Восстановление пароля](development/password-reset.md) |
 | Настроить профиль и аватар | [Профиль и настройки](development/profile.md) |
+| Понять лимиты и антибрутфорс | [Rate limiting и антибрутфорс](development/rate-limiting.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -57,6 +58,7 @@ docs/
     0012-stateless-access-and-rotating-refresh.md
     0013-password-reset-and-session-revocation.md
     0014-profile-settings-and-avatar-storage.md
+    0015-rate-limiting-and-login-protection.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -67,6 +69,7 @@ docs/
     sessions.md              вход, access/refresh, ротация и logout
     password-reset.md        forgot/reset, TTL, отзыв сессий
     profile.md               профиль, тема, аватар, смена пароля
+    rate-limiting.md         лимиты, логин-брутфорс и captcha-заготовка
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

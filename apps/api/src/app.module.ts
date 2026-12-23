@@ -1,11 +1,13 @@
 import { Module, ValidationPipe } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 
 import { AuthModule } from './auth/auth.module';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
 import { createLoggerParams } from './common/logging/logger.config';
+import { ApiRateLimitGuard } from './common/rate-limit/api-rate-limit.guard';
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { appConfigOptions } from './config/config.options';
 import type { Env } from './config/env.schema';
 import { HealthModule } from './health/health.module';
@@ -22,6 +24,7 @@ import { QueueModule } from './queue/queue.module';
       useFactory: (config: ConfigService<Env, true>) => createLoggerParams(config),
     }),
     InfrastructureModule,
+    RateLimitModule,
     QueueModule,
     AuthModule,
     ProfileModule,
@@ -31,6 +34,10 @@ import { QueueModule } from './queue/queue.module';
     {
       provide: APP_FILTER,
       useClass: ProblemDetailsFilter,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ApiRateLimitGuard,
     },
     {
       provide: APP_PIPE,

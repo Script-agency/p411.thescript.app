@@ -214,6 +214,8 @@ paths:
       operationId: login
       x-authority-implementation-status: implemented
       security: []
+      parameters:
+        - $ref: '#/components/parameters/CaptchaTokenHeader'
       requestBody:
         required: true
         content:
@@ -1096,6 +1098,16 @@ components:
         type: string
         minLength: 16
         maxLength: 256
+    CaptchaTokenHeader:
+      name: X-Captcha-Token
+      in: header
+      required: false
+      description: |
+        Токен капчи для входа после серии неудачных попыток. Обязателен только
+        при включённом CAPTCHA_PROVIDER и активной блокировке входа.
+      schema:
+        type: string
+        maxLength: 4096
     IdempotencyKey:
       name: Idempotency-Key
       in: header

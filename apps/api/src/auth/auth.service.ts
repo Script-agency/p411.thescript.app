@@ -4,8 +4,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -15,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
+import { RateLimitExceededException } from '../common/rate-limit/rate-limit.exception';
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import type { Env } from '../config/env.schema';
 import {
@@ -31,6 +30,7 @@ import type { AccessTokenPayload, Database, PublicUser, SessionResult } from './
 import { publicUserColumns } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import { LoginAttemptService } from './login-attempt.service';
 import { PasswordService } from './password.service';
 
 export interface RegisterResult {
@@ -53,16 +53,6 @@ function isUniqueViolation(error: unknown): boolean {
     error !== null &&
     'code' in error &&
     (error as { code?: unknown }).code === '23505'
-  );
-}
-
-function rateLimited(): HttpException {
-  return new HttpException(
-    {
-      code: 'RATE_LIMITED',
-      detail: 'Too many attempts. Try again later.',
-    },
-    HttpStatus.TOO_MANY_REQUESTS,
   );
 }
 
@@ -127,6 +117,7 @@ export class AuthService {
     private readonly config: ConfigService<Env, true>,
     private readonly passwords: PasswordService,
     private readonly rateLimit: RateLimitService,
+    private readonly loginAttempts: LoginAttemptService,
     private readonly mail: MailService,
     private readonly jwt: JwtService,
     @InjectPinoLogger(AuthService.name) private readonly logger: PinoLogger,
@@ -139,7 +130,7 @@ export class AuthService {
     const limit = await this.rateLimit.consume(`register:${ip}`, registerLimit, 60 * 60);
 
     if (!limit.allowed) {
-      throw rateLimited();
+      throw new RateLimitExceededException(limit.retryAfterSeconds);
     }
 
     const email = normalizeEmail(dto.email);
@@ -263,7 +254,7 @@ export class AuthService {
     const limit = await this.rateLimit.consume(`resend:${hashToken(email)}`, resendLimit, 60 * 60);
 
     if (!limit.allowed) {
-      throw rateLimited();
+      throw new RateLimitExceededException(limit.retryAfterSeconds);
     }
 
     const [user] = await this.db
@@ -310,7 +301,7 @@ export class AuthService {
     );
 
     if (!limit.allowed) {
-      throw rateLimited();
+      throw new RateLimitExceededException(limit.retryAfterSeconds);
     }
 
     const [user] = await this.db
@@ -354,7 +345,7 @@ export class AuthService {
     const limit = await this.rateLimit.consume(`password-reset:${ip}`, resetLimit, 60 * 60);
 
     if (!limit.allowed) {
-      throw rateLimited();
+      throw new RateLimitExceededException(limit.retryAfterSeconds);
     }
 
     const now = new Date();
@@ -451,8 +442,25 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto, ip: string, userAgent: string | null): Promise<SessionResult> {
+  async login(
+    dto: LoginDto,
+    ip: string,
+    userAgent: string | null,
+    captchaToken: string | null,
+  ): Promise<SessionResult> {
     const email = normalizeEmail(dto.email);
+    const emailHash = hashToken(email);
+    const loginLimit = this.config.get('AUTH_RATE_LIMIT_LOGIN_PER_HOUR', {
+      infer: true,
+    });
+    const limit = await this.rateLimit.consume(`login-ip:${ip}`, loginLimit, 60 * 60);
+
+    if (!limit.allowed) {
+      throw new RateLimitExceededException(limit.retryAfterSeconds);
+    }
+
+    await this.loginAttempts.assertNotBlocked(emailHash, ip, captchaToken);
+
     const [record] = await this.db
       .select()
       .from(users)
@@ -460,8 +468,11 @@ export class AuthService {
       .limit(1);
 
     if (!record || !(await this.passwords.verify(record.passwordHash, dto.password))) {
+      await this.loginAttempts.recordFailure(emailHash);
       throw invalidCredentials();
     }
+
+    await this.loginAttempts.reset(emailHash);
 
     if (record.status !== 'active') {
       throw new ForbiddenException({

@@ -60,8 +60,14 @@ export const envSchema = z.object({
   COOKIE_SECURE: booleanString('true'),
   TRUST_PROXY: booleanString('false'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_REGISTER_PER_HOUR: z.coerce.number().int().positive().default(20),
+  AUTH_RATE_LIMIT_LOGIN_PER_HOUR: z.coerce.number().int().positive().default(30),
   AUTH_RATE_LIMIT_RESEND_PER_HOUR: z.coerce.number().int().positive().default(5),
+  AUTH_LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(5),
+  AUTH_LOGIN_BASE_BLOCK_SECONDS: z.coerce.number().int().positive().default(60),
+  AUTH_LOGIN_MAX_BLOCK_SECONDS: z.coerce.number().int().positive().default(3600),
+  AUTH_LOGIN_FAILURE_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
   EMAIL_VERIFICATION_TTL_MINUTES: z.coerce
     .number()
     .int()
@@ -97,6 +103,10 @@ export const envSchema = z.object({
 
   CLAMAV_HOST: z.string().min(1),
   CLAMAV_PORT: port,
+
+  CAPTCHA_PROVIDER: z.enum(['none', 'hcaptcha', 'yandex']).default('none'),
+  CAPTCHA_SECRET: optionalString,
+  CAPTCHA_VERIFY_URL: optionalUrl,
 
   SENTRY_DSN: optionalUrl,
   SENTRY_ENVIRONMENT: optionalString,

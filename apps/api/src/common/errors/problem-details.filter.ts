@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import type { Response } from 'express';
 
+import { RateLimitExceededException } from '../rate-limit/rate-limit.exception';
 import { REQUEST_ID_HEADER, resolveRequestId } from '../http/request-id';
 import type { RequestWithContext } from '../http/request-context';
 import { getProblemType, normalizeException, type ProblemDetails } from './problem-details';
@@ -22,6 +23,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const problem = normalizeException(exception);
 
     response.setHeader(REQUEST_ID_HEADER, requestId);
+
+    if (exception instanceof RateLimitExceededException) {
+      response.setHeader(
+        'Retry-After',
+        String(Math.max(1, Math.ceil(exception.retryAfterSeconds))),
+      );
+    }
 
     const details = {
       requestId,

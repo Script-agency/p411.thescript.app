@@ -2,12 +2,13 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 
-import { RateLimitService } from '../common/rate-limit/rate-limit.service';
+import { CaptchaService } from '../common/captcha/captcha.service';
 import type { Env } from '../config/env.schema';
 import { MailModule } from '../mail/mail.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { LoginAttemptService } from './login-attempt.service';
 import { PasswordService } from './password.service';
 
 @Module({
@@ -25,7 +26,7 @@ import { PasswordService } from './password.service';
     MailModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService, RateLimitService, JwtAuthGuard],
+  providers: [AuthService, PasswordService, LoginAttemptService, CaptchaService, JwtAuthGuard],
   exports: [AuthService, PasswordService, JwtAuthGuard, JwtModule],
 })
 export class AuthModule {}
