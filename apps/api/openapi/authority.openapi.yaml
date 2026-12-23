@@ -836,7 +836,7 @@ paths:
       tags: [Comments]
       summary: Комментарии к записи
       operationId: listComments
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       parameters:
         - $ref: '#/components/parameters/EntryId'
@@ -855,7 +855,7 @@ paths:
       tags: [Comments]
       summary: Добавление комментария
       operationId: createComment
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -887,7 +887,7 @@ paths:
       tags: [Comments]
       summary: Редактирование комментария
       operationId: updateComment
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       requestBody:
@@ -915,7 +915,7 @@ paths:
       tags: [Comments]
       summary: Удаление комментария
       operationId: deleteComment
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       responses:
@@ -2122,7 +2122,7 @@ components:
           format: date-time
     Comment:
       type: object
-      required: [id, entryId, authorId, bodyMd, status, createdAt, updatedAt]
+      required: [id, entryId, authorId, author, bodyMd, status, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2133,6 +2133,8 @@ components:
         authorId:
           type: string
           format: uuid
+        author:
+          $ref: '#/components/schemas/EntryAuthor'
         bodyMd:
           type: string
         status:

@@ -5,6 +5,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
+import { CommentsModule } from './comments/comments.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
@@ -36,6 +37,7 @@ import { TagsModule } from './tags/tags.module';
     ProfileModule,
     EntriesModule,
     FilesModule,
+    CommentsModule,
     CategoriesModule,
     TagsModule,
     HealthModule,

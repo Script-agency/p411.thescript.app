@@ -58,6 +58,7 @@ apps/api/
 │  ├─ profile/              профиль, тема, аватар и смена пароля
 │  ├─ entries/              записи, статусы, права, Markdown-безопасность и идемпотентность
 │  ├─ files/                вложения, file_policy, ClamAV и подписанные ссылки
+│  ├─ comments/             комментарии, права и мягкое удаление
 │  ├─ categories/           дерево категорий, seed и административный CRUD
 │  ├─ tags/                 теги, автодополнение, rename/merge/delete
 │  ├─ database/             Drizzle-схема данных
@@ -104,6 +105,8 @@ apps/api/
 - `POST /api/v1/entries/{id}/attachments`;
 - `GET /api/v1/attachments/{id}`;
 - `GET /api/v1/attachments/{id}/content`;
+- `GET/POST /api/v1/entries/{id}/comments`;
+- `PATCH/DELETE /api/v1/comments/{id}`;
 - `GET /api/v1/categories`;
 - `GET /api/v1/tags`;
 - `GET /api/v1/tags/autocomplete`;
@@ -127,7 +130,7 @@ apps/web/
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
 │  ├─ pages/                главная, auth, профиль, каталог, мои записи, создание, страница и редактор записи
-│  ├─ entries/              статусы, карточка, автор, форма, MarkdownEditor, CodeBlock, clipboard и предпросмотр
+│  ├─ entries/              статусы, карточка, автор, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -213,7 +216,8 @@ docs/
 │  ├─ 0022-code-block-highlighting-and-copy.md
 │  ├─ 0023-markdown-xss-protection.md
 │  ├─ 0024-secure-attachments.md
-│  └─ 0025-entry-page-cards-and-views.md
+│  ├─ 0025-entry-page-cards-and-views.md
+│  └─ 0026-comments.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -234,6 +238,7 @@ docs/
 │  ├─ entry-editor.md
 │  ├─ code-blocks.md
 │  ├─ entry-page.md
+│  ├─ comments.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

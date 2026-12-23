@@ -73,6 +73,27 @@ export interface EntryRecord extends EntrySummary {
   bodyMd: string;
 }
 
+export interface CommentRecord {
+  id: string;
+  entryId: string;
+  authorId: string;
+  author: EntryAuthor;
+  bodyMd: string;
+  status: 'visible' | 'hidden' | 'deleted';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommentListResponse {
+  items: CommentRecord[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export interface EntryListResponse {
   items: EntrySummary[];
   pagination: {
@@ -434,6 +455,42 @@ export async function publishEntry(id: string): Promise<EntryRecord> {
 
 export async function restoreEntry(id: string): Promise<EntryRecord> {
   return apiRequest<EntryRecord>(`/entries/${id}/restore`, { method: 'POST' });
+}
+
+export async function fetchComments(
+  entryId: string,
+  params: { page?: number; pageSize?: number } = {},
+): Promise<CommentListResponse> {
+  const search = new URLSearchParams();
+
+  if (params.page) {
+    search.set('page', String(params.page));
+  }
+
+  if (params.pageSize) {
+    search.set('pageSize', String(params.pageSize));
+  }
+
+  const query = search.toString();
+  return apiRequest<CommentListResponse>(`/entries/${entryId}/comments${query ? `?${query}` : ''}`);
+}
+
+export async function createComment(entryId: string, bodyMd: string): Promise<CommentRecord> {
+  return apiRequest<CommentRecord>(`/entries/${entryId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ bodyMd }),
+  });
+}
+
+export async function updateComment(id: string, bodyMd: string): Promise<CommentRecord> {
+  return apiRequest<CommentRecord>(`/comments/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ bodyMd }),
+  });
+}
+
+export async function deleteComment(id: string): Promise<void> {
+  await apiRequest<void>(`/comments/${id}`, { method: 'DELETE' });
 }
 
 const NO_REFRESH_PATHS = new Set([

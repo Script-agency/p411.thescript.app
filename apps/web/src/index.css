@@ -917,6 +917,106 @@ textarea:focus {
   margin: 0;
 }
 
+.comments-section {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.comments-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.comments-head h2 {
+  margin: 4px 0 0;
+  font-size: 1.2rem;
+}
+
+.comment-form {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.comment-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.comment-form-head .field-label {
+  margin-bottom: 0;
+}
+
+.comment-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.comment-form-foot .entry-actions {
+  margin-top: 0;
+}
+
+.comment-preview {
+  min-height: 110px;
+}
+
+.comment-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.comment-item {
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.comment-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.comment-item-head .entry-author {
+  margin: 0;
+}
+
+.comment-date {
+  color: #8f9bb1;
+  font-size: 0.74rem;
+}
+
+.comment-body {
+  margin: 10px 0;
+}
+
+.comment-body .markdown-preview {
+  font-size: 0.9rem;
+}
+
+.comments-section .pagination {
+  margin-top: 14px;
+}
+
 .markdown-preview {
   color: inherit;
   font-size: 0.95rem;
@@ -1413,6 +1513,8 @@ textarea:focus {
   .entries-heading,
   .entry-item-head,
   .entry-card-head,
+  .comments-head,
+  .comment-form-head,
   .pagination {
     align-items: flex-start;
     flex-direction: column;
@@ -1578,6 +1680,9 @@ textarea:focus {
 :root[data-theme='light'] .entry-card,
 :root[data-theme='light'] .entry-detail-panel,
 :root[data-theme='light'] .entry-ai-placeholder,
+:root[data-theme='light'] .comments-section,
+:root[data-theme='light'] .comment-form,
+:root[data-theme='light'] .comment-item,
 :root[data-theme='light'] .entry-markdown,
 :root[data-theme='light'] .markdown-preview-shell,
 :root[data-theme='light'] .tag {
@@ -1589,6 +1694,7 @@ textarea:focus {
 :root[data-theme='light'] .entry-card-description,
 :root[data-theme='light'] .entry-card-date,
 :root[data-theme='light'] .entry-author-subtitle,
+:root[data-theme='light'] .comment-date,
 :root[data-theme='light'] .entry-meta,
 :root[data-theme='light'] .entry-facts dt {
   color: #475569;

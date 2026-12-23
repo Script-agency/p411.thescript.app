@@ -10,6 +10,7 @@ import {
   type EntryRecord,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { CommentsSection } from '../entries/CommentsSection';
 import { CopyTextButton } from '../entries/CopyTextButton';
 import { EntryAuthor } from '../entries/EntryAuthor';
 import { MarkdownPreview } from '../entries/MarkdownPreview';
@@ -165,6 +166,9 @@ export function EntryDetailPage() {
   );
   const canPublish = Boolean(isAuthor && entry.status === 'draft' && entry.deletedAt === null);
   const canRestore = canManage && entry.status === 'deleted' && canRestoreEntry(entry);
+  const canModerateComments = Boolean(
+    user?.globalRole === 'admin' && entry.roomId === null && entry.status !== 'draft',
+  );
   const currentUrl = window.location.href;
 
   return (
@@ -384,6 +388,13 @@ export function EntryDetailPage() {
             </section>
           </aside>
         </div>
+
+        <CommentsSection
+          entryId={entry.id}
+          currentUserId={user?.id ?? null}
+          canModerate={canModerateComments}
+          allowCommenting={entry.status !== 'deleted'}
+        />
       </div>
     </section>
   );
