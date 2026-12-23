@@ -34,7 +34,7 @@
 ```text
 docs/
   README.md                  этот индекс
-  Authority_TZ.md            актуальное ТЗ, версия 1.1
+  Authority_TZ.md            актуальное ТЗ, версия 1.2
   PROJECT_SOLUTION.md        проектное решение и архитектура
   issues.md                  декомпозиция задач по этапам
   tech-spec.md               краткий указатель на актуальную спецификацию
@@ -110,7 +110,7 @@ docs/
 
 | Область | Источник истины |
 | --- | --- |
-| Требования к продукту | [Authority_TZ.md](Authority_TZ.md), версия 1.1 |
+| Требования к продукту | [Authority_TZ.md](Authority_TZ.md), версия 1.2 |
 | Архитектурное решение | [PROJECT_SOLUTION.md](PROJECT_SOLUTION.md) |
 | Декомпозиция работ | [issues.md](issues.md) |
 | Границы MVP | [mvp/MVP_ROADMAP.md](mvp/MVP_ROADMAP.md) |

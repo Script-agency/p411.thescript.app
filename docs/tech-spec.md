@@ -1,6 +1,6 @@
 # Техническая спецификация проекта (ТЗ)
 
-Актуальная редакция требований: [Authority_TZ.md](Authority_TZ.md), версия 1.1 от 21.12.2026.
+Актуальная редакция требований: [Authority_TZ.md](Authority_TZ.md), версия 1.2 от 23.12.2026.
 
 Проектное решение: [PROJECT_SOLUTION.md](PROJECT_SOLUTION.md).
 

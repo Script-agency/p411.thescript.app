@@ -1,6 +1,6 @@
 # MVP Roadmap: веб-платформа «Авторитет» (Authority)
 
-> Основано на Техническом задании `docs/Authority_TZ.md` версии 1.1 от 21.12.2026 и проектном решении `docs/PROJECT_SOLUTION.md`.
+> Основано на Техническом задании `docs/Authority_TZ.md` версии 1.2 от 23.12.2026 и проектном решении `docs/PROJECT_SOLUTION.md`.
 
 ## 1. Цель MVP
 

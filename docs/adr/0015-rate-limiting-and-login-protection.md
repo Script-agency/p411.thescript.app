@@ -16,7 +16,7 @@
 - Для входа вести счётчик неудач по SHA-256-хешу email; после порога включать экспоненциальную блокировку с TTL.
 - Сбрасывать счётчики после успешного входа.
 - Возвращать `429` с `Retry-After` через `RateLimitExceededException` и Problem Details.
-- Добавить `CaptchaService` с провайдерами `hcaptcha`/`yandex` и заголовком `X-Captcha-Token`; по умолчанию провайдер `none`.
+- Добавить `CaptchaService` с провайдерами `hcaptcha`/`yandex` и заголовком `X-Captcha-Token`; по умолчанию провайдер `none`. Целевой провайдер — Yandex SmartCaptcha, альтернатива — hCaptcha; в MVP капча выключена.
 - Не логировать email, токены и секреты.
 
 ## Последствия
