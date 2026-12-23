@@ -141,7 +141,8 @@ NestJS также включает shutdown hooks. Ошибки закрытия
 - маппинг Problem Details;
 - request ID;
 - редактирование данных Sentry;
-- e2e: health live, 404, validation errors.
+- e2e: health live, 404, validation errors;
+- интеграционный тест миграций и планов запросов на чистой БД (`test:db`).
 
 Команды:
 
@@ -151,7 +152,15 @@ pnpm --filter @authority/api typecheck
 pnpm --filter @authority/api build
 ```
 
-## 10. Текущие ограничения
+## 10. База данных
+
+- Схема описана в `apps/api/src/database/schema.ts`.
+- Миграции лежат в `apps/api/drizzle`.
+- Drizzle-клиент доступен через токен `DRIZZLE` из `InfrastructureModule`.
+- Команды: `db:generate`, `db:migrate`, `test:db`.
+- Подробности, ER-диаграмма и стратегия отката — в [модели данных](../database/schema.md).
+
+## 11. Текущие ограничения
 
 - OpenAPI/Swagger будет добавлен в `ARC-02`.
 - Аутентификация и бизнес-модули ещё отсутствуют.

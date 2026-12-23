@@ -48,10 +48,13 @@ apps/api/
 │  │  ├─ http/              requestId и контекст запроса
 │  │  └─ logging/           конфигурация pino
 │  ├─ health/               health endpoints и indicators
-│  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES и S3
+│  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
+│  ├─ database/             Drizzle-схема данных
 │  └─ sentry/               sanitizer событий и breadcrumbs
-├─ test/                    e2e-тесты и setup окружения
+├─ drizzle/                 SQL-миграции и метаданные Drizzle
+├─ test/                    e2e- и интеграционные тесты
 ├─ vitest.config.mts        конфигурация тестов API
+├─ drizzle.config.ts        конфигурация Drizzle Kit
 ├─ nest-cli.json            конфигурация Nest CLI
 ├─ tsconfig.json            TypeScript для API
 ├─ tsconfig.build.json      сборка без тестов
@@ -139,7 +142,10 @@ docs/
 │  ├─ 0002-shared-contracts.md
 │  ├─ 0003-quality-gates.md
 │  ├─ 0004-object-storage-silo.md
-│  └─ 0005-backend-foundation.md
+│  ├─ 0005-backend-foundation.md
+│  └─ 0006-drizzle-and-mvp-schema.md
+├─ database/
+│  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
 │  ├─ getting-started.md
 │  ├─ infrastructure.md
@@ -172,6 +178,7 @@ docs/
 | Новый API-модуль | `apps/api/src/<module>` |
 | Новый экран SPA | `apps/web/src/<feature>` |
 | Общий тип или константа | `packages/shared/src` |
+| Изменение схемы БД | `apps/api/src/database/schema.ts` и новая миграция в `apps/api/drizzle` |
 | Архитектурное решение | `docs/adr/` |
 | Описание новой функции | `docs/architecture/` или `docs/project/` |
 | Инструкция для разработчиков | `docs/development/` |

@@ -63,6 +63,12 @@ $env:WEB_ORIGIN = "http://localhost:5173"
 pnpm infra:up
 ```
 
+Примените миграции базы данных:
+
+```bash
+pnpm --filter @authority/api db:migrate
+```
+
 Затем запустите приложения:
 
 ```bash
@@ -80,6 +86,7 @@ pnpm dev
 - SPA: http://localhost:5173
 - API: http://localhost:3000/api/v1
 - health-check: http://localhost:3000/api/v1/health/live
+- readiness-check: http://localhost:3000/api/v1/health/ready
 - Elasticsearch: http://localhost:9200
 - S3 Console: http://localhost:9001
 - Mailpit: http://localhost:8025
@@ -103,6 +110,9 @@ pnpm dev
 | `pnpm infra:logs` | Логи инфраструктуры |
 | `pnpm infra:ps` | Статус контейнеров |
 | `pnpm infra:reset` | Удалить контейнеры и тома |
+| `pnpm --filter @authority/api db:migrate` | Применить миграции БД |
+| `pnpm --filter @authority/api db:generate` | Сгенерировать миграцию по схеме |
+| `pnpm --filter @authority/api test:db` | Проверить миграции на чистой БД |
 | `pnpm --filter @authority/api start` | Запуск собранного API |
 | `pnpm --filter @authority/web preview` | Предпросмотр собранного SPA |
 

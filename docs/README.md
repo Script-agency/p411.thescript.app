@@ -13,6 +13,7 @@
 | Запустить проект локально | [Быстрый старт](development/getting-started.md) |
 | Поднять PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV | [Локальная инфраструктура](development/infrastructure.md) |
 | Понять конфигурацию, ошибки, логи и health API | [Backend foundation](development/backend.md) |
+| Посмотреть таблицы, связи и миграции БД | [Модель данных](database/schema.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -40,10 +41,13 @@ docs/
     0003-quality-gates.md
     0004-object-storage-silo.md
     0005-backend-foundation.md
+    0006-drizzle-and-mvp-schema.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
     backend.md               конфигурация, ошибки, логи, health, Sentry
+  database/
+    schema.md                 ER-диаграмма, словарь данных и миграции
     repository-structure.md  назначение каталогов и пакетов
     conventions.md           правила кода, веток и коммитов
   project/
@@ -59,9 +63,10 @@ docs/
 3. [Структура репозитория](development/repository-structure.md) — где что лежит.
 4. [Локальная инфраструктура](development/infrastructure.md) — какие зависимости поднимаются в Docker.
 5. [Backend foundation](development/backend.md) — как устроен базовый API.
-6. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
-7. [Соглашения разработки](development/conventions.md) — как вносить изменения.
-8. [Статус реализации](project/status.md) — что уже готово и что дальше.
+6. [Модель данных](database/schema.md) — таблицы, связи и миграции.
+7. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
+8. [Соглашения разработки](development/conventions.md) — как вносить изменения.
+9. [Статус реализации](project/status.md) — что уже готово и что дальше.
 
 ## Правила ведения документации
 

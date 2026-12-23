@@ -14,6 +14,7 @@ corepack enable
 pnpm install
 pnpm hooks:install
 pnpm infra:up
+pnpm --filter @authority/api db:migrate
 pnpm dev
 ```
 
@@ -36,20 +37,23 @@ docker-compose.yml  локальные зависимости
 
 ## Основные команды
 
-| Команда             | Назначение                       |
-| ------------------- | -------------------------------- |
-| `pnpm dev`          | Запуск API и SPA одновременно    |
-| `pnpm build`        | Сборка всех пакетов              |
-| `pnpm lint`         | ESLint по всему репозиторию      |
-| `pnpm typecheck`    | Проверка типов                   |
-| `pnpm test`         | Тесты                            |
-| `pnpm format`       | Форматирование Prettier          |
-| `pnpm format:check` | Проверка форматирования          |
-| `pnpm infra:up`     | Поднять локальную инфраструктуру |
-| `pnpm infra:down`   | Остановить инфраструктуру        |
-| `pnpm infra:logs`   | Логи инфраструктуры              |
-| `pnpm infra:ps`     | Статус контейнеров               |
-| `pnpm infra:reset`  | Удалить контейнеры и тома        |
+| Команда                                    | Назначение                       |
+| ------------------------------------------ | -------------------------------- |
+| `pnpm dev`                                 | Запуск API и SPA одновременно    |
+| `pnpm build`                               | Сборка всех пакетов              |
+| `pnpm lint`                                | ESLint по всему репозиторию      |
+| `pnpm typecheck`                           | Проверка типов                   |
+| `pnpm test`                                | Тесты                            |
+| `pnpm format`                              | Форматирование Prettier          |
+| `pnpm format:check`                        | Проверка форматирования          |
+| `pnpm infra:up`                            | Поднять локальную инфраструктуру |
+| `pnpm infra:down`                          | Остановить инфраструктуру        |
+| `pnpm infra:logs`                          | Логи инфраструктуры              |
+| `pnpm infra:ps`                            | Статус контейнеров               |
+| `pnpm infra:reset`                         | Удалить контейнеры и тома        |
+| `pnpm --filter @authority/api db:migrate`  | Применить миграции БД            |
+| `pnpm --filter @authority/api db:generate` | Сгенерировать миграцию           |
+| `pnpm --filter @authority/api test:db`     | Проверить миграции на чистой БД  |
 
 ## Ветвление
 

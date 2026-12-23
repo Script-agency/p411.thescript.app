@@ -1,0 +1,113 @@
+# Модель данных PostgreSQL
+
+Актуально на **23.12.2026**. Схема реализована через Drizzle ORM, миграции лежат в `apps/api/drizzle`.
+
+## 1. Границы схемы
+
+Текущая миграция создаёт ядро MVP:
+
+- пользователи и сессии;
+- токены подтверждения email и сброса пароля;
+- категории, теги и записи;
+- вложения и комментарии;
+- аудит, настройки и outbox.
+
+Сущности будущих модулей — комнаты, приглашения, ИИ-ключи, ИИ-диалоги, шаблоны, файлы архивов, жалобы, уведомления и аналитика — добавляются отдельными миграциями на своих этапах. Это позволяет не держать в MVP неиспользуемые таблицы.
+
+## 2. ER-диаграмма
+
+```mermaid
+erDiagram
+  users ||--o{ refresh_sessions : has
+  users ||--o{ email_verification_tokens : has
+  users ||--o{ password_reset_tokens : has
+  users ||--o{ entries : authors
+  users ||--o{ comments : writes
+  users ||--o{ audit_logs : performs
+  users ||--o{ settings : updates
+  users ||--o{ categories : creates
+
+  categories ||--o{ categories : parent
+  categories ||--o{ entries : classifies
+
+  entries ||--o{ entry_tags : has
+  tags ||--o{ entry_tags : labels
+  entries ||--o{ attachments : has
+  entries ||--o{ comments : has
+```
+
+## 3. Перечисления
+
+| Enum | Значения |
+| --- | --- |
+| `user_role` | `user`, `admin` |
+| `user_status` | `active`, `blocked` |
+| `entry_type` | `article`, `snippet` |
+| `entry_status` | `draft`, `published`, `hidden`, `deleted` |
+| `attachment_kind` | `image`, `file`, `archive` |
+| `scan_status` | `pending`, `clean`, `infected`, `failed` |
+| `comment_status` | `visible`, `hidden`, `deleted` |
+| `outbox_status` | `pending`, `processing`, `processed`, `failed` |
+
+`project` и файлы архивов появятся при реализации этапа комнат.
+
+## 4. Словарь таблиц
+
+| Таблица | Ключевые поля | Ключевые ограничения и индексы |
+| --- | --- | --- |
+| `users` | `id`, `email`, `password_hash`, `display_name`, `global_role`, `status`, `email_verified_at`, `last_login_at` | Уникальный индекс по `lower(email)`, индекс по `status`, check длины `display_name` |
+| `refresh_sessions` | `user_id`, `token_hash`, `expires_at`, `revoked_at`, `user_agent`, `ip` | Уникальный `token_hash`, FK на `users` с каскадным удалением, индексы по пользователю и сроку |
+| `email_verification_tokens` | `user_id`, `token_hash`, `expires_at`, `used_at` | Уникальный `token_hash`, FK на `users` с каскадом |
+| `password_reset_tokens` | `user_id`, `token_hash`, `expires_at`, `used_at` | Уникальный `token_hash`, FK на `users` с каскадом |
+| `categories` | `parent_id`, `name`, `slug`, `description`, `sort_order`, `created_by` | Уникальный `slug`, самоссылка с `DELETE RESTRICT`, FK автора, индексы parent/sort |
+| `tags` | `name`, `slug` | Уникальный `slug`, уникальный индекс по `lower(name)` |
+| `entries` | `type`, `title`, `description`, `body_md`, `author_id`, `category_id`, `status`, `language`, `views_count`, `published_at`, `deleted_at` | FK автора и категории с `RESTRICT`, check длины заголовка и описания, check неотрицательных просмотров, индексы фильтров и partial index опубликованных |
+| `entry_tags` | `entry_id`, `tag_id` | Составной PK, каскадное удаление связей |
+| `attachments` | `entry_id`, `file_name`, `storage_key`, `size_bytes`, `mime_type`, `checksum`, `kind`, `scan_status` | Уникальный `storage_key`, FK на запись с каскадом, check положительного размера |
+| `comments` | `entry_id`, `author_id`, `body_md`, `status`, `deleted_at` | FK на запись и автора, индексы entry/author/status |
+| `audit_logs` | `actor_id`, `action`, `target_type`, `target_id`, `metadata`, `ip`, `user_agent` | FK на пользователя с `SET NULL`, индексы actor/target/date |
+| `settings` | `key`, `value`, `updated_by`, `updated_at` | PK по `key`, FK на пользователя с `SET NULL` |
+| `outbox_events` | `event_type`, `aggregate_type`, `aggregate_id`, `payload`, `status`, `attempts`, `available_at`, `processed_at`, `last_error` | Индексы status/available, aggregate, created_at, check неотрицательных попыток |
+
+## 5. Миграции
+
+Команды из корня репозитория:
+
+```bash
+pnpm --filter @authority/api db:generate
+pnpm --filter @authority/api db:migrate
+pnpm --filter @authority/api test:db
+```
+
+- `db:generate` генерирует SQL-миграцию по изменениям `apps/api/src/database/schema.ts`.
+- `db:migrate` применяет миграции к базе из `DATABASE_URL`.
+- `test:db` создаёт временную базу, применяет миграции с нуля и проверяет схему.
+
+### Стратегия отката
+
+Миграции Drizzle являются forward-only: автоматические `down`-миграции не генерируются. Для отката используется один из способов:
+
+- восстановление резервной копии БД, снятой до применения миграции;
+- создание новой forward-миграции, которая отменяет изменение;
+- для локальной среды — `pnpm infra:reset` с последующим `db:migrate`.
+
+Перед применением миграций в stage/production необходимо снимать резервную копию и проверять миграцию на копии базы.
+
+## 6. Проверка запросов
+
+Интеграционный тест `test/migrations.integration-spec.ts` на временной базе:
+
+- применяет миграции с нуля;
+- проверяет набор таблиц и индексов;
+- проверяет регистронезависимую уникальность email;
+- проверяет ограничения длины и внешние ключи;
+- проверяет запись в outbox;
+- снимает `EXPLAIN` для фильтра опубликованных записей и поиска пользователя по email и проверяет использование индексов.
+
+## 7. Правила работы со схемой
+
+- Изменение `schema.ts` сопровождается новой миграцией, а не ручным изменением базы.
+- Секреты, пароли и токены хранятся только в виде хешей или шифротекста.
+- Для удаляемых сущностей используется мягкое удаление через `deleted_at`, если это требуется сценарием.
+- Email нормализуется приложением; уникальность дополнительно гарантируется индексом по `lower(email)`.
+- Новые таблицы будущих модулей добавляются отдельными миграциями.

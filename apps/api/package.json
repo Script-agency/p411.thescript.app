@@ -8,7 +8,11 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:db": "cross-env RUN_DB_TESTS=1 vitest run test/migrations.integration-spec.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@authority/shared": "workspace:*",
@@ -23,6 +27,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.45.4",
     "ioredis": "^6.2.0",
     "nestjs-pino": "^5.3.2",
     "pg": "^8.23.1",
@@ -41,6 +46,8 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "chokidar": "6.0.0",
+    "cross-env": "^10.1.0",
+    "drizzle-kit": "^0.31.11",
     "pino-pretty": "^13.2.0",
     "source-map-support": "^0.5.21",
     "supertest": "^7.3.2",

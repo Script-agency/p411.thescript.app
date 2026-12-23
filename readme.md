@@ -11,6 +11,7 @@
 ```bash
 pnpm install
 pnpm infra:up
+pnpm --filter @authority/api db:migrate
 pnpm dev
 ```
 

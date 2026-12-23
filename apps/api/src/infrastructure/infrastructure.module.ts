@@ -9,12 +9,15 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { S3Client } from '@aws-sdk/client-s3';
 import { Client as ElasticsearchClient } from '@elastic/elasticsearch';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 
 import type { Env } from '../config/env.schema';
+import { databaseSchema, type DatabaseSchema } from '../database/schema';
 import {
   DATABASE_POOL,
+  DRIZZLE,
   ELASTICSEARCH_CLIENT,
   REDIS_CLIENT,
   S3_CLIENT,
@@ -104,6 +107,12 @@ class ClientsLifecycleService implements OnApplicationShutdown {
       },
     },
     {
+      provide: DRIZZLE,
+      inject: [DATABASE_POOL],
+      useFactory: (pool: Pool): NodePgDatabase<DatabaseSchema> =>
+        drizzle(pool, { schema: databaseSchema }),
+    },
+    {
       provide: ELASTICSEARCH_CLIENT,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): ElasticsearchClient =>
@@ -131,6 +140,6 @@ class ClientsLifecycleService implements OnApplicationShutdown {
     },
     ClientsLifecycleService,
   ],
-  exports: [DATABASE_POOL, REDIS_CLIENT, ELASTICSEARCH_CLIENT, S3_CLIENT],
+  exports: [DATABASE_POOL, DRIZZLE, REDIS_CLIENT, ELASTICSEARCH_CLIENT, S3_CLIENT],
 })
 export class InfrastructureModule {}
