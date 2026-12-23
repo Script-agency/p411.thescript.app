@@ -13,6 +13,7 @@ ADR фиксируют значимые технические решения, �
 | [ADR-0005](0005-backend-foundation.md) | Базовый контракт backend-ошибок, логирования и health-check | Принято | 23.12.2026 |
 | [ADR-0006](0006-drizzle-and-mvp-schema.md) | Drizzle ORM и поэтапная схема данных | Принято | 23.12.2026 |
 | [ADR-0007](0007-api-conventions-and-openapi.md) | Соглашения REST API и OpenAPI 3.1 | Принято | 23.12.2026 |
+| [ADR-0008](0008-bullmq-worker.md) | BullMQ и отдельный worker-процесс | Принято | 23.12.2026 |
 
 ## Формат нового ADR
 

@@ -5,25 +5,22 @@ import { LoggerModule } from 'nestjs-pino';
 
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
 import { createLoggerParams } from './common/logging/logger.config';
-import { ENV_FILE_PATHS } from './config/env-paths';
-import { validateEnv, type Env } from './config/env.schema';
+import { appConfigOptions } from './config/config.options';
+import type { Env } from './config/env.schema';
 import { HealthModule } from './health/health.module';
 import { InfrastructureModule } from './infrastructure/infrastructure.module';
+import { QueueModule } from './queue/queue.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      cache: true,
-      envFilePath: ENV_FILE_PATHS,
-      validate: validateEnv,
-    }),
+    ConfigModule.forRoot(appConfigOptions),
     LoggerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => createLoggerParams(config),
     }),
     InfrastructureModule,
+    QueueModule,
     HealthModule,
   ],
   providers: [

@@ -1,0 +1,44 @@
+import { BullModule } from '@nestjs/bullmq';
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { LoggerModule } from 'nestjs-pino';
+
+import { createLoggerParams } from '../common/logging/logger.config';
+import { appConfigOptions } from '../config/config.options';
+import type { Env } from '../config/env.schema';
+import { createBullRootOptions } from '../queue/queue.config';
+import {
+  DEAD_LETTER_JOB_OPTIONS,
+  DEAD_LETTER_QUEUE,
+  DEFAULT_SYSTEM_JOB_OPTIONS,
+  SYSTEM_QUEUE,
+} from '../queue/queue.constants';
+import { DeadLetterService } from './dead-letter.service';
+import { QueueMetricsService } from './queue-metrics.service';
+import { SystemJobsProcessor } from './system-jobs.processor';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(appConfigOptions),
+    LoggerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => createLoggerParams(config),
+    }),
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => createBullRootOptions(config),
+    }),
+    BullModule.registerQueue({
+      name: SYSTEM_QUEUE,
+      defaultJobOptions: DEFAULT_SYSTEM_JOB_OPTIONS,
+    }),
+    BullModule.registerQueue({
+      name: DEAD_LETTER_QUEUE,
+      defaultJobOptions: DEAD_LETTER_JOB_OPTIONS,
+    }),
+  ],
+  providers: [DeadLetterService, SystemJobsProcessor, QueueMetricsService],
+})
+export class WorkerModule {}

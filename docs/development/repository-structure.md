@@ -51,6 +51,9 @@ apps/api/
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
 │  ├─ database/             Drizzle-схема данных
 │  ├─ openapi/              загрузка спецификации и Swagger UI
+│  ├─ queue/                BullMQ producer и очереди
+│  ├─ worker/               worker module, processor, DLQ и метрики
+│  ├─ worker.ts             отдельный процесс worker
 │  └─ sentry/               sanitizer событий и breadcrumbs
 ├─ openapi/                 OpenAPI 3.1 YAML-контракт
 ├─ scripts/                 служебные скрипты, включая проверку OpenAPI
@@ -147,7 +150,8 @@ docs/
 │  ├─ 0004-object-storage-silo.md
 │  ├─ 0005-backend-foundation.md
 │  ├─ 0006-drizzle-and-mvp-schema.md
-│  └─ 0007-api-conventions-and-openapi.md
+│  ├─ 0007-api-conventions-and-openapi.md
+│  └─ 0008-bullmq-worker.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -155,6 +159,7 @@ docs/
 │  ├─ infrastructure.md
 │  ├─ backend.md
 │  ├─ api-conventions.md
+│  ├─ queues.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/
@@ -185,6 +190,7 @@ docs/
 | Общий тип или константа | `packages/shared/src` |
 | Изменение схемы БД | `apps/api/src/database/schema.ts` и новая миграция в `apps/api/drizzle` |
 | Новый API-контракт | `apps/api/openapi/authority.openapi.yaml` и `docs/development/api-conventions.md` |
+| Новая фоновая очередь | `apps/api/src/queue`, `apps/api/src/worker`, документация в `docs/development/queues.md` |
 | Архитектурное решение | `docs/adr/` |
 | Описание новой функции | `docs/architecture/` или `docs/project/` |
 | Инструкция для разработчиков | `docs/development/` |

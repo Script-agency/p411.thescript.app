@@ -15,6 +15,12 @@ pnpm --filter @authority/api db:migrate
 pnpm dev
 ```
 
+Для фоновых задач в отдельном терминале:
+
+```bash
+pnpm worker:dev
+```
+
 После запуска:
 
 - SPA-клиент: http://localhost:5173
@@ -36,6 +42,8 @@ pnpm infra:down
 pnpm infra:logs
 pnpm infra:reset
 pnpm openapi:validate
+pnpm worker:dev
+pnpm test:queues
 ```
 
 Подробности о локальных сервисах — в [`docs/development/infrastructure.md`](docs/development/infrastructure.md).

@@ -14,9 +14,9 @@
 | --- | --- | --- |
 | `INF-01` Каркас монорепозитория и приложений | Реализовано, требуется завершить настройку GitHub | Созданы apps/api, apps/web, packages/shared, скрипты, линтеры, хуки, документация. Коммит `f91034f` создан. Правила ветвления описаны, но защита ветки на GitHub ещё не включена |
 | `INF-02` Локальная среда Docker Compose | Реализовано локально | Поднимаются PostgreSQL 16, Redis 7, Elasticsearch 8.15.3, S3-совместимое хранилище Silo, Mailpit и ClamAV. Все сервисы проходят health-check. Тестовый стенд и CI ещё не настроены |
-| `INF-03` CI/CD и stage | Частично | Добавлен GitHub Actions workflow для format/lint/typecheck/test/openapi/build. Сборка образов, registry, stage-стенд и деплой ещё не настроены |
-| `INF-04` Backend-каркас | Реализовано | Добавлены Zod-валидация env, Problem Details, request ID, pino-логи, health/ready с PostgreSQL, Redis, Elasticsearch и S3, Sentry с redaction, глобальная валидация DTO и graceful shutdown. Покрыто 25 unit/e2e/OpenAPI-тестами и 5 интеграционными тестами БД |
-| `INF-05` BullMQ | Запланировано | Очереди и worker-процесс отсутствуют |
+| `INF-03` CI/CD и stage | Частично | GitHub Actions workflow запускает format/lint/typecheck/test, queue и DB integration tests, OpenAPI и build с сервисами PostgreSQL и Redis. Сборка образов, registry, stage-стенд и деплой ещё не настроены |
+| `INF-04` Backend-каркас | Реализовано | Добавлены Zod-валидация env, Problem Details, request ID, pino-логи, health/ready с PostgreSQL, Redis, Elasticsearch и S3, Sentry с redaction, глобальная валидация DTO и graceful shutdown. Покрыто 25 unit/e2e/OpenAPI-тестами, 5 интеграционными тестами БД и 5 тестами очередей |
+| `INF-05` BullMQ | Реализовано | Созданы системная очередь и DLQ, отдельный worker-процесс, retries с backoff, дедупликация по job id, перенос в DLQ, метрики и логи. Интеграционные тесты проверяют success, retry, DLQ и рестарт worker |
 | `ARC-01` Модель данных PostgreSQL | Реализовано для MVP | Созданы 13 таблиц ядра MVP, enum-типы, индексы, check-ограничения, FK и outbox. Миграция применяется Drizzle Kit. Интеграционный тест поднимает чистую БД и проверяет схему и планы запросов. Будущие таблицы комнат, ИИ, шаблонов и аналитики добавляются отдельными миграциями |
 | `ARC-02` OpenAPI и соглашения API | Реализовано, кроме публикации на stage | OpenAPI 3.1 контракт этапа 1, Swagger UI `/api/docs`, JSON `/api/docs-json`, соглашения API, валидация спецификации и CI-проверка. Публикация на stage появится после `INF-03` |
 | `DES-01` Дизайн-система и макеты | Запланировано | Подготовлена только базовая стартовая страница, не дизайн-система |
@@ -53,10 +53,11 @@
 - backend foundation;
 - модель данных PostgreSQL;
 - соглашения REST API;
+- фоновые задачи BullMQ;
 - структура репозитория;
 - соглашения разработки;
 - архитектурный обзор;
-- ADR-0001–ADR-0007;
+- ADR-0001–ADR-0008;
 - security baseline;
 - этот статус реализации.
 
@@ -83,6 +84,8 @@ pnpm --filter @authority/api test
 pnpm --filter @authority/api test:db
 pnpm --filter @authority/api db:migrate
 pnpm openapi:validate
+pnpm test:queues
+pnpm worker:dev
 ```
 
 При проверке `pnpm dev`:
@@ -109,6 +112,8 @@ pnpm openapi:validate
 - OpenAPI-контракт описывает операции этапа 1 со статусом `planned`; реализованы пока только health endpoints.
 - Sentry-отправка не проверялась с реальным DSN; проверены конфигурация и redaction.
 - Stage-стенд и деплой документации ещё не настроены.
+- Очереди содержат только системную задачу `system.echo` и DLQ; обработчики outbox, поиска, email и файлов ещё не подключены.
+- Bull Board и Prometheus-экспорт метрик очередей не реализованы.
 - В локальном `.env` порты PostgreSQL и Redis переопределены на 55432 и 56379 из-за занятых стандартных портов; эти значения не коммитятся.
 - Нет CI/CD и stage-стенда.
 - Защита основной ветки на GitHub не включена.
@@ -118,10 +123,10 @@ pnpm openapi:validate
 ## 7. Следующие шаги
 
 1. Закрыть оставшийся пункт `INF-01`: включить защиту основной ветки и правила ревью в GitHub.
-2. Реализовать `INF-05`: BullMQ и worker-процесс.
-3. Завершить `INF-03`: сборка образов, registry, stage-стенд, публикация Swagger UI и деплой.
-4. Реализовать `SEC-01`: базовый security-контур.
-5. Начать этап 1: аккаунты, записи, категории, теги, поиск и комментарии по зафиксированному OpenAPI-контракту.
+2. Завершить `INF-03`: сборка образов, registry, stage-стенд, публикация Swagger UI и деплой.
+3. Реализовать `SEC-01`: базовый security-контур.
+4. Начать этап 1: аккаунты, записи, категории, теги, поиск и комментарии по зафиксированному OpenAPI-контракту.
+5. Подключить реальные обработчики фоновых задач к модулям поиска, email, файлов и outbox.
 
 ## 8. Версии инструментов
 
@@ -134,6 +139,8 @@ pnpm openapi:validate
 | Sentry NestJS | `11.29.0` |
 | Drizzle ORM | `0.45.4` |
 | Drizzle Kit | `0.31.11` |
+| BullMQ | `6.9.1` |
+| NestJS BullMQ | `12.1.0` |
 | React | `19.3.1` |
 | Vite | `8.4.5` |
 | ESLint | `10.17.0` |

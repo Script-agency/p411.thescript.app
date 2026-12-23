@@ -16,13 +16,13 @@ Authority — веб-платформа обмена знаниями для к�
                │ REST /api/v1
                │ (dev: Vite proxy /api)
                ▼
-┌──────────────────────────────┐
-│   apps/api (NestJS)          │
-│   REST API, health-check     │
-└──────────────┬───────────────┘
-               │
-               │ health-check и будущие доменные модули
-               ▼
+┌──────────────────────────────┐       ┌──────────────────────────────┐
+│   apps/api (NestJS)          │       │  worker (apps/api/worker.ts) │
+│   REST API, health-check     │       │  BullMQ processors/DLQ       │
+└──────────────┬───────────────┘       └──────────────┬───────────────┘
+               │                                      │
+               │ health-check и будущие модули        │ фоновые задачи
+               ▼                                      ▼
       Docker Compose (INF-02):
       PostgreSQL / Redis / Elasticsearch / S3 (Silo) /
       Mailpit / ClamAV
@@ -46,13 +46,14 @@ Authority — веб-платформа обмена знаниями для к�
 | Общие контракты | `packages/shared` | Константы, типы и функции, используемые обоими приложениями |
 | Схема данных | `apps/api/src/database`, `apps/api/drizzle` | Drizzle-схема БД, SQL-миграции и типизированный клиент |
 | API-контракт | `apps/api/openapi`, `docs/development/api-conventions.md` | OpenAPI 3.1, Swagger UI, соглашения REST, ошибок и пагинации |
+| Очереди и worker | `apps/api/src/queue`, `apps/api/src/worker` | BullMQ producer, отдельный worker-процесс, retries, DLQ и метрики |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |
 | Конфигурация репозитория | корень | pnpm workspaces, TypeScript, ESLint, Prettier, Husky, commitlint |
 
 ## 4. Границы модулей
 
-На текущем этапе в API есть базовые модули `health` и `infrastructure`, а также общий слой ошибок, логирования и конфигурации. Доменные модули появятся на следующих этапах:
+На текущем этапе в API есть базовые модули `health`, `infrastructure`, `queue` и `worker`, а также общий слой ошибок, логирования и конфигурации. Доменные модули появятся на следующих этапах:
 
 - `auth` и `users`;
 - `kb` и `taxonomy`;
@@ -94,7 +95,11 @@ Authority — веб-платформа обмена знаниями для к�
 
 `live` не зависит от внешних сервисов. `ready` использует отдельные health indicators и не раскрывает учётные данные.
 
-### 5.4. Локальная инфраструктура
+### 5.4. Фоновые задачи
+
+API ставит задачи в Redis-очередь BullMQ через `QueueProducerService`. Отдельный процесс `apps/api/src/worker.ts` загружает `WorkerModule` и обрабатывает очередь. При исчерпании попыток задача переносится в DLQ. Worker и API используют разные экземпляры очередей, но один Redis. Подробности — в [документации очередей](../development/queues.md) и [ADR-0008](../adr/0008-bullmq-worker.md).
+
+### 5.5. Локальная инфраструктура
 
 Сервисы зависимостей запускаются через `pnpm infra:up`. API подключается к ним по хостовым loopback-портам из `.env`; инфраструктурные клиенты создаются в `InfrastructureModule`. Внутри Docker-сети для будущих контейнеров приложений доступны service names. Подробности, включая замену публичных образов MinIO на Silo, — в [инфраструктуре](../development/infrastructure.md) и [ADR-0004](../adr/0004-object-storage-silo.md).
 
@@ -149,5 +154,6 @@ API (NestJS, модульный монолит)
 - Нет проверки прав, rate limiting, security-заголовков и CSRF-защиты.
 - OpenAPI-контракт описывает операции этапа 1, но большинство из них пока имеет статус `planned`; Swagger UI доступен по `/api/docs`.
 - Sentry проверен на уровне конфигурации и redaction; реальная отправка требует DSN.
+- Очереди содержат только системную задачу и DLQ; обработчики outbox, поиска, email и файлов ещё не подключены. Bull Board и Prometheus-экспорт метрик отсутствуют.
 
 Эти ограничения закрываются задачами этапа 0 и этапа 1 из [issues.md](../issues.md).

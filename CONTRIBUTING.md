@@ -56,6 +56,9 @@ docker-compose.yml  локальные зависимости
 | `pnpm --filter @authority/api test:db`          | Проверить миграции на чистой БД          |
 | `pnpm openapi:validate`                         | Проверить OpenAPI-спецификацию           |
 | `pnpm --filter @authority/api openapi:validate` | Локальная проверка OpenAPI из пакета API |
+| `pnpm worker:dev`                               | Запустить worker в watch-режиме          |
+| `pnpm worker:start`                             | Запустить собранный worker               |
+| `pnpm test:queues`                              | Проверить очереди, retry и DLQ           |
 
 ## Ветвление
 

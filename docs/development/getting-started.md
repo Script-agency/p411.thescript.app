@@ -75,6 +75,12 @@ pnpm --filter @authority/api db:migrate
 pnpm dev
 ```
 
+Для фоновых задач в отдельном терминале запустите worker:
+
+```bash
+pnpm worker:dev
+```
+
 Команда `pnpm dev`:
 
 1. собирает `packages/shared`;
@@ -116,6 +122,9 @@ pnpm dev
 | `pnpm --filter @authority/api db:generate` | Сгенерировать миграцию по схеме |
 | `pnpm --filter @authority/api test:db` | Проверить миграции на чистой БД |
 | `pnpm openapi:validate` | Проверить OpenAPI-спецификацию |
+| `pnpm worker:dev` | Запустить worker в watch-режиме |
+| `pnpm worker:start` | Запустить собранный worker |
+| `pnpm test:queues` | Проверить очереди, retry, DLQ и рестарт worker |
 | `pnpm --filter @authority/api start` | Запуск собранного API |
 | `pnpm --filter @authority/web preview` | Предпросмотр собранного SPA |
 
@@ -171,6 +180,7 @@ npm install -g pnpm@10.34.10
 - [Структура репозитория](repository-structure.md)
 - [Backend foundation](backend.md)
 - [Соглашения API](api-conventions.md)
+- [Фоновые задачи](queues.md)
 - [Соглашения разработки](conventions.md)
 - [Архитектурный обзор](../architecture/overview.md)
 - [Статус реализации](../project/status.md)
