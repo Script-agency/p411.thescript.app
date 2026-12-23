@@ -55,7 +55,7 @@ Authority — веб-платформа обмена знаниями для к�
 | Категории и теги | `apps/api/src/categories`, `apps/api/src/tags` | Дерево категорий, seed, автодополнение тегов и административное управление таксономией |
 | Вложения | `apps/api/src/files`, `apps/api/src/worker` | Белый список файлов, приватный S3, ClamAV-сканирование, карантин и подписанная выдача |
 | Комментарии | `apps/api/src/comments`, `apps/web/src/entries` | Markdown-комментарии, права автора, базовая модерация администратора и мягкое удаление |
-| Поиск | `apps/api/src/search`, `apps/api/src/outbox` | Версионированный индекс Elasticsearch, алиас, ru/en-анализаторы, транзакционный outbox с ретраями и DLQ, `GET /search` с ранжированием и cursor-пагинацией, `GET /search/suggest` с completion/edge_ngram, популярными запросами и Redis-кешем |
+| Поиск | `apps/api/src/search`, `apps/api/src/outbox`, `apps/web/src/search` | Версионированный индекс Elasticsearch, алиас, ru/en-анализаторы, outbox с ретраями и DLQ, `GET /search` и `/search/suggest`, глобальное поле в шапке, страница `/search`, подсветка, фильтры и cursor-пагинация API |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |
 | Конфигурация репозитория | корень | pnpm workspaces, TypeScript, ESLint, Prettier, Husky, commitlint |

@@ -22,7 +22,12 @@ type EntryFiltersPanelProps = {
   authors: EntryAuthor[];
   onApply: (filters: EntryFilters) => void;
   onReset: () => void;
+  showQuery?: boolean;
+  sortOptions?: ReadonlyArray<{ value: string; label: string }>;
+  ariaLabel?: string;
 };
+
+const DEFAULT_SORT_OPTIONS = ENTRY_FILTER_SORTS.map((value) => ({ value, label: value }));
 
 export function EntryFiltersPanel({
   filters,
@@ -30,6 +35,9 @@ export function EntryFiltersPanel({
   authors,
   onApply,
   onReset,
+  showQuery = true,
+  sortOptions = DEFAULT_SORT_OPTIONS,
+  ariaLabel = 'Фильтры записей',
 }: EntryFiltersPanelProps) {
   const [q, setQ] = useState(filters.q);
   const [categoryId, setCategoryId] = useState(filters.categoryId);
@@ -130,18 +138,20 @@ export function EntryFiltersPanel({
   const authorOptions = [...new Map(authors.map((author) => [author.id, author])).values()];
 
   return (
-    <form className="entry-filters-panel" aria-label="Фильтры записей" onSubmit={handleSubmit}>
+    <form className="entry-filters-panel" aria-label={ariaLabel} onSubmit={handleSubmit}>
       <div className="filter-grid">
-        <label>
-          <span>Поиск</span>
-          <input
-            type="search"
-            value={q}
-            maxLength={200}
-            placeholder="Заголовок или описание"
-            onChange={(event) => setQ(event.target.value)}
-          />
-        </label>
+        {showQuery ? (
+          <label>
+            <span>Поиск</span>
+            <input
+              type="search"
+              value={q}
+              maxLength={200}
+              placeholder="Заголовок или описание"
+              onChange={(event) => setQ(event.target.value)}
+            />
+          </label>
+        ) : null}
 
         <label>
           <span>Категория</span>
@@ -229,9 +239,9 @@ export function EntryFiltersPanel({
         <label>
           <span>Сортировка</span>
           <select value={sort} onChange={(event) => setSort(event.target.value)}>
-            {ENTRY_FILTER_SORTS.map((item) => (
-              <option key={item} value={item}>
-                {item}
+            {sortOptions.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
               </option>
             ))}
           </select>

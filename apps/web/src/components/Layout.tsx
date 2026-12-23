@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { APP_NAME } from '@authority/shared';
 
 import { apiBaseUrl } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { GlobalSearch } from '../search/GlobalSearch';
 
 type ApiState = 'checking' | 'online' | 'offline';
 
 export function Layout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, status: authStatus, logout, logoutAll } = useAuth();
   const [apiState, setApiState] = useState<ApiState>('checking');
 
@@ -62,6 +64,7 @@ export function Layout() {
           <span className="brand-mark">A</span>
           <span>{APP_NAME}</span>
         </Link>
+        <GlobalSearch key={location.pathname === '/search' ? location.search : 'global-search'} />
         <nav className="nav" aria-label="Основная навигация">
           <NavLink to="/entries" end>
             Записи

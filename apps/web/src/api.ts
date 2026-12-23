@@ -104,6 +104,34 @@ export interface EntryListResponse {
   };
 }
 
+export interface SearchResultItem extends EntrySummary {
+  score: number | null;
+  snippet: string;
+  highlights: Record<string, string[]>;
+}
+
+export interface SearchResponse {
+  items: SearchResultItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    nextCursor: string | null;
+  };
+}
+
+export interface SearchSuggestion {
+  type: 'entry' | 'tag' | 'query';
+  value: string;
+  label: string;
+  target: string;
+}
+
+export interface SearchSuggestResponse {
+  items: SearchSuggestion[];
+}
+
 export interface EntryUpdateInput {
   type?: EntryType;
   title?: string;
@@ -428,6 +456,87 @@ export async function fetchEntries(params: {
 
   const query = search.toString();
   return apiRequest<EntryListResponse>(`/entries${query ? `?${query}` : ''}`);
+}
+
+export async function searchEntries(params: {
+  q?: string;
+  page?: number;
+  limit?: number;
+  sort?: string;
+  categoryId?: string;
+  tags?: string[];
+  tagsMode?: 'and' | 'or';
+  authorId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  type?: EntryType;
+  language?: string;
+  isTemplate?: boolean;
+}): Promise<SearchResponse> {
+  const search = new URLSearchParams();
+
+  if (params.q) {
+    search.set('q', params.q);
+  }
+
+  if (params.page) {
+    search.set('page', String(params.page));
+  }
+
+  if (params.limit) {
+    search.set('limit', String(params.limit));
+  }
+
+  if (params.sort) {
+    search.set('sort', params.sort);
+  }
+
+  if (params.categoryId) {
+    search.set('categoryId', params.categoryId);
+  }
+
+  if (params.tags && params.tags.length > 0) {
+    search.set('tags', params.tags.join(','));
+    search.set('tagsMode', params.tagsMode ?? 'and');
+  } else if (params.tagsMode) {
+    search.set('tagsMode', params.tagsMode);
+  }
+
+  if (params.authorId) {
+    search.set('authorId', params.authorId);
+  }
+
+  if (params.dateFrom) {
+    search.set('dateFrom', params.dateFrom);
+  }
+
+  if (params.dateTo) {
+    search.set('dateTo', params.dateTo);
+  }
+
+  if (params.type) {
+    search.set('type', params.type);
+  }
+
+  if (params.language) {
+    search.set('language', params.language);
+  }
+
+  if (params.isTemplate !== undefined) {
+    search.set('isTemplate', String(params.isTemplate));
+  }
+
+  const query = search.toString();
+  return apiRequest<SearchResponse>(`/search${query ? `?${query}` : ''}`);
+}
+
+export async function fetchSearchSuggestions(
+  q: string,
+  limit = 10,
+): Promise<SearchSuggestResponse> {
+  const search = new URLSearchParams({ q, limit: String(limit) });
+
+  return apiRequest<SearchSuggestResponse>(`/search/suggest?${search.toString()}`);
 }
 
 export async function fetchMyEntries(params: {

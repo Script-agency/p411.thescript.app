@@ -13,6 +13,7 @@ import { MyEntriesPage } from './pages/MyEntriesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { SearchPage } from './pages/SearchPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 function App() {
@@ -29,6 +30,7 @@ function App() {
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route path="me" element={<ProfilePage />} />
             <Route path="me/entries" element={<MyEntriesPage />} />
+            <Route path="search" element={<SearchPage />} />
             <Route path="entries" element={<EntriesPage />} />
             <Route path="entries/new" element={<EntryCreatePage />} />
             <Route path="entries/:id" element={<EntryDetailPage />} />

@@ -131,9 +131,9 @@ apps/web/
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, auth, профиль, каталог, мои записи, создание, страница и редактор записи
+│  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, создание, страница и редактор записи
 │  ├─ entries/              статусы, карточка, автор, фильтры, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
-│  ├─ search/               debounce-хелпер для поискового ввода
+│  ├─ search/               глобальный поиск, подсказки, debounce, карточка результата и URL-состояние
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -142,7 +142,7 @@ apps/web/
 └─ package.json
 ```
 
-Реализованы маршруты `/`, auth-страницы, `/me`, `/me/entries`, `/entries`, `/entries/new`, `/entries/:id` и `/entries/:id/edit`. Главная проверяет доступность API и показывает статус подключения; `/entries` — публичный каталог опубликованных записей.
+Реализованы маршруты `/`, auth-страницы, `/me`, `/me/entries`, `/entries`, `/search`, `/entries/new`, `/entries/:id` и `/entries/:id/edit`. Главная проверяет доступность API и показывает статус подключения; `/entries` — публичный каталог опубликованных записей; `/search` — полнотекстовый поиск с подсказками и фильтрами.
 
 ## 4. `packages/shared`
 
@@ -226,7 +226,8 @@ docs/
 │  ├─ 0029-search-index-and-analyzers.md
 │  ├─ 0030-search-outbox-sync.md
 │  ├─ 0031-search-api.md
-│  └─ 0032-search-autocomplete.md
+│  ├─ 0032-search-autocomplete.md
+│  └─ 0033-search-ui.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -254,6 +255,7 @@ docs/
 │  ├─ search-sync.md
 │  ├─ search-api.md
 │  ├─ search-suggest.md
+│  ├─ search-ui.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

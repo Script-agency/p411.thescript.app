@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+import {
+  ApiError,
+  fetchCategories,
+  searchEntries,
+  type CategoryNode,
+  type EntryAuthor,
+  type SearchResponse,
+} from '../api';
+import { CopyTextButton } from '../entries/CopyTextButton';
+import { EntryFiltersPanel } from '../entries/EntryFiltersPanel';
+import { useMediaQuery } from '../entries/useMediaQuery';
+import { SearchResultCard } from '../search/SearchResultCard';
+import {
+  SEARCH_SORT_OPTIONS,
+  buildSearchPageParams,
+  countActiveSearchFilters,
+  createDefaultSearchFilters,
+  parseSearchFilters,
+  type SearchFilters,
+} from '../search/search-state';
+
+const PAGE_SIZE = 10;
+
+export function SearchPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
+  const filters = useMemo(() => parseSearchFilters(new URLSearchParams(searchKey)), [searchKey]);
+  const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1);
+  const [data, setData] = useState<SearchResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<CategoryNode[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isNarrow = useMediaQuery('(max-width: 768px)');
+
+  useEffect(() => {
+    let active = true;
+
+    fetchCategories()
+      .then((response) => {
+        if (active) {
+          setCategories(response.items);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setCategories([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    searchEntries({
+      q: filters.q || undefined,
+      page,
+      limit: PAGE_SIZE,
+      sort: filters.sort,
+      categoryId: filters.categoryId || undefined,
+      tags: filters.tags.length > 0 ? filters.tags : undefined,
+      tagsMode: filters.tags.length > 0 ? filters.tagsMode : undefined,
+      authorId: filters.authorId || undefined,
+      dateFrom: filters.dateFrom || undefined,
+      dateTo: filters.dateTo || undefined,
+      type: filters.type || undefined,
+      language: filters.language || undefined,
+      isTemplate: filters.isTemplate === '' ? undefined : filters.isTemplate === 'true',
+    })
+      .then((response) => {
+        if (!active) {
+          return;
+        }
+
+        setData(response);
+        setError(null);
+      })
+      .catch((requestError: unknown) => {
+        if (!active) {
+          return;
+        }
+
+        setData(null);
+        setError(
+          requestError instanceof ApiError ? requestError.message : 'Не удалось выполнить поиск',
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [filters, page]);
+
+  const activeFilterCount = countActiveSearchFilters(filters);
+  const filterOnlyCount = countActiveSearchFilters({ ...filters, q: '' });
+  const authors = useMemo<EntryAuthor[]>(() => {
+    const map = new Map<string, EntryAuthor>();
+
+    for (const item of data?.items ?? []) {
+      map.set(item.author.id, item.author);
+    }
+
+    if (filters.authorId && !map.has(filters.authorId)) {
+      map.set(filters.authorId, {
+        id: filters.authorId,
+        displayName: filters.authorId,
+        avatarUrl: null,
+        jobTitle: null,
+        stack: null,
+      });
+    }
+
+    return [...map.values()];
+  }, [data, filters.authorId]);
+
+  function applyFilters(next: SearchFilters): void {
+    setSearchParams(buildSearchPageParams(next, 1));
+
+    if (isNarrow) {
+      setFiltersOpen(false);
+    }
+  }
+
+  function resetFilters(): void {
+    applyFilters({ ...createDefaultSearchFilters(), q: filters.q });
+  }
+
+  function clearSearch(): void {
+    setSearchParams({});
+  }
+
+  function setPage(nextPage: number): void {
+    setSearchParams(buildSearchPageParams(filters, nextPage));
+  }
+
+  return (
+    <section className="auth-page">
+      <div className="auth-card auth-card--wide">
+        <div className="entries-heading">
+          <div>
+            <p className="eyebrow">Поиск по базе знаний</p>
+            <h1 className="auth-title">{filters.q ? `Поиск: ${filters.q}` : 'Поиск'}</h1>
+          </div>
+          <div className="entries-heading-actions">
+            <CopyTextButton
+              className="button button--secondary button--small"
+              text={typeof window === 'undefined' ? '' : window.location.href}
+              label="Поделиться"
+              copiedLabel="Ссылка скопирована"
+            />
+          </div>
+        </div>
+
+        <div className="filter-panel-toolbar">
+          {isNarrow ? (
+            <button
+              className="button button--secondary button--small"
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="search-filters-panel"
+              onClick={() => setFiltersOpen((value) => !value)}
+            >
+              Фильтры ({activeFilterCount})
+            </button>
+          ) : null}
+          {filterOnlyCount > 0 ? (
+            <button
+              className="button button--secondary button--small"
+              type="button"
+              onClick={resetFilters}
+            >
+              Сбросить все
+            </button>
+          ) : null}
+        </div>
+
+        {!isNarrow || filtersOpen ? (
+          <div id="search-filters-panel">
+            <EntryFiltersPanel
+              key={searchKey}
+              filters={filters}
+              categories={categories}
+              authors={authors}
+              onApply={applyFilters}
+              onReset={resetFilters}
+              showQuery={false}
+              sortOptions={SEARCH_SORT_OPTIONS}
+              ariaLabel="Фильтры поиска"
+            />
+          </div>
+        ) : null}
+
+        {error ? <p className="alert alert--error">{error}</p> : null}
+        {data === null && !error ? <p className="muted">Ищем…</p> : null}
+
+        {data && data.items.length === 0 ? (
+          <div className="empty-state">
+            <h2>{activeFilterCount > 0 ? 'Ничего не найдено' : 'Записей пока нет'}</h2>
+            <p className="muted">
+              {activeFilterCount > 0
+                ? 'Попробуйте изменить запрос или снять часть фильтров.'
+                : 'Опубликованные материалы появятся здесь.'}
+            </p>
+            {activeFilterCount > 0 ? (
+              <div className="entry-actions">
+                {filterOnlyCount > 0 ? (
+                  <button
+                    className="button button--secondary button--small"
+                    type="button"
+                    onClick={resetFilters}
+                  >
+                    Снять фильтры
+                  </button>
+                ) : null}
+                {filters.q ? (
+                  <button
+                    className="button button--secondary button--small"
+                    type="button"
+                    onClick={clearSearch}
+                  >
+                    Очистить поиск
+                  </button>
+                ) : null}
+                <button
+                  className="button button--secondary button--small"
+                  type="button"
+                  disabled
+                  title="Доступно после подключения ИИ"
+                >
+                  Спросить ИИ
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {data && data.items.length > 0 ? (
+          <>
+            <p className="muted">Найдено: {data.pagination.total}</p>
+            <div className="search-results">
+              {data.items.map((item) => (
+                <SearchResultCard item={item} key={item.id} />
+              ))}
+            </div>
+
+            <div className="pagination">
+              <span className="muted">
+                Страница {data.pagination.page} из {Math.max(1, data.pagination.totalPages)}
+              </span>
+              <div className="pagination-actions">
+                <button
+                  className="button button--secondary button--small"
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Назад
+                </button>
+                <button
+                  className="button button--secondary button--small"
+                  type="button"
+                  disabled={page >= Math.max(1, data.pagination.totalPages)}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Вперёд
+                </button>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}
