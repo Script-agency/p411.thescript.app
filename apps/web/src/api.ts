@@ -7,6 +7,9 @@ export interface AuthUser {
   email: string;
   displayName: string;
   avatarUrl: string | null;
+  jobTitle: string | null;
+  stack: string | null;
+  theme: 'system' | 'light' | 'dark';
   globalRole: 'user' | 'admin';
   status: 'active' | 'blocked';
   emailVerifiedAt: string | null;
@@ -69,7 +72,7 @@ async function rawRequest<T>(
   const method = options.method ?? 'GET';
   const headers = new Headers(options.headers);
 
-  if (options.body && !headers.has('Content-Type')) {
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -200,13 +203,33 @@ export async function logoutAll(): Promise<void> {
   await logoutRequest('/auth/logout-all');
 }
 
+export async function uploadAvatar(file: File): Promise<AuthUser> {
+  const formData = new FormData();
+  formData.append('avatar', file);
+
+  return apiRequest<AuthUser>('/me/avatar', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+const NO_REFRESH_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/email/verify',
+  '/auth/email/resend',
+  '/auth/password/forgot',
+  '/auth/password/reset',
+]);
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getAccessToken();
 
   try {
     return await rawRequest<T>(path, options, token);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401 && token && !path.startsWith('/auth/')) {
+    if (error instanceof ApiError && error.status === 401 && token && !NO_REFRESH_PATHS.has(path)) {
       const refreshed = await refreshSession();
 
       if (refreshed) {

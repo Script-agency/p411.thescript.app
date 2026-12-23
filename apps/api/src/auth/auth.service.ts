@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
@@ -86,6 +86,9 @@ function withoutPasswordHash(user: User): PublicUser {
     email: user.email,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
+    jobTitle: user.jobTitle,
+    stack: user.stack,
+    theme: user.theme,
     globalRole: user.globalRole,
     status: user.status,
     emailVerifiedAt: user.emailVerifiedAt,
@@ -400,6 +403,51 @@ export class AuthService {
         .update(refreshSessions)
         .set({ revokedAt: now })
         .where(and(eq(refreshSessions.userId, token.userId), isNull(refreshSessions.revokedAt)));
+    });
+  }
+
+  async changePassword(
+    userId: string,
+    currentSessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const [record] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
+
+    if (!record || !(await this.passwords.verify(record.passwordHash, currentPassword))) {
+      throw new BadRequestException({
+        code: 'INVALID_CURRENT_PASSWORD',
+        detail: 'Current password is incorrect',
+      });
+    }
+
+    const passwordHash = await this.passwords.hash(newPassword);
+    const now = new Date();
+
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(users)
+        .set({
+          passwordHash,
+          updatedAt: now,
+        })
+        .where(eq(users.id, userId));
+
+      await transaction
+        .update(passwordResetTokens)
+        .set({ usedAt: now })
+        .where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)));
+
+      await transaction
+        .update(refreshSessions)
+        .set({ revokedAt: now })
+        .where(
+          and(
+            eq(refreshSessions.userId, userId),
+            ne(refreshSessions.id, currentSessionId),
+            isNull(refreshSessions.revokedAt),
+          ),
+        );
     });
   }
 

@@ -8,6 +8,13 @@
       "when": 1798040974399,
       "tag": "0000_init_mvp_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798050898681,
+      "tag": "0001_cuddly_naoko",
+      "breakpoints": true
     }
   ]
 }

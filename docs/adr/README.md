@@ -19,6 +19,7 @@ ADR фиксируют значимые технические решения, �
 | [ADR-0011](0011-registration-email-verification.md) | Регистрация и подтверждение email | Принято | 23.12.2026 |
 | [ADR-0012](0012-stateless-access-and-rotating-refresh.md) | Access JWT, refresh-сессии и ротация | Принято | 23.12.2026 |
 | [ADR-0013](0013-password-reset-and-session-revocation.md) | Восстановление пароля и отзыв сессий | Принято | 23.12.2026 |
+| [ADR-0014](0014-profile-settings-and-avatar-storage.md) | Профиль, тема, аватар и смена пароля | Принято | 23.12.2026 |
 
 ## Формат нового ADR
 

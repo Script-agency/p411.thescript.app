@@ -40,6 +40,9 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     displayName: varchar('display_name', { length: 100 }).notNull(),
     avatarUrl: text('avatar_url'),
+    jobTitle: varchar('job_title', { length: 120 }),
+    stack: varchar('stack', { length: 200 }),
+    theme: varchar('theme', { length: 16 }).notNull().default('system'),
     globalRole: userRoleEnum('global_role').notNull().default('user'),
     status: userStatusEnum('status').notNull().default('active'),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
@@ -54,6 +57,7 @@ export const users = pgTable(
       'users_display_name_length_check',
       sql`char_length(${table.displayName}) between 2 and 100`,
     ),
+    check('users_theme_check', sql`${table.theme} in ('system', 'light', 'dark')`),
   ],
 );
 

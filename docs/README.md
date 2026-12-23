@@ -20,6 +20,7 @@
 | Понять регистрацию и подтверждение email | [Регистрация и подтверждение email](development/auth.md) |
 | Понять вход, сессии и refresh | [Вход и сессии](development/sessions.md) |
 | Понять восстановление пароля | [Восстановление пароля](development/password-reset.md) |
+| Настроить профиль и аватар | [Профиль и настройки](development/profile.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -55,6 +56,7 @@ docs/
     0011-registration-email-verification.md
     0012-stateless-access-and-rotating-refresh.md
     0013-password-reset-and-session-revocation.md
+    0014-profile-settings-and-avatar-storage.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -64,6 +66,7 @@ docs/
     auth.md                  регистрация, подтверждение email и rate limit
     sessions.md              вход, access/refresh, ротация и logout
     password-reset.md        forgot/reset, TTL, отзыв сессий
+    profile.md               профиль, тема, аватар, смена пароля
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

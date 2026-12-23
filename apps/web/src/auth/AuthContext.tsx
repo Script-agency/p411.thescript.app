@@ -18,6 +18,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   clearSession: () => void;
+  updateUser: (user: AuthUser) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -49,6 +50,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    const preference = user?.theme ?? 'system';
+    const media = window.matchMedia('(prefers-color-scheme: light)');
+
+    const applyTheme = (): void => {
+      const resolved = preference === 'system' ? (media.matches ? 'light' : 'dark') : preference;
+      document.documentElement.dataset.theme = resolved;
+    };
+
+    applyTheme();
+
+    if (preference === 'system') {
+      media.addEventListener('change', applyTheme);
+      return () => media.removeEventListener('change', applyTheme);
+    }
+
+    return undefined;
+  }, [user?.theme]);
+
   async function login(email: string, password: string): Promise<void> {
     const response = await loginRequest(email, password);
     setUser(response.user);
@@ -73,8 +93,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous');
   }
 
+  function updateUser(updatedUser: AuthUser): void {
+    setUser(updatedUser);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, status, login, logout, logoutAll, clearSession }}>
+    <AuthContext.Provider
+      value={{ user, status, login, logout, logoutAll, clearSession, updateUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

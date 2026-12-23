@@ -242,6 +242,10 @@ h1 {
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28);
 }
 
+.auth-card--wide {
+  width: min(820px, 100%);
+}
+
 .auth-title {
   max-width: none;
   margin: 0;
@@ -273,7 +277,8 @@ h1 {
   font-size: 0.86rem;
 }
 
-input {
+input,
+select {
   width: 100%;
   min-height: 44px;
   padding: 10px 13px;
@@ -293,7 +298,8 @@ input::placeholder {
   color: #677186;
 }
 
-input:focus {
+input:focus,
+select:focus {
   border-color: rgba(125, 149, 255, 0.7);
   box-shadow: 0 0 0 3px rgba(102, 125, 255, 0.16);
 }
@@ -356,6 +362,58 @@ input:focus {
 .auth-card > .button,
 .auth-card > .text-link {
   margin-top: 20px;
+}
+
+.profile-section {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.profile-section h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+}
+
+.profile-avatar-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.profile-avatar {
+  flex: 0 0 auto;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.profile-avatar--fallback {
+  display: grid;
+  place-items: center;
+  color: #cbd5ff;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.avatar-form {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.avatar-form .muted {
+  margin: 0;
+}
+
+.profile-section .auth-form {
+  margin-bottom: 0;
 }
 
 .profile-list {
@@ -518,4 +576,131 @@ input:focus {
   .inline-form {
     flex-direction: column;
   }
+
+  .profile-avatar-row {
+    flex-direction: column;
+  }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  background: #f3f5f9;
+  color: #0f172a;
+}
+
+:root[data-theme='light'] body {
+  background:
+    radial-gradient(circle at 15% 0%, rgba(92, 124, 255, 0.1), transparent 34rem),
+    radial-gradient(circle at 100% 72%, rgba(35, 196, 153, 0.08), transparent 28rem), #f3f5f9;
+}
+
+:root[data-theme='light'] .topbar,
+:root[data-theme='light'] .footer,
+:root[data-theme='light'] .profile-section,
+:root[data-theme='light'] .profile-list > div {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme='light'] .nav > a,
+:root[data-theme='light'] .nav-button,
+:root[data-theme='light'] .footer,
+:root[data-theme='light'] .status {
+  color: #475569;
+}
+
+:root[data-theme='light'] .nav > a:hover,
+:root[data-theme='light'] .nav > a.active,
+:root[data-theme='light'] .nav-button:hover {
+  color: #0f172a;
+}
+
+:root[data-theme='light'] .status {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme='light'] .status--offline {
+  color: #b42318;
+  border-color: rgba(180, 35, 24, 0.25);
+  background: rgba(180, 35, 24, 0.06);
+}
+
+:root[data-theme='light'] .eyebrow,
+:root[data-theme='light'] .footer a,
+:root[data-theme='light'] .text-link {
+  color: #3f5be8;
+}
+
+:root[data-theme='light'] .lead,
+:root[data-theme='light'] .card p,
+:root[data-theme='light'] .muted,
+:root[data-theme='light'] .profile-list dt {
+  color: #475569;
+}
+
+:root[data-theme='light'] .card {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: linear-gradient(145deg, #ffffff, #f8faff);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .card:hover {
+  border-color: rgba(79, 109, 245, 0.35);
+}
+
+:root[data-theme='light'] .card-icon {
+  color: #4f6df5;
+  background: rgba(79, 109, 245, 0.1);
+}
+
+:root[data-theme='light'] .card code {
+  color: #3349c4;
+}
+
+:root[data-theme='light'] .button--secondary {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  color: #1e293b;
+}
+
+:root[data-theme='light'] .auth-card {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: #ffffff;
+  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme='light'] .auth-form label {
+  color: #334155;
+}
+
+:root[data-theme='light'] input,
+:root[data-theme='light'] select {
+  border-color: rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  color: #0f172a;
+}
+
+:root[data-theme='light'] input::placeholder {
+  color: #94a3b8;
+}
+
+:root[data-theme='light'] .alert--success {
+  border-color: rgba(22, 101, 52, 0.25);
+  background: #e7f8f0;
+  color: #166534;
+}
+
+:root[data-theme='light'] .alert--error {
+  border-color: rgba(153, 27, 27, 0.25);
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .profile-avatar {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: #eef2ff;
+}
+
+:root[data-theme='light'] .profile-avatar--fallback {
+  color: #4f6df5;
 }

@@ -47,6 +47,10 @@
 | `VALIDATION_ERROR` | 400 | Ошибка DTO или бизнес-валидации |
 | `EMAIL_VERIFICATION_TOKEN_INVALID` | 400 | Токен подтверждения email недействителен или истёк |
 | `PASSWORD_RESET_TOKEN_INVALID` | 400 | Токен сброса пароля недействителен или истёк |
+| `INVALID_CURRENT_PASSWORD` | 400 | Неверный текущий пароль при смене пароля |
+| `EMPTY_PROFILE_UPDATE` | 400 | PATCH профиля не содержит полей |
+| `AVATAR_REQUIRED` | 400 | Файл аватара не передан |
+| `AVATAR_INVALID_TYPE` | 400 | Тип файла аватара не JPEG/PNG/WebP |
 | `INVALID_CREDENTIALS` | 401 | Неверный email или пароль |
 | `INVALID_REFRESH_TOKEN` | 401 | Refresh-токен отсутствует, недействителен или просрочен |
 | `REFRESH_TOKEN_REUSED` | 401 | Обнаружено повторное использование старого refresh-токена |
@@ -56,10 +60,13 @@
 | `FORBIDDEN` | 403 | Недостаточно прав |
 | `CSRF_TOKEN_INVALID` | 403 | Отсутствует или неверен CSRF-токен |
 | `NOT_FOUND` | 404 | Ресурс не найден или скрыт |
+| `USER_NOT_FOUND` | 404 | Пользователь не найден |
+| `AVATAR_NOT_FOUND` | 404 | Аватар не найден |
 | `CONFLICT` | 409 | Конфликт состояния |
 | `EMAIL_ALREADY_REGISTERED` | 409 | Email уже зарегистрирован |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Тот же ключ использован с другим телом запроса |
 | `PAYLOAD_TOO_LARGE` | 413 | Превышен размер файла или тела запроса |
+| `AVATAR_TOO_LARGE` | 413 | Аватар больше 2 MB |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Недопустимый тип содержимого |
 | `RATE_LIMITED` | 429 | Превышен лимит частоты попыток |
 | `TOO_MANY_REQUESTS` | 429 | Превышен общий лимит частоты запросов |

@@ -349,6 +349,33 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /api/v1/auth/password/change:
+    post:
+      tags: [Auth]
+      summary: Смена пароля текущего пользователя
+      operationId: changePassword
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+          refreshCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Пароль изменён, другие сессии отозваны.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/v1/me:
     get:
       tags: [Profile]
@@ -372,7 +399,7 @@ paths:
       tags: [Profile]
       summary: Обновление профиля
       operationId: updateMe
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       requestBody:
@@ -392,6 +419,69 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/me/avatar:
+    post:
+      tags: [Profile]
+      summary: Загрузка аватара
+      operationId: uploadAvatar
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+          refreshCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfTokenHeader'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Аватар загружен, пользователь обновлён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+  /api/v1/avatars/{userId}:
+    get:
+      tags: [Profile]
+      summary: Публичный аватар пользователя
+      operationId: getAvatar
+      x-authority-implementation-status: implemented
+      security: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Файл аватара.
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/me/entries:
     get:
@@ -1276,9 +1366,12 @@ components:
     UserStatus:
       type: string
       enum: [active, blocked]
+    UserTheme:
+      type: string
+      enum: [system, light, dark]
     User:
       type: object
-      required: [id, email, displayName, globalRole, status, createdAt, updatedAt]
+      required: [id, email, displayName, theme, globalRole, status, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -1292,7 +1385,14 @@ components:
           maxLength: 100
         avatarUrl:
           type: [string, 'null']
-          format: uri
+        jobTitle:
+          type: [string, 'null']
+          maxLength: 120
+        stack:
+          type: [string, 'null']
+          maxLength: 200
+        theme:
+          $ref: '#/components/schemas/UserTheme'
         globalRole:
           $ref: '#/components/schemas/UserRole'
         status:
@@ -1387,6 +1487,18 @@ components:
           type: string
           minLength: 10
           maxLength: 200
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 200
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 200
     ProfileUpdateRequest:
       type: object
       minProperties: 1
@@ -1399,6 +1511,14 @@ components:
           type: string
           format: uri
           maxLength: 2000
+        jobTitle:
+          type: [string, 'null']
+          maxLength: 120
+        stack:
+          type: [string, 'null']
+          maxLength: 200
+        theme:
+          $ref: '#/components/schemas/UserTheme'
     EntryType:
       type: string
       enum: [article, snippet]

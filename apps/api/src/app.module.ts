@@ -10,6 +10,7 @@ import { appConfigOptions } from './config/config.options';
 import type { Env } from './config/env.schema';
 import { HealthModule } from './health/health.module';
 import { InfrastructureModule } from './infrastructure/infrastructure.module';
+import { ProfileModule } from './profile/profile.module';
 import { QueueModule } from './queue/queue.module';
 
 @Module({
@@ -23,6 +24,7 @@ import { QueueModule } from './queue/queue.module';
     InfrastructureModule,
     QueueModule,
     AuthModule,
+    ProfileModule,
     HealthModule,
   ],
   providers: [

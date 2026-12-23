@@ -28,7 +28,10 @@ describe('OpenAPI contract', () => {
         '/api/v1/auth/logout-all',
         '/api/v1/auth/password/forgot',
         '/api/v1/auth/password/reset',
+        '/api/v1/auth/password/change',
         '/api/v1/me',
+        '/api/v1/me/avatar',
+        '/api/v1/avatars/{userId}',
         '/api/v1/entries',
         '/api/v1/entries/{id}',
         '/api/v1/search',
@@ -49,6 +52,8 @@ describe('OpenAPI contract', () => {
       '/api/v1/auth/logout-all',
       '/api/v1/auth/password/forgot',
       '/api/v1/auth/password/reset',
+      '/api/v1/auth/password/change',
+      '/api/v1/me/avatar',
     ]) {
       expect(
         (document.paths[path]?.post as Record<string, unknown> | undefined)?.[
@@ -59,6 +64,16 @@ describe('OpenAPI contract', () => {
 
     expect(
       (document.paths['/api/v1/me']?.get as Record<string, unknown> | undefined)?.[
+        'x-authority-implementation-status'
+      ],
+    ).toBe('implemented');
+    expect(
+      (document.paths['/api/v1/me']?.patch as Record<string, unknown> | undefined)?.[
+        'x-authority-implementation-status'
+      ],
+    ).toBe('implemented');
+    expect(
+      (document.paths['/api/v1/avatars/{userId}']?.get as Record<string, unknown> | undefined)?.[
         'x-authority-implementation-status'
       ],
     ).toBe('implemented');

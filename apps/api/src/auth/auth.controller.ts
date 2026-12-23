@@ -19,6 +19,7 @@ import {
 import type { Env } from '../config/env.schema';
 import { AuthService, type RegisterResult } from './auth.service';
 import type { AuthResponse, AuthenticatedRequest } from './auth.types';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { PasswordForgotDto } from './dto/password-forgot.dto';
 import { PasswordResetDto } from './dto/password-reset.dto';
@@ -66,6 +67,30 @@ export class AuthController {
   ): Promise<void> {
     await this.authService.resetPassword(dto.token, dto.newPassword, request.ip ?? 'unknown');
     this.clearRefreshCookie(response);
+  }
+
+  @Post('password/change')
+  @HttpCode(204)
+  @UseGuards(JwtAuthGuard)
+  async changePassword(
+    @Body() dto: ChangePasswordDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<void> {
+    const auth = request.auth;
+
+    if (!auth) {
+      throw new UnauthorizedException({
+        code: 'UNAUTHORIZED',
+        detail: 'Access token is missing',
+      });
+    }
+
+    await this.authService.changePassword(
+      auth.user.id,
+      auth.sessionId,
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 
   @Post('login')

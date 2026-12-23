@@ -54,6 +54,7 @@ apps/api/
 │  ├─ health/               health endpoints и indicators
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
 │  ├─ mail/                 SMTP-отправка писем подтверждения
+│  ├─ profile/              профиль, тема, аватар и смена пароля
 │  ├─ database/             Drizzle-схема данных
 │  ├─ openapi/              загрузка спецификации и Swagger UI
 │  ├─ queue/                BullMQ producer и очереди
@@ -85,7 +86,11 @@ apps/api/
 - `POST /api/v1/auth/logout-all`;
 - `POST /api/v1/auth/password/forgot`;
 - `POST /api/v1/auth/password/reset`;
-- `GET /api/v1/me`.
+- `POST /api/v1/auth/password/change`;
+- `GET /api/v1/me`;
+- `PATCH /api/v1/me`;
+- `POST /api/v1/me/avatar`;
+- `GET /api/v1/avatars/{userId}`.
 
 Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
 
@@ -101,7 +106,7 @@ apps/web/
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, вход, регистрация, профиль, forgot/reset
+│  ├─ pages/                главная, вход, регистрация, профиль и настройки, forgot/reset
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -175,7 +180,8 @@ docs/
 │  ├─ 0010-security-headers-csrf-https.md
 │  ├─ 0011-registration-email-verification.md
 │  ├─ 0012-stateless-access-and-rotating-refresh.md
-│  └─ 0013-password-reset-and-session-revocation.md
+│  ├─ 0013-password-reset-and-session-revocation.md
+│  └─ 0014-profile-settings-and-avatar-storage.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -187,6 +193,7 @@ docs/
 │  ├─ auth.md
 │  ├─ sessions.md
 │  ├─ password-reset.md
+│  ├─ profile.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

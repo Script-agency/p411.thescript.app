@@ -8,7 +8,6 @@ import { MailModule } from '../mail/mail.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
-import { MeController } from './me.controller';
 import { PasswordService } from './password.service';
 
 @Module({
@@ -25,8 +24,8 @@ import { PasswordService } from './password.service';
     }),
     MailModule,
   ],
-  controllers: [AuthController, MeController],
+  controllers: [AuthController],
   providers: [AuthService, PasswordService, RateLimitService, JwtAuthGuard],
-  exports: [AuthService, PasswordService, JwtAuthGuard],
+  exports: [AuthService, PasswordService, JwtAuthGuard, JwtModule],
 })
 export class AuthModule {}
