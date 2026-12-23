@@ -1080,16 +1080,18 @@ paths:
     get:
       tags: [Search]
       summary: Подсказки поиска
+      description: |
+        Возвращает подсказки по заголовкам опубликованных глобальных записей, тегам и
+        популярным запросам. Для пустого запроса и запроса из одного символа возвращает пустой список.
       operationId: suggestSearch
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       parameters:
         - name: q
           in: query
-          required: true
+          required: false
           schema:
             type: string
-            minLength: 1
             maxLength: 100
         - name: limit
           in: query
@@ -2305,7 +2307,7 @@ components:
           $ref: '#/components/schemas/SearchPagination'
     Suggestion:
       type: object
-      required: [type, value, label]
+      required: [type, value, label, target]
       properties:
         type:
           type: string
@@ -2314,6 +2316,9 @@ components:
           type: string
         label:
           type: string
+        target:
+          type: string
+          description: Целевой путь перехода для подсказки.
     SuggestionListResponse:
       type: object
       required: [items]

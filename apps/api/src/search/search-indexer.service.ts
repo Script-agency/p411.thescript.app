@@ -53,7 +53,6 @@ export class SearchIndexerService {
     const tagSlugs = tagRows.map((tag) => tag.slug);
     const tagNames = tagRows.map((tag) => tag.name);
     const fileNames = fileRows.map((file) => file.fileName);
-    const suggestText = [entry.title, ...tagNames].join(' ');
 
     try {
       await this.client.index({
@@ -81,8 +80,8 @@ export class SearchIndexerService {
           updatedAt: entry.updatedAt.toISOString(),
           publishedAt: entry.publishedAt?.toISOString() ?? null,
           viewsCount: entry.viewsCount,
-          suggest: [{ input: [suggestText, entry.title], weight: 10 }],
-          suggest_ngram: suggestText,
+          suggest: [{ input: entry.title, weight: 10 }],
+          suggest_ngram: entry.title,
         },
       });
     } catch (error) {

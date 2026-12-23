@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { Client, estypes } from '@elastic/elasticsearch';
 import { asc, eq, inArray } from 'drizzle-orm';
+import type Redis from 'ioredis';
 
 import type { Database } from '../auth/auth.types';
 import {
@@ -16,9 +17,18 @@ import {
 } from '../database/schema';
 import type { EntrySummaryResponse } from '../entries/entries.service';
 import { slugifyTag } from '../entries/entries.utils';
-import { DRIZZLE, ELASTICSEARCH_CLIENT } from '../infrastructure/infrastructure.tokens';
+import {
+  DRIZZLE,
+  ELASTICSEARCH_CLIENT,
+  REDIS_CLIENT,
+} from '../infrastructure/infrastructure.tokens';
 import type { SearchQueryDto } from './dto/search.query';
 import { ENTRY_INDEX_ALIAS } from './entry-index.definition';
+
+const SEARCH_REDIS_NAMESPACE = process.env.NODE_ENV === 'test' ? 'authority-test' : 'authority';
+
+export const POPULAR_QUERIES_KEY = `${SEARCH_REDIS_NAMESPACE}:search:popular-queries`;
+export const SEARCH_SUGGEST_CACHE_PREFIX = `${SEARCH_REDIS_NAMESPACE}:search:suggest:`;
 
 export type SearchHighlight = Record<string, string[]>;
 
@@ -76,6 +86,7 @@ export class SearchService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(ELASTICSEARCH_CLIENT) private readonly client: Client,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
   async search(query: SearchQueryDto): Promise<SearchResponse> {
@@ -180,6 +191,10 @@ export class SearchService {
       : query.page * query.limit < total;
     const nextCursor =
       hasMore && lastHit?.sort ? this.encodeCursor({ s: query.sort, v: lastHit.sort }) : null;
+
+    if (q.length >= 2 && total > 0) {
+      await this.recordPopularQuery(q);
+    }
 
     return {
       items,
@@ -514,5 +529,21 @@ export class SearchService {
       jobTitle: null,
       stack: null,
     };
+  }
+
+  private async recordPopularQuery(q: string): Promise<void> {
+    const normalized = q.trim().toLowerCase();
+
+    if (normalized.length < 2) {
+      return;
+    }
+
+    try {
+      await this.redis.zincrby(POPULAR_QUERIES_KEY, 1, normalized);
+      await this.redis.zremrangebyrank(POPULAR_QUERIES_KEY, 0, -501);
+      await this.redis.expire(POPULAR_QUERIES_KEY, 30 * 24 * 60 * 60);
+    } catch {
+      // Popular query statistics are best-effort and must not fail search.
+    }
   }
 }

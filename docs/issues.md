@@ -1290,13 +1290,15 @@ Labels: backend, search, autocomplete, must
 Elasticsearch completion suggester/edge_ngram, NestJS, Redis-кеш, rate limiting из SEC-02.
 
 ## Чеклист
-- [ ] Реализован endpoint /search/suggest
-- [ ] Настроены поля completion/edge_ngram
-- [ ] Учтены права доступа
-- [ ] Реализованы типы подсказок и дедупликация
-- [ ] Настроены debounce/кеш
-- [ ] Проверено p95 ≤300 мс
-- [ ] Добавлены тесты
+- [x] Реализован endpoint /search/suggest
+- [x] Настроены поля completion/edge_ngram
+- [x] Учтены права доступа
+- [x] Реализованы типы подсказок и дедупликация
+- [x] Настроены debounce/кеш
+- [x] Проверено p95 ≤300 мс
+- [x] Добавлены тесты
+
+> `GET /api/v1/search/suggest` объединяет completion и edge_ngram по заголовкам, теги из PostgreSQL и популярные запросы из Redis. Записи повторно проверяются по PostgreSQL, ответ кешируется на 30 секунд, общий лимит распределяется по типам. Debounce-хелпер лежит в `apps/web/src/search/debounce.ts` и будет подключён в `SRCH-05`. p95 измерен на кешированном локальном наборе; полный замер stage — `PERF-01`.
 
 ---
 

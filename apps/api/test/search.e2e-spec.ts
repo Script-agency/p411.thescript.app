@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 
 import { ConfigService } from '@nestjs/config';
 import type { INestApplication } from '@nestjs/common';
@@ -6,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import type { Client } from '@elastic/elasticsearch';
 import { inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type Redis from 'ioredis';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -20,10 +22,15 @@ import {
   users,
   type DatabaseSchema,
 } from '../src/database/schema';
-import { ELASTICSEARCH_CLIENT, DRIZZLE } from '../src/infrastructure/infrastructure.tokens';
+import {
+  ELASTICSEARCH_CLIENT,
+  DRIZZLE,
+  REDIS_CLIENT,
+} from '../src/infrastructure/infrastructure.tokens';
 import { ENTRY_INDEX_ALIAS } from '../src/search/entry-index.definition';
 import { SearchIndexService } from '../src/search/search-index.service';
-import type { SearchResponse } from '../src/search/search.service';
+import { POPULAR_QUERIES_KEY, type SearchResponse } from '../src/search/search.service';
+import type { SearchSuggestResponse } from '../src/search/search-suggestion.service';
 
 const runSearchTests =
   process.env.RUN_SEARCH_TESTS === '1' && Boolean(process.env.ELASTICSEARCH_URL);
@@ -47,12 +54,15 @@ type IndexedDocument = {
   publishedAt: string;
   createdAt: string;
   updatedAt: string;
+  suggest: Array<{ input: string; weight?: number }>;
+  suggest_ngram: string;
 };
 
 describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
   let app: INestApplication;
   let db: NodePgDatabase<DatabaseSchema>;
   let client: Client;
+  let redis: Redis;
   const indexedIds: string[] = [];
   const createdEntryIds: string[] = [];
   const createdTagIds: string[] = [];
@@ -82,6 +92,7 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
 
     db = app.get(DRIZZLE);
     client = app.get(ELASTICSEARCH_CLIENT);
+    redis = app.get(REDIS_CLIENT);
     await app.get(SearchIndexService).ensureIndex();
 
     const suffix = randomUUID().slice(0, 8);
@@ -264,6 +275,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
         publishedAt: now.toISOString(),
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
+        suggest: [{ input: queryText, weight: 10 }],
+        suggest_ngram: queryText,
       },
       {
         id: titleMatchId,
@@ -284,6 +297,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
         publishedAt: '2026-12-21T10:00:00.000Z',
         createdAt: '2026-12-21T10:00:00.000Z',
         updatedAt: '2026-12-21T10:00:00.000Z',
+        suggest: [{ input: `${queryText} notes`, weight: 10 }],
+        suggest_ngram: `${queryText} notes`,
       },
       {
         id: tagsMatchId,
@@ -304,6 +319,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
         publishedAt: '2026-12-22T10:00:00.000Z',
         createdAt: '2026-12-22T10:00:00.000Z',
         updatedAt: '2026-12-22T10:00:00.000Z',
+        suggest: [{ input: 'Guide', weight: 10 }],
+        suggest_ngram: 'Guide',
       },
       {
         id: descriptionMatchId,
@@ -324,6 +341,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
         publishedAt: '2026-12-23T10:00:00.000Z',
         createdAt: '2026-12-23T10:00:00.000Z',
         updatedAt: '2026-12-23T10:00:00.000Z',
+        suggest: [{ input: 'Guide', weight: 10 }],
+        suggest_ngram: 'Guide',
       },
       {
         id: bodyMatchId,
@@ -344,6 +363,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
         publishedAt: '2026-12-24T10:00:00.000Z',
         createdAt: '2026-12-24T10:00:00.000Z',
         updatedAt: '2026-12-24T10:00:00.000Z',
+        suggest: [{ input: 'Guide', weight: 10 }],
+        suggest_ngram: 'Guide',
       },
     ];
 
@@ -366,6 +387,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
       publishedAt: now.toISOString(),
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
+      suggest: [{ input: 'Secret access', weight: 10 }],
+      suggest_ngram: 'Secret access',
     }));
     restrictedDocuments.push({
       id: randomUUID(),
@@ -386,6 +409,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
       publishedAt: now.toISOString(),
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
+      suggest: [{ input: 'Secret access', weight: 10 }],
+      suggest_ngram: 'Secret access',
     });
 
     for (const document of [...documents, ...restrictedDocuments]) {
@@ -430,6 +455,10 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
       await db.delete(users).where(inArray(users.id, [createdUserId]));
     }
 
+    if (queryText) {
+      await redis?.zrem(POPULAR_QUERIES_KEY, queryText.toLowerCase()).catch(() => undefined);
+    }
+
     await app?.close();
   });
 
@@ -438,6 +467,13 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
 
     expect(response.status).toBe(200);
     return response.body as SearchResponse;
+  }
+
+  async function suggest(params: Record<string, string | number>): Promise<SearchSuggestResponse> {
+    const response = await request(app.getHttpServer()).get('/api/v1/search/suggest').query(params);
+
+    expect(response.status).toBe(200);
+    return response.body as SearchSuggestResponse;
   }
 
   it('ranks exact/title/tags/description/body matches and enforces access filters', async () => {
@@ -469,6 +505,60 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
     const child = await search({ categoryId: childCategoryId, limit: 10 });
     expect(child.pagination.total).toBe(4);
     expect(child.items.every((item) => item.id !== exactTitleId)).toBe(true);
+  });
+
+  it('returns entry, tag and popular-query suggestions with rights and deduplication', async () => {
+    await search({ q: queryText, limit: 1 });
+    const entrySuggestions = await suggest({ q: queryText, limit: 10 });
+    const entryItems = entrySuggestions.items.filter((item) => item.type === 'entry');
+
+    expect(entryItems.map((item) => item.value)).toEqual(
+      expect.arrayContaining([exactTitleId, titleMatchId]),
+    );
+    expect(new Set(entryItems.map((item) => item.value)).size).toBe(entryItems.length);
+    expect(entryItems.every((item) => item.target === `/entries/${item.value}`)).toBe(true);
+
+    const tagSuggestions = await suggest({ q: 'Search', limit: 10 });
+    const tagItems = tagSuggestions.items.filter((item) => item.type === 'tag');
+    expect(tagItems.map((item) => item.value)).toEqual(
+      expect.arrayContaining([sharedTagSlug, otherTagSlug]),
+    );
+    expect(
+      tagItems.every((item) => item.target === `/entries?tags=${encodeURIComponent(item.value)}`),
+    ).toBe(true);
+
+    const secret = await suggest({ q: 'Secret access', limit: 10 });
+    expect(secret.items.filter((item) => item.type === 'entry')).toHaveLength(0);
+
+    expect((await suggest({ q: 'R', limit: 10 })).items).toEqual([]);
+    expect((await suggest({ limit: 10 })).items).toEqual([]);
+
+    const popular = await suggest({ q: queryText, limit: 10 });
+    expect(
+      popular.items.some(
+        (item) =>
+          item.type === 'query' &&
+          item.value === queryText.toLowerCase() &&
+          item.target === `/search?q=${encodeURIComponent(queryText.toLowerCase())}`,
+      ),
+    ).toBe(true);
+  });
+
+  it('serves cached suggestions within 300 ms p95', async () => {
+    await suggest({ q: 'Search', limit: 10 });
+
+    const durations: number[] = [];
+
+    for (let index = 0; index < 20; index += 1) {
+      const startedAt = performance.now();
+      await suggest({ q: 'Search', limit: 10 });
+      durations.push(performance.now() - startedAt);
+    }
+
+    durations.sort((left, right) => left - right);
+    const p95 = durations[Math.min(durations.length - 1, Math.ceil(durations.length * 0.95) - 1)];
+
+    expect(p95).toBeLessThan(300);
   });
 
   it('applies tag filters, sorts, pagination and cursors', async () => {

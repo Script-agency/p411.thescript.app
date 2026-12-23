@@ -35,6 +35,7 @@
 | Настроить поисковый индекс | [Индекс Elasticsearch](development/search-index.md) |
 | Синхронизировать индекс | [Синхронизация поиска](development/search-sync.md) |
 | Искать записи через API | [Поисковый API](development/search-api.md) |
+| Получать подсказки поиска | [Автодополнение поиска](development/search-suggest.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -90,6 +91,7 @@ docs/
     0029-search-index-and-analyzers.md
     0030-search-outbox-sync.md
     0031-search-api.md
+    0032-search-autocomplete.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -114,6 +116,7 @@ docs/
     search-index.md          индекс Elasticsearch, анализаторы и алиас
     search-sync.md           outbox-синхронизация поискового индекса
     search-api.md            поисковый API, ранжирование и права
+    search-suggest.md        автодополнение, популярные запросы и кеш
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

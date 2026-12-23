@@ -59,7 +59,7 @@ apps/api/
 │  ├─ entries/              записи, статусы, права, Markdown-безопасность и идемпотентность
 │  ├─ files/                вложения, file_policy, ClamAV и подписанные ссылки
 │  ├─ comments/             комментарии, права и мягкое удаление
-│  ├─ search/               шаблон/маппинг индекса, анализаторы, indexer, outbox-воркер, API поиска и ensure-index
+│  ├─ search/               шаблон/маппинг, анализаторы, indexer, outbox, API поиска и автодополнение
 │  ├─ outbox/               сервис публикации транзакционных событий
 │  ├─ categories/           дерево категорий, seed и административный CRUD
 │  ├─ tags/                 теги, автодополнение, rename/merge/delete
@@ -133,6 +133,7 @@ apps/web/
 │  ├─ components/           Layout и форма повторной отправки
 │  ├─ pages/                главная, auth, профиль, каталог, мои записи, создание, страница и редактор записи
 │  ├─ entries/              статусы, карточка, автор, фильтры, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
+│  ├─ search/               debounce-хелпер для поискового ввода
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -224,7 +225,8 @@ docs/
 │  ├─ 0028-filter-ui-and-url-state.md
 │  ├─ 0029-search-index-and-analyzers.md
 │  ├─ 0030-search-outbox-sync.md
-│  └─ 0031-search-api.md
+│  ├─ 0031-search-api.md
+│  └─ 0032-search-autocomplete.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -251,6 +253,7 @@ docs/
 │  ├─ search-index.md
 │  ├─ search-sync.md
 │  ├─ search-api.md
+│  ├─ search-suggest.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/
