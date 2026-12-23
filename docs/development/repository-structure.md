@@ -40,7 +40,18 @@ apps/api/
 ├─ src/
 │  ├─ main.ts               bootstrap, CORS, глобальный префикс
 │  ├─ app.module.ts         корневой модуль
-│  └─ health.controller.ts  health endpoints
+│  ├─ app.setup.ts          общая настройка приложения для main и тестов
+│  ├─ instrument.ts         ранняя инициализация Sentry
+│  ├─ config/               env schema, пути .env, CORS
+│  ├─ common/
+│  │  ├─ errors/            Problem Details и глобальный фильтр
+│  │  ├─ http/              requestId и контекст запроса
+│  │  └─ logging/           конфигурация pino
+│  ├─ health/               health endpoints и indicators
+│  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES и S3
+│  └─ sentry/               sanitizer событий и breadcrumbs
+├─ test/                    e2e-тесты и setup окружения
+├─ vitest.config.mts        конфигурация тестов API
 ├─ nest-cli.json            конфигурация Nest CLI
 ├─ tsconfig.json            TypeScript для API
 ├─ tsconfig.build.json      сборка без тестов
@@ -127,10 +138,12 @@ docs/
 │  ├─ 0001-monorepo-and-stack.md
 │  ├─ 0002-shared-contracts.md
 │  ├─ 0003-quality-gates.md
-│  └─ 0004-object-storage-silo.md
+│  ├─ 0004-object-storage-silo.md
+│  └─ 0005-backend-foundation.md
 ├─ development/
 │  ├─ getting-started.md
 │  ├─ infrastructure.md
+│  ├─ backend.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

@@ -12,6 +12,7 @@
 | Найти ближайшие задачи | [Декомпозиция задач](issues.md) |
 | Запустить проект локально | [Быстрый старт](development/getting-started.md) |
 | Поднять PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV | [Локальная инфраструктура](development/infrastructure.md) |
+| Понять конфигурацию, ошибки, логи и health API | [Backend foundation](development/backend.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -38,9 +39,11 @@ docs/
     0002-shared-contracts.md
     0003-quality-gates.md
     0004-object-storage-silo.md
+    0005-backend-foundation.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
+    backend.md               конфигурация, ошибки, логи, health, Sentry
     repository-structure.md  назначение каталогов и пакетов
     conventions.md           правила кода, веток и коммитов
   project/
@@ -55,9 +58,10 @@ docs/
 2. [Быстрый старт](development/getting-started.md) — как запустить проект.
 3. [Структура репозитория](development/repository-structure.md) — где что лежит.
 4. [Локальная инфраструктура](development/infrastructure.md) — какие зависимости поднимаются в Docker.
-5. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
-6. [Соглашения разработки](development/conventions.md) — как вносить изменения.
-7. [Статус реализации](project/status.md) — что уже готово и что дальше.
+5. [Backend foundation](development/backend.md) — как устроен базовый API.
+6. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
+7. [Соглашения разработки](development/conventions.md) — как вносить изменения.
+8. [Статус реализации](project/status.md) — что уже готово и что дальше.
 
 ## Правила ведения документации
 

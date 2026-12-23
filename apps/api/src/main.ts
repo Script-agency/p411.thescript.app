@@ -1,32 +1,29 @@
-import { Logger } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import './instrument';
 
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import { API_PREFIX, APP_NAME } from '@authority/shared';
 
 import { AppModule } from './app.module';
+import { configureApp } from './app.setup';
+import type { Env } from './config/env.schema';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
-  const logger = new Logger('Bootstrap');
-  const webOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:5173')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const config = app.get<ConfigService<Env, true>>(ConfigService);
+  const logger = app.get(PinoLogger);
 
-  app.setGlobalPrefix(API_PREFIX.replace(/^\//, ''));
-  app.enableCors({
-    origin: webOrigins,
-    credentials: true,
-  });
-  app.enableShutdownHooks();
+  app.useLogger(logger);
+  configureApp(app, config);
 
-  const port = Number(process.env.API_PORT ?? 3000);
+  const port = config.get('API_PORT', { infer: true });
   await app.listen(port);
   logger.log(`${APP_NAME} API запущен: http://localhost:${port}${API_PREFIX}`);
 }
 
 bootstrap().catch((error: unknown) => {
-  const logger = new Logger('Bootstrap');
-  logger.error(error instanceof Error ? error.stack : String(error));
+  const message = error instanceof Error ? error.stack : String(error);
+  process.stderr.write(`${message}\n`);
   process.exit(1);
 });

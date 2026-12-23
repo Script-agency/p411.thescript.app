@@ -1,0 +1,103 @@
+import { z } from 'zod';
+
+const booleanString = (defaultValue: 'true' | 'false') =>
+  z
+    .enum(['true', 'false'])
+    .default(defaultValue)
+    .transform((value) => value === 'true');
+
+const port = z.coerce.number().int().min(1).max(65535);
+
+function isValidUrl(value: string): boolean {
+  try {
+    new URL(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function urlWithProtocols(protocols: string[], label: string) {
+  return z.string().refine(
+    (value) => {
+      if (!isValidUrl(value)) {
+        return false;
+      }
+
+      return protocols.includes(new URL(value).protocol);
+    },
+    { message: `${label} must be a valid URL with protocol ${protocols.join(' or ')}` },
+  );
+}
+
+const optionalUrl = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().refine(isValidUrl, { message: 'Must be a valid URL' }).optional(),
+);
+
+const optionalString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+
+const originList = z
+  .string()
+  .default('http://localhost:5173')
+  .refine(
+    (value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+        .every((origin) => isValidUrl(origin)),
+    { message: 'WEB_ORIGIN must contain comma-separated valid URLs' },
+  );
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_PORT: port.default(3000),
+  WEB_ORIGIN: originList,
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+
+  DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
+  REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),
+  ELASTICSEARCH_URL: urlWithProtocols(['http:', 'https:'], 'ELASTICSEARCH_URL'),
+
+  S3_ENDPOINT: urlWithProtocols(['http:', 'https:'], 'S3_ENDPOINT'),
+  S3_REGION: z.string().min(1).default('us-east-1'),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: booleanString('true'),
+
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: port,
+  SMTP_SECURE: booleanString('false'),
+  SMTP_FROM: z.string().min(1),
+
+  CLAMAV_HOST: z.string().min(1),
+  CLAMAV_PORT: port,
+
+  SENTRY_DSN: optionalUrl,
+  SENTRY_ENVIRONMENT: optionalString,
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const parsed = envSchema.safeParse(raw);
+
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => {
+        const key = issue.path.length > 0 ? issue.path.join('.') : 'env';
+        return `${key}: ${issue.message}`;
+      })
+      .join('; ');
+
+    throw new Error(`Invalid environment configuration: ${details}`);
+  }
+
+  return parsed.data;
+}

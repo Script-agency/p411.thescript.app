@@ -15,7 +15,7 @@
 | `INF-01` Каркас монорепозитория и приложений | Реализовано, требуется завершить настройку GitHub | Созданы apps/api, apps/web, packages/shared, скрипты, линтеры, хуки, документация. Коммит `f91034f` создан. Правила ветвления описаны, но защита ветки на GitHub ещё не включена |
 | `INF-02` Локальная среда Docker Compose | Реализовано локально | Поднимаются PostgreSQL 16, Redis 7, Elasticsearch 8.15.3, S3-совместимое хранилище Silo, Mailpit и ClamAV. Все сервисы проходят health-check. Тестовый стенд и CI ещё не настроены |
 | `INF-03` CI/CD и stage | Запланировано | CI-пайплайн и stage-стенд отсутствуют |
-| `INF-04` Backend-каркас | Запланировано | Нет валидации конфигурации, Problem Details, structured logs, Sentry и полноценного readiness-check |
+| `INF-04` Backend-каркас | Реализовано | Добавлены Zod-валидация env, Problem Details, request ID, pino-логи, health/ready с PostgreSQL, Redis, Elasticsearch и S3, Sentry с redaction, глобальная валидация DTO и graceful shutdown. Покрыто 21 тестом |
 | `INF-05` BullMQ | Запланировано | Очереди и worker-процесс отсутствуют |
 | `ARC-01` Модель данных PostgreSQL | Запланировано | Миграции и схема БД отсутствуют |
 | `ARC-02` OpenAPI и соглашения API | Запланировано | OpenAPI-спецификация ещё не создана |
@@ -26,7 +26,7 @@
 
 ### 3.1. Приложения
 
-- `apps/api` — NestJS-приложение с глобальным префиксом `/api/v1` и health endpoints;
+- `apps/api` — NestJS-приложение с глобальным префиксом `/api/v1`, health endpoints, валидацией конфигурации и DTO, Problem Details, request ID, structured logs и Sentry;
 - `apps/web` — React + Vite SPA со стартовой страницей и проверкой статуса API;
 - `packages/shared` — общие константы, тип health-ответа и тест shared-пакета.
 
@@ -50,10 +50,11 @@
 - индекс документации;
 - быстрый старт;
 - локальная инфраструктура;
+- backend foundation;
 - структура репозитория;
 - соглашения разработки;
 - архитектурный обзор;
-- ADR-0001–ADR-0004;
+- ADR-0001–ADR-0005;
 - security baseline;
 - этот статус реализации.
 
@@ -62,7 +63,7 @@
 | Метод | Путь | Назначение |
 | --- | --- | --- |
 | `GET` | `/api/v1/health/live` | Проверка, что API запущен |
-| `GET` | `/api/v1/health/ready` | Проверка готовности; пока возвращает тот же ответ, что и live |
+| `GET` | `/api/v1/health/ready` | Проверка PostgreSQL, Redis, Elasticsearch и S3; 503 при недоступной зависимости |
 
 ## 5. Проверенные команды
 
@@ -76,6 +77,7 @@ pnpm build
 pnpm format:check
 pnpm dev
 pnpm infra:up
+pnpm --filter @authority/api test
 ```
 
 При проверке `pnpm dev`:
@@ -95,10 +97,11 @@ pnpm infra:up
 
 ## 6. Известные ограничения
 
-- API не загружает `.env` автоматически; используются переменные окружения процесса.
-- `health/ready` не проверяет PostgreSQL, Redis, Elasticsearch и S3.
-- Инфраструктура доступна, но API и worker ещё не подключены к ней.
+- API загружает корневой `.env` и валидирует конфигурацию; `health/ready` проверяет PostgreSQL, Redis, Elasticsearch и S3.
+- Инфраструктура используется только для health-check; доменные репозитории и worker ещё не подключены.
 - Нет аутентификации, ролей и доменных сущностей.
+- OpenAPI/Swagger ещё не подключены.
+- Sentry-отправка не проверялась с реальным DSN; проверены конфигурация и redaction.
 - В локальном `.env` порты PostgreSQL и Redis переопределены на 55432 и 56379 из-за занятых стандартных портов; эти значения не коммитятся.
 - Нет CI/CD и stage-стенда.
 - Защита основной ветки на GitHub не включена.
@@ -108,11 +111,10 @@ pnpm infra:up
 ## 7. Следующие шаги
 
 1. Закрыть оставшийся пункт `INF-01`: включить защиту основной ветки и правила ревью в GitHub.
-2. Реализовать `INF-04`: конфигурация, Problem Details, логи, health-checks, Sentry и подключение к инфраструктуре.
-3. Перейти к `ARC-01` и `ARC-02`: схема БД, миграции, OpenAPI.
-4. Реализовать `INF-05`: BullMQ и worker-процесс.
-5. Настроить `INF-03`: CI/CD и stage-стенд.
-6. Реализовать `SEC-01`: базовый security-контур.
+2. Перейти к `ARC-01` и `ARC-02`: схема БД, миграции, OpenAPI.
+3. Реализовать `INF-05`: BullMQ и worker-процесс.
+4. Настроить `INF-03`: CI/CD и stage-стенд.
+5. Реализовать `SEC-01`: базовый security-контур.
 
 ## 8. Версии инструментов
 
@@ -122,6 +124,7 @@ pnpm infra:up
 | pnpm | `10.34.10` |
 | TypeScript | `5.9.3` |
 | NestJS | `12.7.6` |
+| Sentry NestJS | `11.29.0` |
 | React | `19.3.1` |
 | Vite | `8.4.5` |
 | ESLint | `10.17.0` |

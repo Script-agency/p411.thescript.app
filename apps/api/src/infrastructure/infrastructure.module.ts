@@ -1,0 +1,136 @@
+import {
+  Global,
+  Inject,
+  Injectable,
+  Logger,
+  Module,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { S3Client } from '@aws-sdk/client-s3';
+import { Client as ElasticsearchClient } from '@elastic/elasticsearch';
+import { Redis } from 'ioredis';
+import { Pool } from 'pg';
+
+import type { Env } from '../config/env.schema';
+import {
+  DATABASE_POOL,
+  ELASTICSEARCH_CLIENT,
+  REDIS_CLIENT,
+  S3_CLIENT,
+} from './infrastructure.tokens';
+
+@Injectable()
+class ClientsLifecycleService implements OnApplicationShutdown {
+  private readonly logger = new Logger(ClientsLifecycleService.name);
+
+  constructor(
+    @Inject(DATABASE_POOL) private readonly databasePool: Pool,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    @Inject(ELASTICSEARCH_CLIENT) private readonly elasticsearch: ElasticsearchClient,
+    @Inject(S3_CLIENT) private readonly s3: S3Client,
+  ) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    const redisClose = async (): Promise<void> => {
+      if (this.redis.status === 'end') {
+        return;
+      }
+
+      try {
+        await this.redis.quit();
+      } catch {
+        this.redis.disconnect();
+      }
+    };
+
+    const results = await Promise.allSettled([
+      this.databasePool.end(),
+      redisClose(),
+      this.elasticsearch.close(),
+      Promise.resolve(this.s3.destroy()),
+    ]);
+
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        this.logger.warn(`Failed to close an infrastructure client: ${String(result.reason)}`);
+      }
+    }
+  }
+}
+
+@Global()
+@Module({
+  providers: [
+    {
+      provide: DATABASE_POOL,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): Pool => {
+        const pool = new Pool({
+          connectionString: config.get('DATABASE_URL', { infer: true }),
+          max: 5,
+          connectionTimeoutMillis: 2000,
+          idleTimeoutMillis: 10000,
+          query_timeout: 2000,
+          application_name: 'authority-api',
+        });
+
+        const logger = new Logger('PostgresPool');
+        pool.on('error', (error) => {
+          logger.warn(`Idle PostgreSQL client error: ${error.message}`);
+        });
+
+        return pool;
+      },
+    },
+    {
+      provide: REDIS_CLIENT,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): Redis => {
+        const redis = new Redis(config.get('REDIS_URL', { infer: true }), {
+          lazyConnect: true,
+          enableOfflineQueue: false,
+          maxRetriesPerRequest: 1,
+          connectTimeout: 2000,
+          retryStrategy: () => null,
+        });
+
+        const logger = new Logger('RedisClient');
+        redis.on('error', (error) => {
+          logger.warn(`Redis connection error: ${error.message}`);
+        });
+
+        return redis;
+      },
+    },
+    {
+      provide: ELASTICSEARCH_CLIENT,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): ElasticsearchClient =>
+        new ElasticsearchClient({
+          node: config.get('ELASTICSEARCH_URL', { infer: true }),
+          maxRetries: 0,
+          requestTimeout: 3000,
+          sniffOnStart: false,
+        }),
+    },
+    {
+      provide: S3_CLIENT,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): S3Client =>
+        new S3Client({
+          endpoint: config.get('S3_ENDPOINT', { infer: true }),
+          region: config.get('S3_REGION', { infer: true }),
+          credentials: {
+            accessKeyId: config.get('S3_ACCESS_KEY', { infer: true }),
+            secretAccessKey: config.get('S3_SECRET_KEY', { infer: true }),
+          },
+          forcePathStyle: config.get('S3_FORCE_PATH_STYLE', { infer: true }),
+          maxAttempts: 1,
+        }),
+    },
+    ClientsLifecycleService,
+  ],
+  exports: [DATABASE_POOL, REDIS_CLIENT, ELASTICSEARCH_CLIENT, S3_CLIENT],
+})
+export class InfrastructureModule {}

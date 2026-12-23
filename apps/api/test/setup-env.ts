@@ -1,0 +1,21 @@
+process.env.NODE_ENV = 'test';
+process.env.API_PORT = '3001';
+process.env.WEB_ORIGIN = 'http://localhost:5173';
+process.env.LOG_LEVEL = 'silent';
+process.env.DATABASE_URL = 'postgresql://authority:authority_dev_password@localhost:5432/authority';
+process.env.REDIS_URL = 'redis://localhost:6379';
+process.env.ELASTICSEARCH_URL = 'http://localhost:9200';
+process.env.S3_ENDPOINT = 'http://localhost:9000';
+process.env.S3_REGION = 'us-east-1';
+process.env.S3_BUCKET = 'authority';
+process.env.S3_ACCESS_KEY = 'authority';
+process.env.S3_SECRET_KEY = 'authority_dev_password';
+process.env.S3_FORCE_PATH_STYLE = 'true';
+process.env.SMTP_HOST = 'localhost';
+process.env.SMTP_PORT = '1025';
+process.env.SMTP_SECURE = 'false';
+process.env.SMTP_FROM = 'Authority <noreply@authority.local>';
+process.env.CLAMAV_HOST = 'localhost';
+process.env.CLAMAV_PORT = '3310';
+
+delete process.env.SENTRY_DSN;

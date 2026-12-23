@@ -133,7 +133,7 @@ Labels: backend, infra, must
 - Конфигурация валидируется при старте; отсутствие обязательных переменных останавливает запуск с понятной ошибкой.
 - Ошибки API возвращаются в формате `type`, `title`, `status`, `detail`, `code`, `requestId`; стек вызовов не раскрывается.
 - Каждый запрос получает `requestId`/correlation-id; он присутствует в логах и заголовке ответа.
-- `GET /health/live` и `GET /health/ready` проверяют PostgreSQL, Redis, Elasticsearch, S3.
+- `GET /health/live` проверяет жизнеспособность процесса; `GET /health/ready` проверяет PostgreSQL, Redis, Elasticsearch и S3 и возвращает 503 при недоступности зависимости.
 - Логи структурированы (JSON), не содержат паролей, токенов и ключей; Sentry инициализирован с фильтрацией чувствительных полей.
 - Валидация DTO включена глобально (whitelist, forbidNonWhitelisted, transform).
 
@@ -141,13 +141,13 @@ Labels: backend, infra, must
 NestJS, `@nestjs/config` + Zod/Joi, class-validator/class-transformer, `nestjs-pino`, Terminus, Sentry SDK, `@nestjs/swagger` (заготовка).
 
 ## Чеклист
-- [ ] Реализована загрузка и валидация конфигурации
-- [ ] Реализован фильтр ошибок Problem Details
-- [ ] Настроены structured logs и correlation-id
-- [ ] Реализованы health/readiness endpoints
-- [ ] Подключён Sentry с redaction
-- [ ] Включена глобальная валидация DTO
-- [ ] Настроено корректное завершение процесса (graceful shutdown)
+- [x] Реализована загрузка и валидация конфигурации
+- [x] Реализован фильтр ошибок Problem Details
+- [x] Настроены structured logs и correlation-id
+- [x] Реализованы health/readiness endpoints
+- [x] Подключён Sentry с redaction
+- [x] Включена глобальная валидация DTO
+- [x] Настроено корректное завершение процесса (graceful shutdown)
 
 ---
 

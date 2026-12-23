@@ -17,7 +17,7 @@ pnpm infra:up
 pnpm dev
 ```
 
-`pnpm hooks:install` подключает Husky-хуки для pre-commit и commit-msg. Шаблон переменных окружения находится в `.env.example`; Docker Compose читает корневой `.env` автоматически. API на текущем этапе читает переменные окружения процесса, автоматическая загрузка `.env` появится в задаче `INF-04`.
+`pnpm hooks:install` подключает Husky-хуки для pre-commit и commit-msg. Шаблон переменных окружения находится в `.env.example`; Docker Compose и API читают корневой `.env` автоматически, при этом переменные окружения процесса имеют приоритет.
 
 Полная документация проекта — в [docs/README.md](docs/README.md).
 

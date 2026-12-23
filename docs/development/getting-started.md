@@ -41,8 +41,12 @@ pnpm install
 | `API_PORT` | Порт API | `3000` |
 | `WEB_ORIGIN` | Разрешённый origin SPA для CORS; можно указать несколько через запятую | `http://localhost:5173` |
 | `VITE_API_URL` | Базовый URL API для SPA | `http://localhost:3000/api/v1` |
+| `LOG_LEVEL` | Уровень логов pino | `info` |
+| `SENTRY_DSN` | DSN Sentry; пустое значение отключает Sentry | — |
+| `SENTRY_ENVIRONMENT` | Окружение события Sentry | `development` |
+| `SENTRY_TRACES_SAMPLE_RATE` | Доля трассировок Sentry | `0.1` |
 
-Docker Compose автоматически читает корневой файл `.env` для подстановки переменных инфраструктуры. API на текущем этапе читает переменные окружения процесса и не загружает `.env` самостоятельно; автоматическая загрузка `.env` в API появится в задаче `INF-04`.
+Docker Compose и API автоматически читают корневой `.env`. Переменные окружения процесса имеют приоритет над значениями из файла. API проверяет конфигурацию при старте и не запускается при отсутствии обязательных переменных.
 
 Пример для PowerShell:
 
@@ -152,6 +156,7 @@ npm install -g pnpm@10.34.10
 ## 8. Связанные документы
 
 - [Структура репозитория](repository-structure.md)
+- [Backend foundation](backend.md)
 - [Соглашения разработки](conventions.md)
 - [Архитектурный обзор](../architecture/overview.md)
 - [Статус реализации](../project/status.md)

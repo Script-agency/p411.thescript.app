@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+
+import { validateEnv } from './env.schema';
+
+function validEnv(): Record<string, string> {
+  return {
+    NODE_ENV: 'test',
+    API_PORT: '3000',
+    WEB_ORIGIN: 'http://localhost:5173',
+    LOG_LEVEL: 'info',
+    DATABASE_URL: 'postgresql://authority:password@localhost:5432/authority',
+    REDIS_URL: 'redis://localhost:6379',
+    ELASTICSEARCH_URL: 'http://localhost:9200',
+    S3_ENDPOINT: 'http://localhost:9000',
+    S3_REGION: 'us-east-1',
+    S3_BUCKET: 'authority',
+    S3_ACCESS_KEY: 'authority',
+    S3_SECRET_KEY: 'secret',
+    S3_FORCE_PATH_STYLE: 'true',
+    SMTP_HOST: 'localhost',
+    SMTP_PORT: '1025',
+    SMTP_SECURE: 'false',
+    SMTP_FROM: 'Authority <noreply@authority.local>',
+    CLAMAV_HOST: 'localhost',
+    CLAMAV_PORT: '3310',
+  };
+}
+
+describe('validateEnv', () => {
+  it('parses a valid environment', () => {
+    const env = validateEnv(validEnv());
+
+    expect(env.API_PORT).toBe(3000);
+    expect(env.S3_FORCE_PATH_STYLE).toBe(true);
+    expect(env.SMTP_SECURE).toBe(false);
+    expect(env.SENTRY_DSN).toBeUndefined();
+  });
+
+  it('coerces numeric and boolean values', () => {
+    const env = validateEnv({
+      ...validEnv(),
+      API_PORT: '4000',
+      S3_FORCE_PATH_STYLE: 'false',
+      SMTP_SECURE: 'true',
+    });
+
+    expect(env.API_PORT).toBe(4000);
+    expect(env.S3_FORCE_PATH_STYLE).toBe(false);
+    expect(env.SMTP_SECURE).toBe(true);
+  });
+
+  it('rejects a database URL with an unsupported protocol', () => {
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        DATABASE_URL: 'mysql://localhost:3306/authority',
+      }),
+    ).toThrow(/DATABASE_URL/);
+  });
+
+  it('rejects a missing required variable', () => {
+    const env = validEnv();
+    delete env.S3_BUCKET;
+
+    expect(() => validateEnv(env)).toThrow(/S3_BUCKET/);
+  });
+
+  it('rejects an invalid origin list', () => {
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        WEB_ORIGIN: 'http://localhost:5173,not-a-url',
+      }),
+    ).toThrow(/WEB_ORIGIN/);
+  });
+
+  it('treats an empty SENTRY_DSN as disabled', () => {
+    const env = validateEnv({
+      ...validEnv(),
+      SENTRY_DSN: '',
+    });
+
+    expect(env.SENTRY_DSN).toBeUndefined();
+  });
+});
