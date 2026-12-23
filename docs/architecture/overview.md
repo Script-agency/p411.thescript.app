@@ -41,7 +41,7 @@ Authority — веб-платформа обмена знаниями для к�
 
 | Компонент | Расположение | Ответственность |
 | --- | --- | --- |
-| SPA-клиент | `apps/web` | Интерфейс пользователя, отображение статуса API, будущие страницы MVP |
+| SPA-клиент | `apps/web` | Интерфейс пользователя, статус API, auth-страницы, профиль, мои записи, карточка и базовый редактор записи |
 | API-сервер | `apps/api` | REST API, health endpoints, конфигурация, ошибки, логи, Sentry и будущие доменные модули |
 | Общие контракты | `packages/shared` | Константы, типы и функции, используемые обоими приложениями |
 | Схема данных | `apps/api/src/database`, `apps/api/drizzle` | Drizzle-схема БД, SQL-миграции и типизированный клиент |
@@ -51,7 +51,7 @@ Authority — веб-платформа обмена знаниями для к�
 | Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS |
 | Аутентификация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/auth`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, JWT/refresh-сессии, reset/logout и SPA-страницы |
 | Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема, аватар в S3, смена пароля и настройки |
-| Записи | `apps/api/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги и идемпотентность |
+| Записи | `apps/api/src/entries`, `apps/web/src/pages` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги, идемпотентность и личный кабинет «Мои записи» |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |
 | Конфигурация репозитория | корень | pnpm workspaces, TypeScript, ESLint, Prettier, Husky, commitlint |

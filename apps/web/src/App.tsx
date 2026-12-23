@@ -2,9 +2,12 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider } from './auth/AuthContext';
 import { Layout } from './components/Layout';
+import { EntryDetailPage } from './pages/EntryDetailPage';
+import { EntryEditPage } from './pages/EntryEditPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { MyEntriesPage } from './pages/MyEntriesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
@@ -23,6 +26,9 @@ function App() {
             <Route path="register" element={<RegisterPage />} />
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route path="me" element={<ProfilePage />} />
+            <Route path="me/entries" element={<MyEntriesPage />} />
+            <Route path="entries/:id" element={<EntryDetailPage />} />
+            <Route path="entries/:id/edit" element={<EntryEditPage />} />
           </Route>
         </Routes>
       </AuthProvider>

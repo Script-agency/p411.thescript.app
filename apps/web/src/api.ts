@@ -23,6 +23,67 @@ export interface AuthResponse {
   user: AuthUser;
 }
 
+export type EntryStatus = 'draft' | 'published' | 'hidden' | 'deleted';
+export type EntryType = 'article' | 'snippet';
+
+export interface EntryTag {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface EntryCategory {
+  id: string;
+  name: string;
+  slug: string;
+  sortOrder: number;
+}
+
+export interface EntrySummary {
+  id: string;
+  type: EntryType;
+  title: string;
+  description: string;
+  authorId: string;
+  categoryId: string | null;
+  category: EntryCategory | null;
+  roomId: string | null;
+  status: EntryStatus;
+  language: string | null;
+  isOfficialTemplate: boolean;
+  viewsCount: number;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  restoreUntil: string | null;
+  tags: EntryTag[];
+}
+
+export interface EntryRecord extends EntrySummary {
+  bodyMd: string;
+}
+
+export interface EntryListResponse {
+  items: EntrySummary[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface EntryUpdateInput {
+  type?: EntryType;
+  title?: string;
+  description?: string;
+  bodyMd?: string;
+  categoryId?: string | null;
+  language?: string | null;
+  tags?: string[];
+}
+
 interface ProblemDetails {
   code?: string;
   detail?: string;
@@ -211,6 +272,63 @@ export async function uploadAvatar(file: File): Promise<AuthUser> {
     method: 'POST',
     body: formData,
   });
+}
+
+export async function fetchMyEntries(params: {
+  page?: number;
+  pageSize?: number;
+  status?: EntryStatus;
+  type?: EntryType;
+  sort?: string;
+}): Promise<EntryListResponse> {
+  const search = new URLSearchParams();
+
+  if (params.page) {
+    search.set('page', String(params.page));
+  }
+
+  if (params.pageSize) {
+    search.set('pageSize', String(params.pageSize));
+  }
+
+  if (params.status) {
+    search.set('status', params.status);
+  }
+
+  if (params.type) {
+    search.set('type', params.type);
+  }
+
+  if (params.sort) {
+    search.set('sort', params.sort);
+  }
+
+  const query = search.toString();
+
+  return apiRequest<EntryListResponse>(`/me/entries${query ? `?${query}` : ''}`);
+}
+
+export async function fetchEntry(id: string): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>(`/entries/${id}`);
+}
+
+export async function updateEntry(id: string, input: EntryUpdateInput): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>(`/entries/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteEntry(id: string): Promise<void> {
+  await apiRequest<void>(`/entries/${id}`, { method: 'DELETE' });
+}
+
+export async function publishEntry(id: string): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>(`/entries/${id}/publish`, { method: 'POST' });
+}
+
+export async function restoreEntry(id: string): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>(`/entries/${id}/restore`, { method: 'POST' });
 }
 
 const NO_REFRESH_PATHS = new Set([

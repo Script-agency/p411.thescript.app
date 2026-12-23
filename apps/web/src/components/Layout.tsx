@@ -65,9 +65,10 @@ export function Layout() {
         <nav className="nav" aria-label="Основная навигация">
           {authStatus === 'authenticated' && user ? (
             <>
-              <NavLink className="nav-user" to="/me">
+              <NavLink className="nav-user" to="/me" end>
                 {user.displayName}
               </NavLink>
+              <NavLink to="/me/entries">Мои записи</NavLink>
               <button className="nav-button" type="button" onClick={() => void handleLogout(false)}>
                 Выйти
               </button>

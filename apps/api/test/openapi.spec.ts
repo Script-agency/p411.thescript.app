@@ -31,6 +31,7 @@ describe('OpenAPI contract', () => {
         '/api/v1/auth/password/change',
         '/api/v1/me',
         '/api/v1/me/avatar',
+        '/api/v1/me/entries',
         '/api/v1/avatars/{userId}',
         '/api/v1/entries',
         '/api/v1/entries/{id}',
@@ -81,6 +82,7 @@ describe('OpenAPI contract', () => {
     ).toBe('implemented');
 
     for (const [path, method] of [
+      ['/api/v1/me/entries', 'get'],
       ['/api/v1/entries', 'get'],
       ['/api/v1/entries', 'post'],
       ['/api/v1/entries/{id}', 'get'],

@@ -24,6 +24,7 @@
 | Понять лимиты и антибрутфорс | [Rate limiting и антибрутфорс](development/rate-limiting.md) |
 | Работать с записями | [Записи базы знаний](development/entries.md) |
 | Понять права и guard-ы | [RBAC и серверная авторизация](development/rbac.md) |
+| Управлять своими записями | [Мои записи](development/my-entries.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -63,6 +64,7 @@ docs/
     0015-rate-limiting-and-login-protection.md
     0016-rbac-core-and-entry-policy.md
     0017-entries-crud-and-idempotency.md
+    0018-my-entries-and-basic-editor.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -76,6 +78,7 @@ docs/
     rate-limiting.md         лимиты, логин-брутфорс и captcha-заготовка
     rbac.md                  guard-ы, роли и проверка владения
     entries.md               записи, статусы, публикация и восстановление
+    my-entries.md            личный кабинет, список записей и базовый редактор
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

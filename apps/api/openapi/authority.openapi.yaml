@@ -490,7 +490,7 @@ paths:
       tags: [Profile]
       summary: Записи текущего пользователя
       operationId: listMyEntries
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -1619,6 +1619,7 @@ components:
         - title
         - description
         - authorId
+        - category
         - roomId
         - status
         - isOfficialTemplate
@@ -1626,6 +1627,7 @@ components:
         - createdAt
         - updatedAt
         - deletedAt
+        - restoreUntil
       properties:
         id:
           type: string
@@ -1645,6 +1647,10 @@ components:
         categoryId:
           type: [string, 'null']
           format: uuid
+        category:
+          anyOf:
+            - $ref: '#/components/schemas/Category'
+            - type: 'null'
         roomId:
           type: [string, 'null']
           format: uuid
@@ -1673,6 +1679,9 @@ components:
           type: string
           format: date-time
         deletedAt:
+          type: [string, 'null']
+          format: date-time
+        restoreUntil:
           type: [string, 'null']
           format: date-time
     Entry:

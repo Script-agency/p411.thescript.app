@@ -93,6 +93,7 @@ apps/api/
 - `PATCH /api/v1/me`;
 - `POST /api/v1/me/avatar`;
 - `GET /api/v1/avatars/{userId}`;
+- `GET /api/v1/me/entries`;
 - `GET/POST /api/v1/entries`;
 - `GET/PATCH/DELETE /api/v1/entries/{id}`;
 - `POST /api/v1/entries/{id}/publish`;
@@ -112,7 +113,8 @@ apps/web/
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, вход, регистрация, профиль и настройки, forgot/reset
+│  ├─ pages/                главная, auth, профиль, мои записи, карточка и редактор записи
+│  ├─ entries/              подписи статусов, форматирование дат и проверка окна восстановления
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -190,7 +192,8 @@ docs/
 │  ├─ 0014-profile-settings-and-avatar-storage.md
 │  ├─ 0015-rate-limiting-and-login-protection.md
 │  ├─ 0016-rbac-core-and-entry-policy.md
-│  └─ 0017-entries-crud-and-idempotency.md
+│  ├─ 0017-entries-crud-and-idempotency.md
+│  └─ 0018-my-entries-and-basic-editor.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -206,6 +209,7 @@ docs/
 │  ├─ rate-limiting.md
 │  ├─ rbac.md
 │  ├─ entries.md
+│  ├─ my-entries.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

@@ -27,10 +27,19 @@ import {
 
 import type { Database } from '../auth/auth.types';
 import type { Env } from '../config/env.schema';
-import { categories, entries, entryTags, tags, type Entry, type Tag } from '../database/schema';
+import {
+  categories,
+  entries,
+  entryTags,
+  tags,
+  type Category,
+  type Entry,
+  type Tag,
+} from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
 import type { CreateEntryDto } from './dto/create-entry.dto';
 import type { ListEntriesQueryDto } from './dto/list-entries.query';
+import type { ListMyEntriesQueryDto } from './dto/list-my-entries.query';
 import type { UpdateEntryDto } from './dto/update-entry.dto';
 import { normalizeTagNames, slugifyTag } from './entries.utils';
 import { canManageEntry, canViewEntry } from './entry.policy';
@@ -38,6 +47,7 @@ import type { EntryActor } from './entries.types';
 import type { EntryStatus, EntryType } from './entries.types';
 
 type TagResponse = Pick<Tag, 'id' | 'name' | 'slug'>;
+type CategoryResponse = Pick<Category, 'id' | 'name' | 'slug' | 'sortOrder'>;
 
 type EntryResponseBase = {
   id: string;
@@ -46,6 +56,7 @@ type EntryResponseBase = {
   description: string;
   authorId: string;
   categoryId: string | null;
+  category: CategoryResponse | null;
   roomId: string | null;
   status: EntryStatus;
   language: string | null;
@@ -55,6 +66,7 @@ type EntryResponseBase = {
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
+  restoreUntil: Date | null;
   tags: TagResponse[];
 };
 
@@ -182,10 +194,75 @@ export class EntriesService {
       .limit(query.pageSize)
       .offset(offset);
 
-    const tagsByEntry = await this.getTagsByEntryIds(rows.map((entry) => entry.id));
+    const [tagsByEntry, categoriesByEntry] = await Promise.all([
+      this.getTagsByEntryIds(rows.map((entry) => entry.id)),
+      this.getCategoriesByEntryIds(rows),
+    ]);
 
     return {
-      items: rows.map((entry) => this.toEntrySummary(entry, tagsByEntry.get(entry.id) ?? [])),
+      items: rows.map((entry) =>
+        this.toEntrySummary(
+          entry,
+          tagsByEntry.get(entry.id) ?? [],
+          categoriesByEntry.get(entry.id) ?? null,
+        ),
+      ),
+      pagination: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / query.pageSize),
+      },
+    };
+  }
+
+  async listMine(actor: EntryActor, query: ListMyEntriesQueryDto): Promise<EntryListResponse> {
+    const conditions: SQL[] = [eq(entries.authorId, actor.id)];
+
+    if (query.status) {
+      conditions.push(eq(entries.status, query.status));
+    }
+
+    if (query.type) {
+      conditions.push(eq(entries.type, query.type));
+    }
+
+    const [sortField, sortDirection] = query.sort.split(':') as [
+      'createdAt' | 'updatedAt' | 'publishedAt',
+      'asc' | 'desc',
+    ];
+    const sortColumn =
+      sortField === 'updatedAt'
+        ? entries.updatedAt
+        : sortField === 'publishedAt'
+          ? entries.publishedAt
+          : entries.createdAt;
+    const orderBy = sortDirection === 'asc' ? asc(sortColumn) : desc(sortColumn);
+    const offset = (query.page - 1) * query.pageSize;
+    const where = and(...conditions);
+
+    const totalRows = await this.db.select({ total: count() }).from(entries).where(where);
+    const total = totalRows[0]?.total ?? 0;
+    const rows = await this.db
+      .select()
+      .from(entries)
+      .where(where)
+      .orderBy(orderBy, desc(entries.id))
+      .limit(query.pageSize)
+      .offset(offset);
+    const [tagsByEntry, categoriesByEntry] = await Promise.all([
+      this.getTagsByEntryIds(rows.map((entry) => entry.id)),
+      this.getCategoriesByEntryIds(rows),
+    ]);
+
+    return {
+      items: rows.map((entry) =>
+        this.toEntrySummary(
+          entry,
+          tagsByEntry.get(entry.id) ?? [],
+          categoriesByEntry.get(entry.id) ?? null,
+        ),
+      ),
       pagination: {
         page: query.page,
         pageSize: query.pageSize,
@@ -202,7 +279,7 @@ export class EntriesService {
       throw entryNotFound();
     }
 
-    return this.toEntryResponse(entry, await this.getTagsForEntry(entry.id));
+    return this.serializeEntry(entry);
   }
 
   async create(
@@ -253,7 +330,7 @@ export class EntriesService {
         return entry;
       });
 
-      return this.toEntryResponse(created, await this.getTagsForEntry(created.id));
+      return this.serializeEntry(created);
     } catch (error) {
       if (isIdempotencyUniqueViolation(error)) {
         const raceWinner = await this.findEntryByIdempotencyKey(actor.id, idempotencyKey);
@@ -349,7 +426,7 @@ export class EntriesService {
       return row;
     });
 
-    return this.toEntryResponse(updated, await this.getTagsForEntry(updated.id));
+    return this.serializeEntry(updated);
   }
 
   async remove(actor: EntryActor, id: string): Promise<void> {
@@ -403,7 +480,7 @@ export class EntriesService {
     }
 
     if (entry.status === 'published') {
-      return this.toEntryResponse(entry, await this.getTagsForEntry(entry.id));
+      return this.serializeEntry(entry);
     }
 
     const now = new Date();
@@ -421,7 +498,7 @@ export class EntriesService {
       throw new Error('Entry was not published');
     }
 
-    return this.toEntryResponse(updated, await this.getTagsForEntry(updated.id));
+    return this.serializeEntry(updated);
   }
 
   async restore(actor: EntryActor, id: string): Promise<EntryResponse> {
@@ -476,7 +553,7 @@ export class EntriesService {
       throw new Error('Entry was not restored');
     }
 
-    return this.toEntryResponse(updated, await this.getTagsForEntry(updated.id));
+    return this.serializeEntry(updated);
   }
 
   private async findEntry(id: string): Promise<Entry | undefined> {
@@ -506,7 +583,7 @@ export class EntriesService {
       });
     }
 
-    return this.toEntryResponse(entry, await this.getTagsForEntry(entry.id));
+    return this.serializeEntry(entry);
   }
 
   private validateIdempotencyKey(raw: string | undefined): string {
@@ -687,6 +764,72 @@ export class EntriesService {
     return result;
   }
 
+  private async getCategoriesByEntryIds(rows: Entry[]): Promise<Map<string, CategoryResponse>> {
+    const categoryIds = [
+      ...new Set(
+        rows
+          .map((entry) => entry.categoryId)
+          .filter((categoryId): categoryId is string => categoryId !== null),
+      ),
+    ];
+
+    if (categoryIds.length === 0) {
+      return new Map();
+    }
+
+    const categoryRows = await this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        sortOrder: categories.sortOrder,
+      })
+      .from(categories)
+      .where(inArray(categories.id, categoryIds));
+    const byId = new Map(categoryRows.map((category) => [category.id, category]));
+    const result = new Map<string, CategoryResponse>();
+
+    for (const entry of rows) {
+      if (entry.categoryId) {
+        const category = byId.get(entry.categoryId);
+
+        if (category) {
+          result.set(entry.id, category);
+        }
+      }
+    }
+
+    return result;
+  }
+
+  private async getCategoryForEntry(categoryId: string | null): Promise<CategoryResponse | null> {
+    if (!categoryId) {
+      return null;
+    }
+
+    const [category] = await this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        sortOrder: categories.sortOrder,
+      })
+      .from(categories)
+      .where(eq(categories.id, categoryId))
+      .limit(1);
+
+    return category ?? null;
+  }
+
+  private async serializeEntry(entry: Entry): Promise<EntryResponse> {
+    const [entryTagsForEntry, category] = await Promise.all([
+      this.getTagsForEntry(entry.id),
+      this.getCategoryForEntry(entry.categoryId),
+    ]);
+
+    return this.toEntryResponse(entry, entryTagsForEntry, category);
+  }
+
   private toTagResponse(tag: Tag): TagResponse {
     return {
       id: tag.id,
@@ -695,7 +838,15 @@ export class EntriesService {
     };
   }
 
-  private toEntryBase(entry: Entry, entryTagsForEntry: Tag[]): EntryResponseBase {
+  private toEntryBase(
+    entry: Entry,
+    entryTagsForEntry: Tag[],
+    category: CategoryResponse | null,
+  ): EntryResponseBase {
+    const restoreWindowDays = this.config.get('ENTRY_RESTORE_WINDOW_DAYS', {
+      infer: true,
+    });
+
     return {
       id: entry.id,
       type: entry.type,
@@ -703,6 +854,7 @@ export class EntriesService {
       description: entry.description,
       authorId: entry.authorId,
       categoryId: entry.categoryId,
+      category,
       roomId: entry.roomId,
       status: entry.status,
       language: entry.language,
@@ -712,17 +864,28 @@ export class EntriesService {
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
       deletedAt: entry.deletedAt,
+      restoreUntil: entry.deletedAt
+        ? new Date(entry.deletedAt.getTime() + restoreWindowDays * 24 * 60 * 60 * 1000)
+        : null,
       tags: entryTagsForEntry.map((tag) => this.toTagResponse(tag)),
     };
   }
 
-  private toEntrySummary(entry: Entry, entryTagsForEntry: Tag[]): EntrySummaryResponse {
-    return this.toEntryBase(entry, entryTagsForEntry);
+  private toEntrySummary(
+    entry: Entry,
+    entryTagsForEntry: Tag[],
+    category: CategoryResponse | null,
+  ): EntrySummaryResponse {
+    return this.toEntryBase(entry, entryTagsForEntry, category);
   }
 
-  private toEntryResponse(entry: Entry, entryTagsForEntry: Tag[]): EntryResponse {
+  private toEntryResponse(
+    entry: Entry,
+    entryTagsForEntry: Tag[],
+    category: CategoryResponse | null,
+  ): EntryResponse {
     return {
-      ...this.toEntryBase(entry, entryTagsForEntry),
+      ...this.toEntryBase(entry, entryTagsForEntry, category),
       bodyMd: entry.bodyMd,
     };
   }

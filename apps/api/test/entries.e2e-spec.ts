@@ -483,6 +483,81 @@ describe('Entries CRUD (e2e)', () => {
     expect(adminRestore.body.status).toBe('published');
   });
 
+  it('lists only the current user entries with status and type filters', async () => {
+    const author = await createUser('my-entries-author');
+    const guest = await createUser('my-entries-other');
+    const category = await createCategory('My entries category');
+    const draft = await createEntry(author, {
+      title: `My draft ${randomUUID()}`,
+      categoryId: category.id,
+    });
+    const published = await createEntry(author, {
+      title: `My snippet ${randomUUID()}`,
+      type: 'snippet',
+    });
+    const deleted = await createEntry(author, {
+      title: `My deleted ${randomUUID()}`,
+      type: 'article',
+    });
+
+    await publishEntry(author, published.id);
+    await publishEntry(author, deleted.id);
+    const deleteResponse = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${deleted.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleteResponse.status).toBe(204);
+
+    const all = await request(app.getHttpServer())
+      .get('/api/v1/me/entries')
+      .set('Authorization', `Bearer ${author.accessToken}`);
+
+    expect(all.status).toBe(200);
+    expect(all.body.items).toHaveLength(3);
+    expect(all.body.items.every((item: { authorId: string }) => item.authorId === author.id)).toBe(
+      true,
+    );
+    const draftItem = all.body.items.find((item: { id: string }) => item.id === draft.id);
+    expect(draftItem.category).toMatchObject({
+      id: category.id,
+      name: 'My entries category',
+    });
+    const deletedItem = all.body.items.find((item: { id: string }) => item.id === deleted.id);
+    expect(deletedItem.status).toBe('deleted');
+    expect(deletedItem.deletedAt).toEqual(expect.any(String));
+    expect(deletedItem.restoreUntil).toEqual(expect.any(String));
+
+    const deletedOnly = await request(app.getHttpServer())
+      .get('/api/v1/me/entries')
+      .query({ status: 'deleted' })
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deletedOnly.status).toBe(200);
+    expect(deletedOnly.body.items).toHaveLength(1);
+    expect(deletedOnly.body.items[0].id).toBe(deleted.id);
+
+    const articlesOnly = await request(app.getHttpServer())
+      .get('/api/v1/me/entries')
+      .query({ type: 'article' })
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(articlesOnly.body.items).toHaveLength(2);
+
+    const paged = await request(app.getHttpServer())
+      .get('/api/v1/me/entries')
+      .query({ page: 1, pageSize: 2, sort: 'updatedAt:desc' })
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(paged.status).toBe(200);
+    expect(paged.body.items).toHaveLength(2);
+    expect(paged.body.pagination).toMatchObject({ total: 3, totalPages: 2 });
+
+    const otherUser = await request(app.getHttpServer())
+      .get('/api/v1/me/entries')
+      .set('Authorization', `Bearer ${guest.accessToken}`);
+    expect(otherUser.status).toBe(200);
+    expect(otherUser.body.items).toHaveLength(0);
+
+    const anonymous = await request(app.getHttpServer()).get('/api/v1/me/entries');
+    expect(anonymous.status).toBe(401);
+  });
+
   it('soft deletes, restores and purges expired entries', async () => {
     const author = await createUser('restore-author');
     const other = await createUser('restore-other');
