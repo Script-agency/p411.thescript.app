@@ -39,12 +39,21 @@ export interface EntryCategory {
   sortOrder: number;
 }
 
+export interface EntryAuthor {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  jobTitle: string | null;
+  stack: string | null;
+}
+
 export interface EntrySummary {
   id: string;
   type: EntryType;
   title: string;
   description: string;
   authorId: string;
+  author: EntryAuthor;
   categoryId: string | null;
   category: EntryCategory | null;
   roomId: string | null;
@@ -315,6 +324,59 @@ export async function createEntry(
     },
     body: JSON.stringify(input),
   });
+}
+
+export async function fetchEntries(params: {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  type?: EntryType;
+  categoryId?: string;
+  authorId?: string;
+  language?: string;
+  tag?: string;
+  sort?: string;
+}): Promise<EntryListResponse> {
+  const search = new URLSearchParams();
+
+  if (params.page) {
+    search.set('page', String(params.page));
+  }
+
+  if (params.pageSize) {
+    search.set('pageSize', String(params.pageSize));
+  }
+
+  if (params.q) {
+    search.set('q', params.q);
+  }
+
+  if (params.type) {
+    search.set('type', params.type);
+  }
+
+  if (params.categoryId) {
+    search.set('categoryId', params.categoryId);
+  }
+
+  if (params.authorId) {
+    search.set('authorId', params.authorId);
+  }
+
+  if (params.language) {
+    search.set('language', params.language);
+  }
+
+  if (params.tag) {
+    search.set('tag', params.tag);
+  }
+
+  if (params.sort) {
+    search.set('sort', params.sort);
+  }
+
+  const query = search.toString();
+  return apiRequest<EntryListResponse>(`/entries${query ? `?${query}` : ''}`);
 }
 
 export async function fetchMyEntries(params: {

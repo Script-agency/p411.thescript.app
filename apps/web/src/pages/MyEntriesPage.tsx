@@ -12,12 +12,8 @@ import {
   type EntryType,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import {
-  canRestoreEntry,
-  ENTRY_STATUS_LABELS,
-  ENTRY_TYPE_LABELS,
-  formatDateTime,
-} from '../entries/entry-ui';
+import { EntryCard } from '../entries/EntryCard';
+import { canRestoreEntry, ENTRY_STATUS_LABELS, ENTRY_TYPE_LABELS } from '../entries/entry-ui';
 
 export function MyEntriesPage() {
   const { status: authStatus } = useAuth();
@@ -211,78 +207,49 @@ export function MyEntriesPage() {
           <>
             <div className="entry-list">
               {data.items.map((entry) => (
-                <article className="entry-item" key={entry.id}>
-                  <div className="entry-item-head">
-                    <Link className="entry-item-title" to={`/entries/${entry.id}`}>
-                      {entry.title}
-                    </Link>
-                    <div className="entry-badges">
-                      <span className={`badge badge--${entry.status}`}>
-                        {ENTRY_STATUS_LABELS[entry.status]}
-                      </span>
-                      <span className="badge badge--neutral">{ENTRY_TYPE_LABELS[entry.type]}</span>
-                    </div>
-                  </div>
+                <EntryCard entry={entry} key={entry.id}>
+                  <Link
+                    className="button button--secondary button--small"
+                    to={`/entries/${entry.id}`}
+                  >
+                    Открыть
+                  </Link>
 
-                  <p className="entry-item-description">{entry.description || 'Без описания'}</p>
-
-                  <div className="entry-meta">
-                    <span>{entry.category?.name ?? 'Без категории'}</span>
-                    <span>Обновлено: {formatDateTime(entry.updatedAt)}</span>
-                    <span>Просмотров: {entry.viewsCount}</span>
-                  </div>
-
-                  {entry.status === 'deleted' ? (
-                    <p className="muted">
-                      Удалена: {formatDateTime(entry.deletedAt)} · окончательно:{' '}
-                      {formatDateTime(entry.restoreUntil)}
-                    </p>
-                  ) : null}
-
-                  <div className="entry-actions">
+                  {entry.status !== 'deleted' ? (
                     <Link
                       className="button button--secondary button--small"
-                      to={`/entries/${entry.id}`}
+                      to={`/entries/${entry.id}/edit`}
                     >
-                      Открыть
+                      Редактировать
                     </Link>
+                  ) : null}
 
-                    {entry.status !== 'deleted' ? (
-                      <Link
-                        className="button button--secondary button--small"
-                        to={`/entries/${entry.id}/edit`}
-                      >
-                        Редактировать
-                      </Link>
-                    ) : null}
+                  {entry.status !== 'deleted' ? (
+                    <button
+                      className="button button--secondary button--small"
+                      type="button"
+                      disabled={busyId === entry.id}
+                      onClick={() => void handleDelete(entry)}
+                    >
+                      {busyId === entry.id ? 'Удаляем…' : 'Удалить'}
+                    </button>
+                  ) : null}
 
-                    {entry.status !== 'deleted' ? (
-                      <button
-                        className="button button--secondary button--small"
-                        type="button"
-                        disabled={busyId === entry.id}
-                        onClick={() => void handleDelete(entry)}
-                      >
-                        {busyId === entry.id ? 'Удаляем…' : 'Удалить'}
-                      </button>
-                    ) : null}
+                  {canRestoreEntry(entry) ? (
+                    <button
+                      className="button button--secondary button--small"
+                      type="button"
+                      disabled={busyId === entry.id}
+                      onClick={() => void handleRestore(entry)}
+                    >
+                      {busyId === entry.id ? 'Восстанавливаем…' : 'Восстановить'}
+                    </button>
+                  ) : null}
 
-                    {canRestoreEntry(entry) ? (
-                      <button
-                        className="button button--secondary button--small"
-                        type="button"
-                        disabled={busyId === entry.id}
-                        onClick={() => void handleRestore(entry)}
-                      >
-                        {busyId === entry.id ? 'Восстанавливаем…' : 'Восстановить'}
-                      </button>
-                    ) : null}
-
-                    {entry.status === 'deleted' && !canRestoreEntry(entry) ? (
-                      <span className="muted">Срок восстановления истёк</span>
-                    ) : null}
-                  </div>
-                </article>
+                  {entry.status === 'deleted' && !canRestoreEntry(entry) ? (
+                    <span className="muted">Срок восстановления истёк</span>
+                  ) : null}
+                </EntryCard>
               ))}
             </div>
 

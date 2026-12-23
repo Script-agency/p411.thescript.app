@@ -10,6 +10,8 @@ import {
   type EntryRecord,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { CopyTextButton } from '../entries/CopyTextButton';
+import { EntryAuthor } from '../entries/EntryAuthor';
 import { MarkdownPreview } from '../entries/MarkdownPreview';
 import {
   canRestoreEntry,
@@ -23,6 +25,7 @@ export function EntryDetailPage() {
   const { user, status: authStatus } = useAuth();
   const [entry, setEntry] = useState<EntryRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -42,6 +45,7 @@ export function EntryDetailPage() {
 
         setEntry(response);
         setError(null);
+        setErrorStatus(null);
       })
       .catch((requestError: unknown) => {
         if (!active) {
@@ -49,6 +53,7 @@ export function EntryDetailPage() {
         }
 
         setEntry(null);
+        setErrorStatus(requestError instanceof ApiError ? requestError.status : null);
         setError(
           requestError instanceof ApiError && requestError.status === 404
             ? 'Запись не найдена или недоступна'
@@ -137,13 +142,15 @@ export function EntryDetailPage() {
   }
 
   if (error || !entry) {
+    const title = errorStatus === 403 ? 'Доступ запрещён' : 'Запись недоступна';
+
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Запись недоступна</h1>
+          <h1 className="auth-title">{title}</h1>
           <p className="lead">{error ?? 'Запись не найдена'}</p>
-          <Link className="button" to={user ? '/me/entries' : '/'}>
-            {user ? 'К моим записям' : 'На главную'}
+          <Link className="text-link" to={user ? '/me/entries' : '/'}>
+            ← {user ? 'К моим записям' : 'На главную'}
           </Link>
         </div>
       </section>
@@ -158,6 +165,7 @@ export function EntryDetailPage() {
   );
   const canPublish = Boolean(isAuthor && entry.status === 'draft' && entry.deletedAt === null);
   const canRestore = canManage && entry.status === 'deleted' && canRestoreEntry(entry);
+  const currentUrl = window.location.href;
 
   return (
     <section className="auth-page">
@@ -166,7 +174,7 @@ export function EntryDetailPage() {
           ← {user ? 'Мои записи' : 'На главную'}
         </Link>
 
-        <div className="entry-detail-head">
+        <header className="entry-detail-head">
           <div>
             <p className="eyebrow">
               {ENTRY_TYPE_LABELS[entry.type]} · {ENTRY_STATUS_LABELS[entry.status]}
@@ -177,8 +185,11 @@ export function EntryDetailPage() {
             <span className={`badge badge--${entry.status}`}>
               {ENTRY_STATUS_LABELS[entry.status]}
             </span>
+            {entry.isOfficialTemplate ? (
+              <span className="badge badge--template">Официальный шаблон</span>
+            ) : null}
           </div>
-        </div>
+        </header>
 
         <p className="lead">{entry.description || 'Описание не заполнено'}</p>
 
@@ -229,33 +240,149 @@ export function EntryDetailPage() {
           ) : null}
         </div>
 
-        <div className="entry-meta entry-meta--detail">
-          <span>Категория: {entry.category?.name ?? 'не выбрана'}</span>
-          <span>Язык: {entry.language ?? 'не указан'}</span>
-          <span>Просмотров: {entry.viewsCount}</span>
-          <span>Создана: {formatDateTime(entry.createdAt)}</span>
-          <span>Обновлена: {formatDateTime(entry.updatedAt)}</span>
-          {entry.publishedAt ? (
-            <span>Опубликована: {formatDateTime(entry.publishedAt)}</span>
-          ) : null}
-          {entry.deletedAt ? <span>Удалена: {formatDateTime(entry.deletedAt)}</span> : null}
-          {entry.restoreUntil ? (
-            <span>Окончательное удаление: {formatDateTime(entry.restoreUntil)}</span>
-          ) : null}
-        </div>
+        <div className="entry-detail-layout">
+          <div className="entry-detail-main">
+            <div className="entry-markdown">
+              <MarkdownPreview markdown={entry.bodyMd} />
+            </div>
 
-        {entry.tags.length > 0 ? (
-          <div className="entry-tags">
-            {entry.tags.map((tag) => (
-              <span className="tag" key={tag.id}>
-                {tag.name}
-              </span>
-            ))}
+            <section className="entry-ai-placeholder" aria-labelledby="entry-ai-title">
+              <div>
+                <p className="eyebrow">Скоро</p>
+                <h2 id="entry-ai-title">ИИ-действия</h2>
+                <p className="muted">
+                  Объяснить запись, улучшить текст и сгенерировать примеры можно будет после
+                  подключения ИИ на этапе 3.
+                </p>
+              </div>
+              <div className="entry-actions">
+                <button
+                  className="button button--secondary button--small"
+                  type="button"
+                  disabled
+                  title="Доступно после подключения ИИ"
+                >
+                  Объяснить
+                </button>
+                <button
+                  className="button button--secondary button--small"
+                  type="button"
+                  disabled
+                  title="Доступно после подключения ИИ"
+                >
+                  Улучшить
+                </button>
+                <button
+                  className="button button--secondary button--small"
+                  type="button"
+                  disabled
+                  title="Доступно после подключения ИИ"
+                >
+                  Пример
+                </button>
+              </div>
+            </section>
           </div>
-        ) : null}
 
-        <div className="entry-markdown">
-          <MarkdownPreview markdown={entry.bodyMd} />
+          <aside className="entry-detail-sidebar" aria-label="Сведения о записи">
+            <section className="entry-detail-panel">
+              <p className="eyebrow">Автор</p>
+              <Link className="entry-author-link" to={`/entries?authorId=${entry.authorId}`}>
+                <EntryAuthor author={entry.author} />
+              </Link>
+            </section>
+
+            <section className="entry-detail-panel">
+              <p className="eyebrow">Сведения</p>
+              <dl className="entry-facts">
+                <div>
+                  <dt>Категория</dt>
+                  <dd>
+                    {entry.category ? (
+                      <Link to={`/entries?categoryId=${entry.categoryId}`}>
+                        {entry.category.name}
+                      </Link>
+                    ) : (
+                      'не выбрана'
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Язык</dt>
+                  <dd>{entry.language ?? 'не указан'}</dd>
+                </div>
+                <div>
+                  <dt>Видимость</dt>
+                  <dd>{entry.roomId ? 'Комната' : 'Глобальная БЗ'}</dd>
+                </div>
+                <div>
+                  <dt>Шаблон</dt>
+                  <dd>{entry.isOfficialTemplate ? 'официальный' : 'нет'}</dd>
+                </div>
+                <div>
+                  <dt>Просмотры</dt>
+                  <dd>{entry.viewsCount}</dd>
+                </div>
+                <div>
+                  <dt>Создана</dt>
+                  <dd>{formatDateTime(entry.createdAt)}</dd>
+                </div>
+                <div>
+                  <dt>Обновлена</dt>
+                  <dd>{formatDateTime(entry.updatedAt)}</dd>
+                </div>
+                {entry.publishedAt ? (
+                  <div>
+                    <dt>Опубликована</dt>
+                    <dd>{formatDateTime(entry.publishedAt)}</dd>
+                  </div>
+                ) : null}
+                {entry.deletedAt ? (
+                  <div>
+                    <dt>Удалена</dt>
+                    <dd>{formatDateTime(entry.deletedAt)}</dd>
+                  </div>
+                ) : null}
+                {entry.restoreUntil ? (
+                  <div>
+                    <dt>Окончательное удаление</dt>
+                    <dd>{formatDateTime(entry.restoreUntil)}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
+
+            {entry.tags.length > 0 ? (
+              <section className="entry-detail-panel">
+                <p className="eyebrow">Теги</p>
+                <div className="entry-tags">
+                  {entry.tags.map((tag) => (
+                    <Link
+                      className="tag"
+                      key={tag.id}
+                      to={`/entries?tag=${encodeURIComponent(tag.slug)}`}
+                    >
+                      {tag.name}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            <section className="entry-detail-panel">
+              <p className="eyebrow">Копирование</p>
+              <div className="entry-actions">
+                <CopyTextButton text={entry.title} label="Копировать заголовок" />
+                <CopyTextButton
+                  text={entry.description}
+                  label="Копировать описание"
+                  disabled={!entry.description}
+                />
+                <CopyTextButton text={entry.bodyMd} label="Копировать Markdown" />
+                <CopyTextButton text={currentUrl} label="Копировать ссылку" />
+              </div>
+            </section>
+          </aside>
         </div>
       </div>
     </section>

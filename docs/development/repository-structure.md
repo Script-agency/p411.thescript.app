@@ -126,8 +126,8 @@ apps/web/
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, auth, профиль, мои записи, создание, карточка и редактор записи
-│  ├─ entries/              статусы, форма, MarkdownEditor, CodeBlock, подсветка, clipboard и предпросмотр
+│  ├─ pages/                главная, auth, профиль, каталог, мои записи, создание, страница и редактор записи
+│  ├─ entries/              статусы, карточка, автор, форма, MarkdownEditor, CodeBlock, clipboard и предпросмотр
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -136,7 +136,7 @@ apps/web/
 └─ package.json
 ```
 
-Реализованы маршруты `/`, `/register` и `/verify-email`. Главная проверяет доступность API и показывает статус подключения.
+Реализованы маршруты `/`, auth-страницы, `/me`, `/me/entries`, `/entries`, `/entries/new`, `/entries/:id` и `/entries/:id/edit`. Главная проверяет доступность API и показывает статус подключения; `/entries` — публичный каталог опубликованных записей.
 
 ## 4. `packages/shared`
 
@@ -212,7 +212,8 @@ docs/
 │  ├─ 0021-markdown-editor-modes-and-hotkeys.md
 │  ├─ 0022-code-block-highlighting-and-copy.md
 │  ├─ 0023-markdown-xss-protection.md
-│  └─ 0024-secure-attachments.md
+│  ├─ 0024-secure-attachments.md
+│  └─ 0025-entry-page-cards-and-views.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -232,6 +233,7 @@ docs/
 │  ├─ taxonomy.md
 │  ├─ entry-editor.md
 │  ├─ code-blocks.md
+│  ├─ entry-page.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

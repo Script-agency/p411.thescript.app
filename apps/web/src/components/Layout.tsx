@@ -63,6 +63,9 @@ export function Layout() {
           <span>{APP_NAME}</span>
         </Link>
         <nav className="nav" aria-label="Основная навигация">
+          <NavLink to="/entries" end>
+            Записи
+          </NavLink>
           {authStatus === 'authenticated' && user ? (
             <>
               <NavLink className="nav-user" to="/me" end>

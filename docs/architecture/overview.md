@@ -41,7 +41,7 @@ Authority — веб-платформа обмена знаниями для к�
 
 | Компонент | Расположение | Ответственность |
 | --- | --- | --- |
-| SPA-клиент | `apps/web` | Интерфейс пользователя, статус API, auth-страницы, профиль, мои записи, форма создания, карточка и Markdown-редактор |
+| SPA-клиент | `apps/web` | Интерфейс пользователя, статус API, auth-страницы, профиль, публичный каталог, мои записи, форма создания, страница/карточка и Markdown-редактор |
 | API-сервер | `apps/api` | REST API, health endpoints, конфигурация, ошибки, логи, Sentry и будущие доменные модули |
 | Общие контракты | `packages/shared` | Константы, типы и функции, используемые обоими приложениями |
 | Схема данных | `apps/api/src/database`, `apps/api/drizzle` | Drizzle-схема БД, SQL-миграции и типизированный клиент |
@@ -51,7 +51,7 @@ Authority — веб-платформа обмена знаниями для к�
 | Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS |
 | Аутентификация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/auth`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, JWT/refresh-сессии, reset/logout и SPA-страницы |
 | Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема, аватар в S3, смена пароля и настройки |
-| Записи | `apps/api/src/entries`, `apps/web/src/pages`, `apps/web/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги, идемпотентность, форма создания/редактирования, MarkdownEditor, безопасный предпросмотр и блоки кода с подсветкой/копированием |
+| Записи | `apps/api/src/entries`, `apps/web/src/pages`, `apps/web/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги, идемпотентность, форма создания/редактирования, публичный каталог, карточка, счётчик уникальных просмотров, MarkdownEditor, безопасный предпросмотр и блоки кода |
 | Категории и теги | `apps/api/src/categories`, `apps/api/src/tags` | Дерево категорий, seed, автодополнение тегов и административное управление таксономией |
 | Вложения | `apps/api/src/files`, `apps/api/src/worker` | Белый список файлов, приватный S3, ClamAV-сканирование, карантин и подписанная выдача |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |

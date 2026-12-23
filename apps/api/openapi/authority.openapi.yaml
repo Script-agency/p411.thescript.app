@@ -1911,6 +1911,28 @@ components:
         sortOrder:
           type: integer
           minimum: 0
+    EntryAuthor:
+      type: object
+      required:
+        - id
+        - displayName
+        - avatarUrl
+        - jobTitle
+        - stack
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        avatarUrl:
+          type: [string, 'null']
+        jobTitle:
+          type: [string, 'null']
+        stack:
+          type: [string, 'null']
     EntrySummary:
       type: object
       required:
@@ -1919,6 +1941,7 @@ components:
         - title
         - description
         - authorId
+        - author
         - category
         - roomId
         - status
@@ -1944,6 +1967,8 @@ components:
         authorId:
           type: string
           format: uuid
+        author:
+          $ref: '#/components/schemas/EntryAuthor'
         categoryId:
           type: [string, 'null']
           format: uuid

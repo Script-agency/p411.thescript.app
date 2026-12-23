@@ -626,6 +626,43 @@ describe('Entries CRUD (e2e)', () => {
     expect(purged.status).toBe(404);
   });
 
+  it('includes the author and counts unique views', async () => {
+    const author = await createUser('views-author');
+    const entry = await createEntry(author);
+    const draftView = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${entry.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .set('User-Agent', 'viewer-author');
+
+    expect(draftView.status).toBe(200);
+    expect(draftView.body.author).toMatchObject({
+      id: author.id,
+      displayName: 'Entries Test',
+      avatarUrl: null,
+    });
+    expect(draftView.body.viewsCount).toBe(0);
+
+    await publishEntry(author, entry.id);
+
+    const firstView = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${entry.id}`)
+      .set('User-Agent', 'viewer-a');
+    expect(firstView.status).toBe(200);
+    expect(firstView.body.viewsCount).toBe(1);
+
+    const repeatedView = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${entry.id}`)
+      .set('User-Agent', 'viewer-a');
+    expect(repeatedView.status).toBe(200);
+    expect(repeatedView.body.viewsCount).toBe(1);
+
+    const secondViewer = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${entry.id}`)
+      .set('User-Agent', 'viewer-b');
+    expect(secondViewer.status).toBe(200);
+    expect(secondViewer.body.viewsCount).toBe(2);
+  });
+
   it('rejects unsafe Markdown and allows code examples', async () => {
     const author = await createUser('markdown-safety');
 

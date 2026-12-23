@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import type { Redis } from 'ioredis';
+
 import {
   BadRequestException,
   ConflictException,
@@ -34,21 +36,24 @@ import {
   entryTags,
   tags,
   type Category,
+  users,
   type Entry,
   type Tag,
+  type User,
 } from '../database/schema';
-import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
+import { DRIZZLE, REDIS_CLIENT } from '../infrastructure/infrastructure.tokens';
 import type { CreateEntryDto } from './dto/create-entry.dto';
 import type { ListEntriesQueryDto } from './dto/list-entries.query';
 import type { ListMyEntriesQueryDto } from './dto/list-my-entries.query';
 import type { UpdateEntryDto } from './dto/update-entry.dto';
 import { normalizeTagNames, slugifyTag } from './entries.utils';
-import { canManageEntry, canViewEntry } from './entry.policy';
+import { canManageEntry, canViewEntry, isPublicEntry } from './entry.policy';
 import type { EntryActor } from './entries.types';
 import type { EntryStatus, EntryType } from './entries.types';
 
 type TagResponse = Pick<Tag, 'id' | 'name' | 'slug'>;
 type CategoryResponse = Pick<Category, 'id' | 'name' | 'slug' | 'sortOrder'>;
+type AuthorResponse = Pick<User, 'id' | 'displayName' | 'avatarUrl' | 'jobTitle' | 'stack'>;
 
 type EntryResponseBase = {
   id: string;
@@ -56,6 +61,7 @@ type EntryResponseBase = {
   title: string;
   description: string;
   authorId: string;
+  author: AuthorResponse;
   categoryId: string | null;
   category: CategoryResponse | null;
   roomId: string | null;
@@ -128,6 +134,7 @@ function isIdempotencyUniqueViolation(error: unknown): boolean {
 export class EntriesService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -195,9 +202,10 @@ export class EntriesService {
       .limit(query.pageSize)
       .offset(offset);
 
-    const [tagsByEntry, categoriesByEntry] = await Promise.all([
+    const [tagsByEntry, categoriesByEntry, authorsByEntry] = await Promise.all([
       this.getTagsByEntryIds(rows.map((entry) => entry.id)),
       this.getCategoriesByEntryIds(rows),
+      this.getAuthorsByEntryIds(rows),
     ]);
 
     return {
@@ -206,6 +214,7 @@ export class EntriesService {
           entry,
           tagsByEntry.get(entry.id) ?? [],
           categoriesByEntry.get(entry.id) ?? null,
+          authorsByEntry.get(entry.authorId) ?? this.unknownAuthor(entry.authorId),
         ),
       ),
       pagination: {
@@ -251,9 +260,10 @@ export class EntriesService {
       .orderBy(orderBy, desc(entries.id))
       .limit(query.pageSize)
       .offset(offset);
-    const [tagsByEntry, categoriesByEntry] = await Promise.all([
+    const [tagsByEntry, categoriesByEntry, authorsByEntry] = await Promise.all([
       this.getTagsByEntryIds(rows.map((entry) => entry.id)),
       this.getCategoriesByEntryIds(rows),
+      this.getAuthorsByEntryIds(rows),
     ]);
 
     return {
@@ -262,6 +272,7 @@ export class EntriesService {
           entry,
           tagsByEntry.get(entry.id) ?? [],
           categoriesByEntry.get(entry.id) ?? null,
+          authorsByEntry.get(entry.authorId) ?? this.unknownAuthor(entry.authorId),
         ),
       ),
       pagination: {
@@ -273,11 +284,27 @@ export class EntriesService {
     };
   }
 
-  async getById(id: string, actor: EntryActor | null): Promise<EntryResponse> {
-    const entry = await this.findEntry(id);
+  async getById(
+    id: string,
+    actor: EntryActor | null,
+    viewerKey?: string | null,
+  ): Promise<EntryResponse> {
+    let entry = await this.findEntry(id);
 
     if (!entry || !canViewEntry(entry, actor)) {
       throw entryNotFound();
+    }
+
+    if (viewerKey && isPublicEntry(entry) && (await this.recordView(entry.id, viewerKey))) {
+      const [updated] = await this.db
+        .update(entries)
+        .set({ viewsCount: sql`${entries.viewsCount} + 1` })
+        .where(eq(entries.id, entry.id))
+        .returning();
+
+      if (updated) {
+        entry = updated;
+      }
     }
 
     return this.serializeEntry(entry);
@@ -827,13 +854,77 @@ export class EntriesService {
     return category ?? null;
   }
 
+  private async recordView(entryId: string, viewerKey: string): Promise<boolean> {
+    try {
+      const result = await this.redis.set(
+        `entry-view:${entryId}:${viewerKey}`,
+        '1',
+        'EX',
+        24 * 60 * 60,
+        'NX',
+      );
+
+      return result === 'OK';
+    } catch {
+      return false;
+    }
+  }
+
+  private unknownAuthor(authorId: string): AuthorResponse {
+    return {
+      id: authorId,
+      displayName: 'Неизвестный автор',
+      avatarUrl: null,
+      jobTitle: null,
+      stack: null,
+    };
+  }
+
+  private async getAuthorForEntry(authorId: string): Promise<AuthorResponse> {
+    const [author] = await this.db
+      .select({
+        id: users.id,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        jobTitle: users.jobTitle,
+        stack: users.stack,
+      })
+      .from(users)
+      .where(eq(users.id, authorId))
+      .limit(1);
+
+    return author ?? this.unknownAuthor(authorId);
+  }
+
+  private async getAuthorsByEntryIds(rows: Entry[]): Promise<Map<string, AuthorResponse>> {
+    const authorIds = [...new Set(rows.map((entry) => entry.authorId))];
+
+    if (authorIds.length === 0) {
+      return new Map();
+    }
+
+    const authorRows = await this.db
+      .select({
+        id: users.id,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        jobTitle: users.jobTitle,
+        stack: users.stack,
+      })
+      .from(users)
+      .where(inArray(users.id, authorIds));
+
+    return new Map(authorRows.map((author) => [author.id, author]));
+  }
+
   private async serializeEntry(entry: Entry): Promise<EntryResponse> {
-    const [entryTagsForEntry, category] = await Promise.all([
+    const [entryTagsForEntry, category, author] = await Promise.all([
       this.getTagsForEntry(entry.id),
       this.getCategoryForEntry(entry.categoryId),
+      this.getAuthorForEntry(entry.authorId),
     ]);
 
-    return this.toEntryResponse(entry, entryTagsForEntry, category);
+    return this.toEntryResponse(entry, entryTagsForEntry, category, author);
   }
 
   private toTagResponse(tag: Tag): TagResponse {
@@ -848,6 +939,7 @@ export class EntriesService {
     entry: Entry,
     entryTagsForEntry: Tag[],
     category: CategoryResponse | null,
+    author: AuthorResponse,
   ): EntryResponseBase {
     const restoreWindowDays = this.config.get('ENTRY_RESTORE_WINDOW_DAYS', {
       infer: true,
@@ -859,6 +951,7 @@ export class EntriesService {
       title: entry.title,
       description: entry.description,
       authorId: entry.authorId,
+      author,
       categoryId: entry.categoryId,
       category,
       roomId: entry.roomId,
@@ -881,17 +974,19 @@ export class EntriesService {
     entry: Entry,
     entryTagsForEntry: Tag[],
     category: CategoryResponse | null,
+    author: AuthorResponse,
   ): EntrySummaryResponse {
-    return this.toEntryBase(entry, entryTagsForEntry, category);
+    return this.toEntryBase(entry, entryTagsForEntry, category, author);
   }
 
   private toEntryResponse(
     entry: Entry,
     entryTagsForEntry: Tag[],
     category: CategoryResponse | null,
+    author: AuthorResponse,
   ): EntryResponse {
     return {
-      ...this.toEntryBase(entry, entryTagsForEntry, category),
+      ...this.toEntryBase(entry, entryTagsForEntry, category, author),
       bodyMd: entry.bodyMd,
     };
   }

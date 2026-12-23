@@ -13,6 +13,7 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { OptionalAuth, Public } from '../auth/access.decorators';
 import { CreateEntryDto } from './dto/create-entry.dto';
@@ -44,7 +45,7 @@ export class EntriesController {
         }
       : null;
 
-    return this.entries.getById(id, actor);
+    return this.entries.getById(id, actor, this.getViewerKey(request));
   }
 
   @Post()
@@ -90,6 +91,19 @@ export class EntriesController {
     @Req() request: AuthenticatedRequest,
   ): Promise<EntryResponse> {
     return this.entries.restore(this.requireActor(request), id);
+  }
+
+  private getViewerKey(request: AuthenticatedRequest): string {
+    if (request.auth) {
+      return `user:${request.auth.user.id}`;
+    }
+
+    const userAgent = request.headers['user-agent'] ?? '';
+    const fingerprint = createHash('sha256')
+      .update(`${request.ip ?? 'unknown'}|${userAgent}`)
+      .digest('hex');
+
+    return `guest:${fingerprint}`;
   }
 
   private requireActor(request: AuthenticatedRequest): EntryActor {
