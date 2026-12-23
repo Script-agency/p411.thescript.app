@@ -252,13 +252,10 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
     expect(failed?.lastError).toContain('Unsupported outbox event');
     expect(await processor.getLagMs()).toBeGreaterThanOrEqual(0);
 
-    const jobs = await deadLetterQueue.getJobs([
-      'waiting',
-      'delayed',
-      'active',
-      'completed',
-      'failed',
-    ]);
+    const jobs = await waitFor(
+      () => deadLetterQueue.getJobs(['waiting', 'delayed', 'active', 'completed', 'failed']),
+      (list) => list.some((job) => job.data.originalJobId === event.id),
+    );
     expect(jobs.some((job) => job.data.originalJobId === event.id)).toBe(true);
   });
 });

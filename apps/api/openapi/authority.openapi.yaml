@@ -977,19 +977,38 @@ paths:
         Ищет по заголовку, описанию, тексту, коду и тегам с учётом прав.
         Записи комнат, в которых пользователь не состоит, в выдаче отсутствуют.
       operationId: search
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       parameters:
         - name: q
           in: query
-          required: true
+          required: false
           schema:
             type: string
-            minLength: 1
             maxLength: 200
         - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-        - $ref: '#/components/parameters/Sort'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          description: |
+            `relevance` или `field:asc|desc`, где field — `createdAt`, `updatedAt`,
+            `publishedAt` или `viewsCount`.
+          schema:
+            type: string
+            default: relevance
+            example: relevance
+        - name: cursor
+          in: query
+          description: Курсор `nextCursor` из предыдущего ответа для `search_after`.
+          schema:
+            type: string
+            maxLength: 2048
         - name: type
           in: query
           schema:
@@ -1004,8 +1023,39 @@ paths:
           schema:
             type: string
             maxLength: 50
+        - name: tags
+          in: query
+          description: Теги через запятую, максимум 10.
+          schema:
+            type: string
+        - name: tagsMode
+          in: query
+          schema:
+            type: string
+            enum: [and, or]
+            default: and
         - name: authorId
           in: query
+          schema:
+            type: string
+            format: uuid
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: isTemplate
+          in: query
+          schema:
+            type: boolean
+        - name: roomId
+          in: query
+          description: Зарезервированный фильтр; записи комнат пока не индексируются.
           schema:
             type: string
             format: uuid
@@ -1016,7 +1066,7 @@ paths:
             maxLength: 50
       responses:
         '200':
-          description: Результаты поиска.
+          description: Результаты поиска с подсветкой и сниппетом.
           content:
             application/json:
               schema:
@@ -2207,23 +2257,42 @@ components:
           $ref: '#/components/schemas/PaginationMeta'
     SearchHighlight:
       type: object
-      required: [field, snippet]
-      properties:
-        field:
-          type: string
-          enum: [title, description, bodyMd, tags, fileName]
-        snippet:
+      description: Фрагменты подсветки по полям записи; текст экранирован, совпадения обёрнуты в `<mark>`.
+      additionalProperties:
+        type: array
+        items:
           type: string
     SearchHit:
+      allOf:
+        - $ref: '#/components/schemas/EntrySummary'
+        - type: object
+          required: [score, snippet, highlights]
+          properties:
+            score:
+              type: [number, 'null']
+            snippet:
+              type: string
+            highlights:
+              $ref: '#/components/schemas/SearchHighlight'
+    SearchPagination:
       type: object
-      required: [entry, highlights]
+      required: [page, limit, total, totalPages, nextCursor]
       properties:
-        entry:
-          $ref: '#/components/schemas/EntrySummary'
-        highlights:
-          type: array
-          items:
-            $ref: '#/components/schemas/SearchHighlight'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+        nextCursor:
+          type: [string, 'null']
     SearchResponse:
       type: object
       required: [items, pagination]
@@ -2233,7 +2302,7 @@ components:
           items:
             $ref: '#/components/schemas/SearchHit'
         pagination:
-          $ref: '#/components/schemas/PaginationMeta'
+          $ref: '#/components/schemas/SearchPagination'
     Suggestion:
       type: object
       required: [type, value, label]

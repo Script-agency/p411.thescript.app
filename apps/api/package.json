@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:db": "cross-env RUN_DB_TESTS=1 vitest run test/migrations.integration-spec.ts",
     "test:queues": "cross-env RUN_REDIS_TESTS=1 vitest run test/queues.integration-spec.ts",
-    "test:search": "cross-env RUN_SEARCH_TESTS=1 vitest run test/search.integration-spec.ts test/search-sync.integration-spec.ts",
+    "test:search": "cross-env RUN_SEARCH_TESTS=1 vitest run test/search.integration-spec.ts test/search-sync.integration-spec.ts test/search.e2e-spec.ts",
     "search:ensure": "ts-node src/search/ensure-index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
