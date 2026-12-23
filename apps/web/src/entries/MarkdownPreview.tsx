@@ -1,5 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 
+import { CodeBlock } from './CodeBlock';
+
 type MarkdownBlock =
   | { type: 'heading'; level: number; text: string }
   | { type: 'paragraph'; text: string }
@@ -309,11 +311,7 @@ function renderBlock(block: MarkdownBlock, index: number): ReactNode {
       return <Heading key={key}>{renderInline(block.text, key)}</Heading>;
     }
     case 'code':
-      return (
-        <pre className="markdown-code" key={key}>
-          <code>{block.code}</code>
-        </pre>
-      );
+      return <CodeBlock code={block.code} language={block.language} key={key} />;
     case 'list': {
       const List = block.ordered ? 'ol' : 'ul';
 

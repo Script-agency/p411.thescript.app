@@ -51,7 +51,7 @@ Authority — веб-платформа обмена знаниями для к�
 | Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS |
 | Аутентификация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/auth`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, JWT/refresh-сессии, reset/logout и SPA-страницы |
 | Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема, аватар в S3, смена пароля и настройки |
-| Записи | `apps/api/src/entries`, `apps/web/src/pages`, `apps/web/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги, идемпотентность, форма создания/редактирования, MarkdownEditor и безопасный предпросмотр |
+| Записи | `apps/api/src/entries`, `apps/web/src/pages`, `apps/web/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги, идемпотентность, форма создания/редактирования, MarkdownEditor, безопасный предпросмотр и блоки кода с подсветкой/копированием |
 | Категории и теги | `apps/api/src/categories`, `apps/api/src/tags` | Дерево категорий, seed, автодополнение тегов и административное управление таксономией |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |

@@ -27,6 +27,7 @@
 | Управлять своими записями | [Мои записи](development/my-entries.md) |
 | Понять категории и теги | [Категории и теги](development/taxonomy.md) |
 | Создавать записи | [Форма записи](development/entry-editor.md) |
+| Работать с блоками кода | [Блоки кода](development/code-blocks.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -70,6 +71,7 @@ docs/
     0019-categories-and-tags.md
     0020-entry-editor-and-safe-markdown-preview.md
     0021-markdown-editor-modes-and-hotkeys.md
+    0022-code-block-highlighting-and-copy.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -86,6 +88,7 @@ docs/
     my-entries.md            личный кабинет, список записей и базовый редактор
     taxonomy.md              дерево категорий, seed и управление тегами
     entry-editor.md          форма записи и безопасный Markdown-предпросмотр
+    code-blocks.md           подсветка синтаксиса и копирование кода
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

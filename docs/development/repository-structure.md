@@ -123,7 +123,7 @@ apps/web/
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
 │  ├─ pages/                главная, auth, профиль, мои записи, создание, карточка и редактор записи
-│  ├─ entries/              статусы, форма, MarkdownEditor, предпросмотр и проверка окна восстановления
+│  ├─ entries/              статусы, форма, MarkdownEditor, CodeBlock, подсветка, clipboard и предпросмотр
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -205,7 +205,8 @@ docs/
 │  ├─ 0018-my-entries-and-basic-editor.md
 │  ├─ 0019-categories-and-tags.md
 │  ├─ 0020-entry-editor-and-safe-markdown-preview.md
-│  └─ 0021-markdown-editor-modes-and-hotkeys.md
+│  ├─ 0021-markdown-editor-modes-and-hotkeys.md
+│  └─ 0022-code-block-highlighting-and-copy.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -224,6 +225,7 @@ docs/
 │  ├─ my-entries.md
 │  ├─ taxonomy.md
 │  ├─ entry-editor.md
+│  ├─ code-blocks.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/
