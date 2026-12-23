@@ -21,10 +21,11 @@ Authority — веб-платформа обмена знаниями для к�
 │   REST API, health-check     │
 └──────────────┬───────────────┘
                │
-               │ пока зависимостей нет
+               │ подключение появится в INF-04 / ARC-01
                ▼
-      PostgreSQL / Redis / Elasticsearch / S3
-      (этапы INF-02, ARC-01 и последующие)
+      Docker Compose (INF-02):
+      PostgreSQL / Redis / Elasticsearch / S3 (Silo) /
+      Mailpit / ClamAV
 
 ┌──────────────────────────────┐
 │   packages/shared            │
@@ -43,6 +44,7 @@ Authority — веб-платформа обмена знаниями для к�
 | SPA-клиент | `apps/web` | Интерфейс пользователя, отображение статуса API, будущие страницы MVP |
 | API-сервер | `apps/api` | REST API, health endpoints, будущие доменные модули |
 | Общие контракты | `packages/shared` | Константы, типы и функции, используемые обоими приложениями |
+| Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |
 | Конфигурация репозитория | корень | pnpm workspaces, TypeScript, ESLint, Prettier, Husky, commitlint |
 
@@ -89,6 +91,10 @@ Authority — веб-платформа обмена знаниями для к�
 
 Проверка PostgreSQL, Redis, Elasticsearch и S3 появится после подключения этих зависимостей и реализации `INF-04`.
 
+### 5.4. Локальная инфраструктура
+
+Сервисы зависимостей запускаются через `pnpm infra:up` и доступны API только после реализации подключения. Внутри Docker-сети используются service names, с хоста — loopback-порты. Подробности, включая замену публичных образов MinIO на Silo, — в [инфраструктуре](../development/infrastructure.md) и [ADR-0004](../adr/0004-object-storage-silo.md).
+
 ## 6. Общие контракты
 
 `packages/shared` собирается в CommonJS и публикует:
@@ -129,7 +135,7 @@ API (NestJS, модульный монолит)
 
 ## 8. Принятые ограничения текущего каркаса
 
-- Нет подключения к базе данных, Redis, Elasticsearch и S3.
+- Инфраструктура PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV поднимается в Docker, но API ещё не подключается к ней.
 - Нет аутентификации и доменных сущностей.
 - Нет загрузки `.env` через `@nestjs/config`: API читает переменные окружения процесса.
 - Нет CI/CD и stage-стенда.

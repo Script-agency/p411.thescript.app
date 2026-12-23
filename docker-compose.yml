@@ -1,0 +1,169 @@
+name: authority
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: authority-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-authority}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-authority_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-authority}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - authority
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  redis:
+    image: redis:7-alpine
+    container_name: authority-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - authority
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: authority-elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: 'false'
+      xpack.security.enrollment.enabled: 'false'
+      xpack.security.transport.ssl.enabled: 'false'
+      cluster.routing.allocation.disk.threshold_enabled: 'false'
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms512m -Xmx512m}
+    ports:
+      - '127.0.0.1:${ELASTICSEARCH_PORT:-9200}:9200'
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'curl -fsS "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s" >/dev/null || exit 1',
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    networks:
+      - authority
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # Upstream MinIO removed the public minio/minio and minio/mc images from
+  # Docker Hub in 2026. Silo is a maintained S3-compatible fork with MinIO API
+  # and the same MINIO_* environment variables. The service keeps the name
+  # `minio` for compatibility with the application configuration.
+  minio:
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    container_name: authority-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-authority}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-authority_dev_password}
+      S3_BUCKET: ${S3_BUCKET:-authority}
+    ports:
+      - '127.0.0.1:${MINIO_PORT:-9000}:9000'
+      - '127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - minio_data:/data
+      - ./infra/silo/start.sh:/usr/local/bin/start.sh:ro
+    entrypoint: ['/bin/sh', '/usr/local/bin/start.sh']
+    healthcheck:
+      test: ['CMD', 'silo', 'healthcheck']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - authority
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: authority-mailpit
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: '500'
+    ports:
+      - '127.0.0.1:${SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://localhost:8025/livez']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - authority
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: authority-clamav
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${CLAMAV_PORT:-3310}:3310'
+    volumes:
+      - clamav_data:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+    networks:
+      - authority
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+networks:
+  authority:
+    name: authority-net
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  elasticsearch_data:
+  minio_data:
+  clamav_data:

@@ -12,6 +12,10 @@
 ├─ packages/
 │  └─ shared/               общие типы, константы и контракты
 ├─ docs/                    требования, архитектура и процесс разработки
+├─ infra/                   конфигурация и init-скрипты инфраструктуры
+├─ docker-compose.yml       локальные зависимости
+├─ .env.example             шаблон переменных окружения
+├─ .gitattributes           LF для shell-скриптов и хуков
 ├─ .github/                 шаблон pull request
 ├─ .husky/                  Git-хуки
 ├─ .vscode/                 настройки и рекомендации VS Code
@@ -22,7 +26,6 @@
 ├─ eslint.config.mjs        ESLint
 ├─ .prettierrc.json         Prettier
 ├─ commitlint.config.mjs    Commitlint
-├─ .env.example             шаблон переменных окружения
 ├─ .editorconfig            единые настройки редактора
 ├─ CONTRIBUTING.md          правила работы с репозиторием
 └─ readme.md                исходный черновик ТЗ и быстрый старт
@@ -91,7 +94,22 @@ pnpm --filter @authority/shared build
 
 Результат находится в `packages/shared/dist`. Каталог `dist` не коммитится.
 
-## 5. `docs`
+## 5. `infra`
+
+Каталог содержит конфигурацию, которая монтируется в контейнеры:
+
+```text
+infra/
+├─ postgres/
+│  └─ init/
+│     └─ 01-extensions.sql  расширения citext и pgcrypto
+└─ silo/
+   └─ start.sh              запуск S3-сервера и создание приватного бакета
+```
+
+Сам стек описан в [`docker-compose.yml`](../../docker-compose.yml), а инструкция — в [инфраструктуре](infrastructure.md).
+
+## 6. `docs`
 
 ```text
 docs/
@@ -108,9 +126,11 @@ docs/
 │  ├─ README.md                     реестр ADR
 │  ├─ 0001-monorepo-and-stack.md
 │  ├─ 0002-shared-contracts.md
-│  └─ 0003-quality-gates.md
+│  ├─ 0003-quality-gates.md
+│  └─ 0004-object-storage-silo.md
 ├─ development/
 │  ├─ getting-started.md
+│  ├─ infrastructure.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/
@@ -119,7 +139,7 @@ docs/
    └─ security-baseline.md
 ```
 
-## 6. Генерируемые и локальные каталоги
+## 7. Генерируемые и локальные каталоги
 
 Не коммитятся:
 
@@ -132,7 +152,7 @@ docs/
 
 Правила исключений описаны в [`.gitignore`](../../.gitignore).
 
-## 7. Что куда добавлять
+## 8. Что куда добавлять
 
 | Что нужно | Куда |
 | --- | --- |

@@ -11,6 +11,7 @@
 | Понять, что входит в MVP | [MVP Roadmap](mvp/MVP_ROADMAP.md) |
 | Найти ближайшие задачи | [Декомпозиция задач](issues.md) |
 | Запустить проект локально | [Быстрый старт](development/getting-started.md) |
+| Поднять PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV | [Локальная инфраструктура](development/infrastructure.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -36,8 +37,10 @@ docs/
     0001-monorepo-and-stack.md
     0002-shared-contracts.md
     0003-quality-gates.md
+    0004-object-storage-silo.md
   development/
     getting-started.md       установка, запуск и проверки
+    infrastructure.md        Docker Compose и локальные зависимости
     repository-structure.md  назначение каталогов и пакетов
     conventions.md           правила кода, веток и коммитов
   project/
@@ -51,9 +54,10 @@ docs/
 1. [MVP Roadmap](mvp/MVP_ROADMAP.md) — что именно строим сейчас.
 2. [Быстрый старт](development/getting-started.md) — как запустить проект.
 3. [Структура репозитория](development/repository-structure.md) — где что лежит.
-4. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
-5. [Соглашения разработки](development/conventions.md) — как вносить изменения.
-6. [Статус реализации](project/status.md) — что уже готово и что дальше.
+4. [Локальная инфраструктура](development/infrastructure.md) — какие зависимости поднимаются в Docker.
+5. [Архитектурный обзор](architecture/overview.md) — как компоненты связаны.
+6. [Соглашения разработки](development/conventions.md) — как вносить изменения.
+7. [Статус реализации](project/status.md) — что уже готово и что дальше.
 
 ## Правила ведения документации
 

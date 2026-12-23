@@ -4,12 +4,13 @@
 
 ## Быстрый старт разработки
 
-Требования: Node.js 20+ и pnpm 10+.
+Требования: Node.js 20+, pnpm 10+ и Docker с Compose.
 
 Для первичной установки pnpm можно использовать Corepack: `corepack enable`.
 
 ```bash
 pnpm install
+pnpm infra:up
 pnpm dev
 ```
 
@@ -17,6 +18,9 @@ pnpm dev
 
 - SPA-клиент: http://localhost:5173
 - API: http://localhost:3000/api/v1/health/live
+- Elasticsearch: http://localhost:9200
+- S3 Console: http://localhost:9001
+- Mailpit: http://localhost:8025
 
 Основные команды:
 
@@ -26,7 +30,13 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm format
+pnpm infra:up
+pnpm infra:down
+pnpm infra:logs
+pnpm infra:reset
 ```
+
+Подробности о локальных сервисах — в [`docs/development/infrastructure.md`](docs/development/infrastructure.md).
 
 Структура репозитория и правила работы описаны в [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

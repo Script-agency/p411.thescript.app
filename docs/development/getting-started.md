@@ -7,7 +7,7 @@
 - Node.js 20 или новее;
 - pnpm 10 или новее;
 - Git;
-- Docker — потребуется начиная с задачи `INF-02` для PostgreSQL, Redis, Elasticsearch, MinIO и Mailpit.
+- Docker Desktop или Docker Engine с Compose v2 — для PostgreSQL, Redis, Elasticsearch, S3-совместимого хранилища, Mailpit и ClamAV.
 
 Проверка версий:
 
@@ -42,7 +42,7 @@ pnpm install
 | `WEB_ORIGIN` | Разрешённый origin SPA для CORS; можно указать несколько через запятую | `http://localhost:5173` |
 | `VITE_API_URL` | Базовый URL API для SPA | `http://localhost:3000/api/v1` |
 
-На текущем этапе API читает переменные окружения процесса. Автоматическая загрузка файла `.env` появится в задаче `INF-04`, поэтому сейчас переменные нужно задать в оболочке или в настройках IDE.
+Docker Compose автоматически читает корневой файл `.env` для подстановки переменных инфраструктуры. API на текущем этапе читает переменные окружения процесса и не загружает `.env` самостоятельно; автоматическая загрузка `.env` в API появится в задаче `INF-04`.
 
 Пример для PowerShell:
 
@@ -53,11 +53,19 @@ $env:WEB_ORIGIN = "http://localhost:5173"
 
 ## 4. Запуск разработки
 
+Сначала поднимите локальные зависимости:
+
+```bash
+pnpm infra:up
+```
+
+Затем запустите приложения:
+
 ```bash
 pnpm dev
 ```
 
-Команда:
+Команда `pnpm dev`:
 
 1. собирает `packages/shared`;
 2. запускает API в watch-режиме;
@@ -68,6 +76,11 @@ pnpm dev
 - SPA: http://localhost:5173
 - API: http://localhost:3000/api/v1
 - health-check: http://localhost:3000/api/v1/health/live
+- Elasticsearch: http://localhost:9200
+- S3 Console: http://localhost:9001
+- Mailpit: http://localhost:8025
+
+Подробно о сервисах, портах, томах и проверках — в [документе о локальной инфраструктуре](infrastructure.md).
 
 ## 5. Основные команды
 
@@ -81,6 +94,11 @@ pnpm dev
 | `pnpm format` | Форматирование Prettier |
 | `pnpm format:check` | Проверка форматирования |
 | `pnpm hooks:install` | Подключение Husky-хуков |
+| `pnpm infra:up` | Поднять локальную инфраструктуру |
+| `pnpm infra:down` | Остановить инфраструктуру, сохранив данные |
+| `pnpm infra:logs` | Логи инфраструктуры |
+| `pnpm infra:ps` | Статус контейнеров |
+| `pnpm infra:reset` | Удалить контейнеры и тома |
 | `pnpm --filter @authority/api start` | Запуск собранного API |
 | `pnpm --filter @authority/web preview` | Предпросмотр собранного SPA |
 
@@ -99,7 +117,8 @@ pnpm build
 - API проходит TypeScript-проверку и Nest-сборку;
 - SPA собирается Vite;
 - тесты shared проходят;
-- форматирование соответствует Prettier.
+- форматирование соответствует Prettier;
+- `pnpm infra:up` поднимает все сервисы в статусе `healthy`.
 
 ## 7. Если что-то не работает
 

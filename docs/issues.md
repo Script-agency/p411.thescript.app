@@ -54,12 +54,12 @@ Labels: infra, backend, frontend, must
 pnpm workspaces (или Turborepo/Nx), NestJS, React 18+, Vite, TypeScript strict, ESLint, Prettier, Husky + lint-staged, Commitlint.
 
 ## Чеклист
-- [ ] Создан монорепозиторий и структура пакетов
-- [ ] Настроены TypeScript strict, ESLint, Prettier, единые скрипты
-- [ ] Настроены pre-commit хуки и шаблон PR
-- [ ] Описаны правила ветвления и ревью
-- [ ] Добавлены `.gitignore`, `.editorconfig`, `.env.example`
-- [ ] README содержит команды установки и запуска
+- [x] Создан монорепозиторий и структура пакетов
+- [x] Настроены TypeScript strict, ESLint, Prettier, единые скрипты
+- [x] Настроены pre-commit хуки и шаблон PR
+- [x] Описаны правила ветвления и ревью
+- [x] Добавлены `.gitignore`, `.editorconfig`, `.env.example`
+- [x] README содержит команды установки и запуска
 
 ---
 
@@ -69,25 +69,25 @@ Labels: infra, devops, docker, must
 # INF-02: Локальная среда разработки в Docker Compose
 
 ## Что делать?
-Подготовить воспроизводимую локальную среду: PostgreSQL, Redis, Elasticsearch, S3-совместимое хранилище (MinIO), почтовый сервер для разработки (Mailpit) и антивирусный сервис (ClamAV). Настроить health-check, тома, сети и переменные окружения.
+Подготовить воспроизводимую локальную среду: PostgreSQL, Redis, Elasticsearch, S3-совместимое хранилище (MinIO/Silo), почтовый сервер для разработки (Mailpit) и антивирусный сервис (ClamAV). Настроить health-check, тома, сети и переменные окружения.
 
 ## Как принимать (Definition of done)
 - `docker compose up -d` поднимает все зависимости; все сервисы здоровы (health-check).
 - Backend и workers могут подключиться к каждой зависимости по именам сервисов из `.env.example`.
 - PostgreSQL и Redis не требуют ручной настройки; Elasticsearch стартует с корректным объёмом памяти.
-- В MinIO автоматически создаётся приватный бакет; в Mailpit видны тестовые письма.
+- В S3-совместимом хранилище автоматически создаётся приватный бакет; в Mailpit видны тестовые письма.
 - Команды `up`, `down`, `logs`, `reset` описаны в README.
 
 ## Рекомендуемые технологии реализации
-Docker, Docker Compose, PostgreSQL 15+, Redis 7+, Elasticsearch 8.x, MinIO, Mailpit, ClamAV/ICAP, make-скрипты или npm-скрипты.
+Docker, Docker Compose, PostgreSQL 15+, Redis 7+, Elasticsearch 8.x, MinIO/Silo (S3-совместимое хранилище), Mailpit, ClamAV/ICAP, pnpm-скрипты.
 
 ## Чеклист
-- [ ] Добавлен `docker-compose.yml` с сервисами и health-check
-- [ ] Настроены сети, тома и ограничения ресурсов
-- [ ] Создан инициализационный скрипт MinIO (приватный бакет)
-- [ ] Добавлены скрипты запуска/остановки/сброса среды
-- [ ] Проверена работоспособность на чистой машине
-- [ ] Описаны требования к Docker и ресурсам
+- [x] Добавлен `docker-compose.yml` с сервисами и health-check
+- [x] Настроены сети, тома и ограничения ресурсов
+- [x] Создан инициализационный скрипт S3-хранилища (приватный бакет)
+- [x] Добавлены скрипты запуска/остановки/сброса среды
+- [x] Проверена работоспособность на чистой машине
+- [x] Описаны требования к Docker и ресурсам
 
 ---
 

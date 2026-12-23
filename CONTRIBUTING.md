@@ -5,7 +5,7 @@
 - Node.js 20 или новее;
 - pnpm 10 или новее;
 - Git;
-- Docker — понадобится на следующем шаге для PostgreSQL, Redis, Elasticsearch и MinIO.
+- Docker Desktop или Docker Engine с Compose v2 — для PostgreSQL, Redis, Elasticsearch, S3-совместимого хранилища, Mailpit и ClamAV.
 
 ## Первый запуск
 
@@ -13,10 +13,11 @@
 corepack enable
 pnpm install
 pnpm hooks:install
+pnpm infra:up
 pnpm dev
 ```
 
-`pnpm hooks:install` подключает Husky-хуки для pre-commit и commit-msg. Шаблон переменных окружения находится в `.env.example`; на текущем этапе переменные задаются в окружении, автоматическая загрузка `.env` появится в задаче `INF-04`.
+`pnpm hooks:install` подключает Husky-хуки для pre-commit и commit-msg. Шаблон переменных окружения находится в `.env.example`; Docker Compose читает корневой `.env` автоматически. API на текущем этапе читает переменные окружения процесса, автоматическая загрузка `.env` появится в задаче `INF-04`.
 
 Полная документация проекта — в [docs/README.md](docs/README.md).
 
@@ -28,20 +29,27 @@ apps/
   web/              React + TypeScript + Vite
 packages/
   shared/           общие типы, константы и контракты
+infra/              init-скрипты PostgreSQL и S3-хранилища
 docs/               ТЗ, проектное решение, план MVP и задачи
+docker-compose.yml  локальные зависимости
 ```
 
 ## Основные команды
 
-| Команда             | Назначение                    |
-| ------------------- | ----------------------------- |
-| `pnpm dev`          | Запуск API и SPA одновременно |
-| `pnpm build`        | Сборка всех пакетов           |
-| `pnpm lint`         | ESLint по всему репозиторию   |
-| `pnpm typecheck`    | Проверка типов                |
-| `pnpm test`         | Тесты                         |
-| `pnpm format`       | Форматирование Prettier       |
-| `pnpm format:check` | Проверка форматирования       |
+| Команда             | Назначение                       |
+| ------------------- | -------------------------------- |
+| `pnpm dev`          | Запуск API и SPA одновременно    |
+| `pnpm build`        | Сборка всех пакетов              |
+| `pnpm lint`         | ESLint по всему репозиторию      |
+| `pnpm typecheck`    | Проверка типов                   |
+| `pnpm test`         | Тесты                            |
+| `pnpm format`       | Форматирование Prettier          |
+| `pnpm format:check` | Проверка форматирования          |
+| `pnpm infra:up`     | Поднять локальную инфраструктуру |
+| `pnpm infra:down`   | Остановить инфраструктуру        |
+| `pnpm infra:logs`   | Логи инфраструктуры              |
+| `pnpm infra:ps`     | Статус контейнеров               |
+| `pnpm infra:reset`  | Удалить контейнеры и тома        |
 
 ## Ветвление
 

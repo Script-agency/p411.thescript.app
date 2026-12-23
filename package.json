@@ -16,7 +16,12 @@
     "typecheck": "pnpm --filter @authority/shared build && pnpm -r --if-present typecheck",
     "test": "pnpm --filter @authority/shared build && pnpm -r --if-present test",
     "prepare": "husky",
-    "hooks:install": "husky"
+    "hooks:install": "husky",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f",
+    "infra:ps": "docker compose ps",
+    "infra:reset": "docker compose down -v --remove-orphans"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
