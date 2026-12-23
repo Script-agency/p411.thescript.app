@@ -85,6 +85,7 @@ export const envSchema = z.object({
     .max(15 * 60)
     .default(15 * 60),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+  ATTACHMENT_URL_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(300),
 
   DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
   REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),

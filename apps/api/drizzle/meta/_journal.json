@@ -29,6 +29,13 @@
       "when": 1798055514111,
       "tag": "0003_seed_default_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798058438480,
+      "tag": "0004_attachments_idempotency",
+      "breakpoints": true
     }
   ]
 }

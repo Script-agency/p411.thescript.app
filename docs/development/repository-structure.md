@@ -56,7 +56,8 @@ apps/api/
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
 │  ├─ mail/                 SMTP-отправка писем подтверждения
 │  ├─ profile/              профиль, тема, аватар и смена пароля
-│  ├─ entries/              записи, статусы, права и идемпотентность
+│  ├─ entries/              записи, статусы, права, Markdown-безопасность и идемпотентность
+│  ├─ files/                вложения, file_policy, ClamAV и подписанные ссылки
 │  ├─ categories/           дерево категорий, seed и административный CRUD
 │  ├─ tags/                 теги, автодополнение, rename/merge/delete
 │  ├─ database/             Drizzle-схема данных
@@ -100,6 +101,9 @@ apps/api/
 - `GET/PATCH/DELETE /api/v1/entries/{id}`;
 - `POST /api/v1/entries/{id}/publish`;
 - `POST /api/v1/entries/{id}/restore`;
+- `POST /api/v1/entries/{id}/attachments`;
+- `GET /api/v1/attachments/{id}`;
+- `GET /api/v1/attachments/{id}/content`;
 - `GET /api/v1/categories`;
 - `GET /api/v1/tags`;
 - `GET /api/v1/tags/autocomplete`;
@@ -207,7 +211,8 @@ docs/
 │  ├─ 0020-entry-editor-and-safe-markdown-preview.md
 │  ├─ 0021-markdown-editor-modes-and-hotkeys.md
 │  ├─ 0022-code-block-highlighting-and-copy.md
-│  └─ 0023-markdown-xss-protection.md
+│  ├─ 0023-markdown-xss-protection.md
+│  └─ 0024-secure-attachments.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -235,7 +240,8 @@ docs/
 │  └─ docker.md             Docker-образы, Compose app и registry
 └─ security/
    ├─ security-baseline.md
-   └─ markdown-and-xss.md
+   ├─ markdown-and-xss.md
+   └─ file-uploads.md
 ```
 
 ## 7. Генерируемые и локальные каталоги

@@ -63,7 +63,7 @@ erDiagram
 | `tags` | `name`, `slug` | Уникальный `slug`, уникальный индекс по `lower(name)` |
 | `entries` | `type`, `title`, `description`, `body_md`, `author_id`, `category_id`, `room_id`, `status`, `deleted_from_status`, `language`, `is_official_template`, `views_count`, `published_at`, `idempotency_key`, `idempotency_request_hash`, `deleted_at` | FK автора и категории с `RESTRICT`, `room_id` зарезервирован до появления таблицы комнат, check длины заголовка и описания, check неотрицательных просмотров и парности idempotency-полей, партиальный уникальный индекс `(author_id, idempotency_key)`, индексы фильтров и partial index опубликованных |
 | `entry_tags` | `entry_id`, `tag_id` | Составной PK, каскадное удаление связей |
-| `attachments` | `entry_id`, `file_name`, `storage_key`, `size_bytes`, `mime_type`, `checksum`, `kind`, `scan_status` | Уникальный `storage_key`, FK на запись с каскадом, check положительного размера |
+| `attachments` | `entry_id`, `file_name`, `storage_key`, `size_bytes`, `mime_type`, `checksum`, `kind`, `scan_status`, `idempotency_key`, `idempotency_request_hash` | Уникальный `storage_key`, FK на запись с каскадом, check положительного размера, check парности idempotency-полей, частичный уникальный индекс `(entry_id, idempotency_key)` |
 | `comments` | `entry_id`, `author_id`, `body_md`, `status`, `deleted_at` | FK на запись и автора, индексы entry/author/status |
 | `audit_logs` | `actor_id`, `action`, `target_type`, `target_id`, `metadata`, `ip`, `user_agent` | FK на пользователя с `SET NULL`, индексы actor/target/date |
 | `settings` | `key`, `value`, `updated_by`, `updated_at` | PK по `key`, FK на пользователя с `SET NULL` |
@@ -82,7 +82,8 @@ pnpm --filter @authority/api test:db
 - `db:generate` генерирует SQL-миграцию по изменениям `apps/api/src/database/schema.ts`;
 - миграция `0001` добавляет профильные поля `job_title`, `stack`, `theme` и check-ограничение темы;
 - миграция `0002` добавляет поля записи `room_id`, `is_official_template`, `deleted_from_status` и служебные поля идемпотентности;
-- миграция `0003` добавляет идемпотентный seed семи предустановленных категорий.
+- миграция `0003` добавляет идемпотентный seed семи предустановленных категорий;
+- миграция `0004` добавляет идемпотентность загрузки вложений (`idempotency_key`, `idempotency_request_hash`) и частичный уникальный индекс по записи и ключу;
 - `db:migrate` применяет миграции к базе из `DATABASE_URL`.
 - `test:db` создаёт временную базу, применяет миграции с нуля и проверяет схему.
 

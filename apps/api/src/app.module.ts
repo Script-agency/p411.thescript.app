@@ -14,6 +14,7 @@ import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { appConfigOptions } from './config/config.options';
 import type { Env } from './config/env.schema';
 import { EntriesModule } from './entries/entries.module';
+import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
 import { InfrastructureModule } from './infrastructure/infrastructure.module';
 import { ProfileModule } from './profile/profile.module';
@@ -34,6 +35,7 @@ import { TagsModule } from './tags/tags.module';
     AuthModule,
     ProfileModule,
     EntriesModule,
+    FilesModule,
     CategoriesModule,
     TagsModule,
     HealthModule,

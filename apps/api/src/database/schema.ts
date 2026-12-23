@@ -237,14 +237,23 @@ export const attachments = pgTable(
     checksum: varchar('checksum', { length: 64 }).notNull(),
     kind: attachmentKindEnum('kind').notNull(),
     scanStatus: scanStatusEnum('scan_status').notNull().default('pending'),
+    idempotencyKey: varchar('idempotency_key', { length: 128 }),
+    idempotencyRequestHash: varchar('idempotency_request_hash', { length: 64 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('attachments_storage_key_unique').on(table.storageKey),
+    uniqueIndex('attachments_entry_idempotency_key_unique')
+      .on(table.entryId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} is not null`),
     index('attachments_entry_id_idx').on(table.entryId),
     index('attachments_scan_status_idx').on(table.scanStatus),
     index('attachments_kind_idx').on(table.kind),
     check('attachments_size_bytes_positive_check', sql`${table.sizeBytes} > 0`),
+    check(
+      'attachments_idempotency_pair_check',
+      sql`(${table.idempotencyKey} is null) = (${table.idempotencyRequestHash} is null)`,
+    ),
   ],
 );
 

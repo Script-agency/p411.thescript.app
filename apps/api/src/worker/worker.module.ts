@@ -6,6 +6,8 @@ import { LoggerModule } from 'nestjs-pino';
 import { createLoggerParams } from '../common/logging/logger.config';
 import { appConfigOptions } from '../config/config.options';
 import type { Env } from '../config/env.schema';
+import { ClamAvModule } from '../files/clamav.module';
+import { InfrastructureModule } from '../infrastructure/infrastructure.module';
 import { createBullRootOptions } from '../queue/queue.config';
 import {
   DEAD_LETTER_JOB_OPTIONS,
@@ -30,6 +32,8 @@ import { SystemJobsProcessor } from './system-jobs.processor';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => createBullRootOptions(config),
     }),
+    InfrastructureModule,
+    ClamAvModule,
     BullModule.registerQueue({
       name: SYSTEM_QUEUE,
       defaultJobOptions: DEFAULT_SYSTEM_JOB_OPTIONS,

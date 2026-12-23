@@ -7,6 +7,7 @@ export const DEAD_LETTER_QUEUE = `${QUEUE_NAMESPACE}-dead-letter`;
 
 export const SYSTEM_JOB_NAMES = {
   ECHO: 'system.echo',
+  ATTACHMENT_SCAN: 'attachment.scan',
 } as const;
 
 export type SystemJobName = (typeof SYSTEM_JOB_NAMES)[keyof typeof SYSTEM_JOB_NAMES];
@@ -16,7 +17,13 @@ export interface SystemEchoJobData {
   correlationId?: string;
 }
 
-export type SystemJobData = SystemEchoJobData;
+export interface AttachmentScanJobData {
+  attachmentId: string;
+  storageKey: string;
+  correlationId?: string;
+}
+
+export type SystemJobData = SystemEchoJobData | AttachmentScanJobData;
 
 export interface DeadLetterJobData {
   originalQueue: string;

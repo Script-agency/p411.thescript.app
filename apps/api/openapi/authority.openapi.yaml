@@ -736,7 +736,7 @@ paths:
       tags: [Entries]
       summary: Загрузка вложения
       operationId: uploadEntryAttachment
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -778,8 +778,10 @@ paths:
       tags: [Entries]
       summary: Получение подписанной ссылки на вложение
       operationId: downloadAttachment
-      x-authority-implementation-status: planned
-      security: []
+      x-authority-implementation-status: implemented
+      security:
+        - {}
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/AttachmentId'
       responses:
@@ -789,6 +791,43 @@ paths:
             Location:
               schema:
                 type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/attachments/{id}/content:
+    get:
+      tags: [Entries]
+      summary: Получение содержимого вложения по подписанной ссылке
+      operationId: downloadAttachmentContent
+      x-authority-implementation-status: implemented
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AttachmentId'
+        - name: expires
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: signature
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Файл вложения, всегда с Content-Disposition attachment.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
         '404':
           $ref: '#/components/responses/NotFound'
 
