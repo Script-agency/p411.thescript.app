@@ -44,6 +44,7 @@ import {
   type User,
 } from '../database/schema';
 import { DRIZZLE, REDIS_CLIENT } from '../infrastructure/infrastructure.tokens';
+import { OutboxService } from '../outbox/outbox.service';
 import type { CreateEntryDto } from './dto/create-entry.dto';
 import type { ListEntriesQueryDto } from './dto/list-entries.query';
 import type { ListMyEntriesQueryDto } from './dto/list-my-entries.query';
@@ -148,6 +149,7 @@ export class EntriesService {
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     private readonly config: ConfigService<Env, true>,
+    private readonly outbox: OutboxService,
   ) {}
 
   async list(query: ListEntriesQueryDto): Promise<EntryListResponse> {
@@ -420,6 +422,12 @@ export class EntriesService {
         }
 
         await this.replaceTags(transaction, entry.id, tagNames);
+        await this.outbox.publish(transaction, {
+          eventType: 'entry.created',
+          aggregateType: 'entry',
+          aggregateId: entry.id,
+          payload: { entryId: entry.id },
+        });
 
         return entry;
       });
@@ -521,6 +529,13 @@ export class EntriesService {
         throw new Error('Entry was not updated');
       }
 
+      await this.outbox.publish(transaction, {
+        eventType: 'entry.updated',
+        aggregateType: 'entry',
+        aggregateId: row.id,
+        payload: { entryId: row.id },
+      });
+
       return row;
     });
 
@@ -544,15 +559,24 @@ export class EntriesService {
 
     const now = new Date();
 
-    await this.db
-      .update(entries)
-      .set({
-        status: 'deleted',
-        deletedFromStatus: entry.status,
-        deletedAt: now,
-        updatedAt: now,
-      })
-      .where(eq(entries.id, id));
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(entries)
+        .set({
+          status: 'deleted',
+          deletedFromStatus: entry.status,
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(entries.id, id));
+
+      await this.outbox.publish(transaction, {
+        eventType: 'entry.deleted',
+        aggregateType: 'entry',
+        aggregateId: id,
+        payload: { entryId: id },
+      });
+    });
   }
 
   async publish(actor: EntryActor, id: string): Promise<EntryResponse> {
@@ -582,19 +606,30 @@ export class EntriesService {
     }
 
     const now = new Date();
-    const [updated] = await this.db
-      .update(entries)
-      .set({
-        status: 'published',
-        publishedAt: entry.publishedAt ?? now,
-        updatedAt: now,
-      })
-      .where(eq(entries.id, id))
-      .returning();
+    const updated = await this.db.transaction(async (transaction) => {
+      const [row] = await transaction
+        .update(entries)
+        .set({
+          status: 'published',
+          publishedAt: entry.publishedAt ?? now,
+          updatedAt: now,
+        })
+        .where(eq(entries.id, id))
+        .returning();
 
-    if (!updated) {
-      throw new Error('Entry was not published');
-    }
+      if (!row) {
+        throw new Error('Entry was not published');
+      }
+
+      await this.outbox.publish(transaction, {
+        eventType: 'entry.published',
+        aggregateType: 'entry',
+        aggregateId: row.id,
+        payload: { entryId: row.id },
+      });
+
+      return row;
+    });
 
     return this.serializeEntry(updated);
   }
@@ -623,7 +658,15 @@ export class EntriesService {
     const restoreWindowMs = restoreWindowDays * 24 * 60 * 60 * 1000;
 
     if (Date.now() - entry.deletedAt.getTime() > restoreWindowMs) {
-      await this.db.delete(entries).where(eq(entries.id, id));
+      await this.db.transaction(async (transaction) => {
+        await transaction.delete(entries).where(eq(entries.id, id));
+        await this.outbox.publish(transaction, {
+          eventType: 'entry.deleted',
+          aggregateType: 'entry',
+          aggregateId: id,
+          payload: { entryId: id },
+        });
+      });
 
       throw new GoneException({
         code: 'ENTRY_RESTORE_WINDOW_EXPIRED',
@@ -636,20 +679,31 @@ export class EntriesService {
       entry.deletedFromStatus && entry.deletedFromStatus !== 'deleted'
         ? entry.deletedFromStatus
         : 'draft';
-    const [updated] = await this.db
-      .update(entries)
-      .set({
-        status: restoredStatus,
-        deletedFromStatus: null,
-        deletedAt: null,
-        updatedAt: now,
-      })
-      .where(eq(entries.id, id))
-      .returning();
+    const updated = await this.db.transaction(async (transaction) => {
+      const [row] = await transaction
+        .update(entries)
+        .set({
+          status: restoredStatus,
+          deletedFromStatus: null,
+          deletedAt: null,
+          updatedAt: now,
+        })
+        .where(eq(entries.id, id))
+        .returning();
 
-    if (!updated) {
-      throw new Error('Entry was not restored');
-    }
+      if (!row) {
+        throw new Error('Entry was not restored');
+      }
+
+      await this.outbox.publish(transaction, {
+        eventType: 'entry.restored',
+        aggregateType: 'entry',
+        aggregateId: row.id,
+        payload: { entryId: row.id },
+      });
+
+      return row;
+    });
 
     return this.serializeEntry(updated);
   }

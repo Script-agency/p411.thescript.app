@@ -90,6 +90,7 @@ export const envSchema = z.object({
   DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
   REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),
   ELASTICSEARCH_URL: urlWithProtocols(['http:', 'https:'], 'ELASTICSEARCH_URL'),
+  SEARCH_OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
 
   S3_ENDPOINT: urlWithProtocols(['http:', 'https:'], 'S3_ENDPOINT'),
   S3_REGION: z.string().min(1).default('us-east-1'),

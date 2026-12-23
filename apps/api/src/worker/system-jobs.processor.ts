@@ -12,6 +12,7 @@ import type { Env } from '../config/env.schema';
 import { attachments } from '../database/schema';
 import { ClamAvService } from '../files/clamav.service';
 import { DRIZZLE, S3_CLIENT } from '../infrastructure/infrastructure.tokens';
+import { OutboxService } from '../outbox/outbox.service';
 import {
   SYSTEM_JOB_NAMES,
   SYSTEM_QUEUE,
@@ -42,6 +43,7 @@ export class SystemJobsProcessor extends WorkerHost {
     @Inject(S3_CLIENT) private readonly s3: S3Client,
     private readonly config: ConfigService<Env, true>,
     private readonly clamav: ClamAvService,
+    private readonly outbox: OutboxService,
   ) {
     super();
   }
@@ -140,12 +142,12 @@ export class SystemJobsProcessor extends WorkerHost {
     const scanStatus = await this.clamav.scanBuffer(buffer);
 
     if (scanStatus === 'failed') {
-      await this.updateAttachmentScanStatus(attachment.id, 'failed');
+      await this.updateAttachmentScanStatus(attachment.id, attachment.entryId, 'failed');
       throw new Error('ClamAV scan failed');
     }
 
     if (scanStatus === 'infected') {
-      await this.updateAttachmentScanStatus(attachment.id, 'infected');
+      await this.updateAttachmentScanStatus(attachment.id, attachment.entryId, 'infected');
 
       try {
         await this.s3.send(
@@ -169,15 +171,32 @@ export class SystemJobsProcessor extends WorkerHost {
       return { attachmentId: attachment.id, scanStatus: 'infected' };
     }
 
-    await this.updateAttachmentScanStatus(attachment.id, 'clean');
+    await this.updateAttachmentScanStatus(attachment.id, attachment.entryId, 'clean');
     return { attachmentId: attachment.id, scanStatus: 'clean' };
   }
 
   private async updateAttachmentScanStatus(
     attachmentId: string,
+    entryId: string,
     scanStatus: 'clean' | 'infected' | 'failed',
   ): Promise<void> {
-    await this.db.update(attachments).set({ scanStatus }).where(eq(attachments.id, attachmentId));
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(attachments)
+        .set({ scanStatus })
+        .where(eq(attachments.id, attachmentId));
+
+      await this.outbox.publish(transaction, {
+        eventType: 'attachment.scanned',
+        aggregateType: 'attachment',
+        aggregateId: attachmentId,
+        payload: {
+          attachmentId,
+          entryId,
+          scanStatus,
+        },
+      });
+    });
   }
 
   @OnWorkerEvent('failed')

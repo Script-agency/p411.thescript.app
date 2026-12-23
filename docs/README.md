@@ -33,6 +33,7 @@
 | Фильтровать выдачу записей | [Фильтры](development/filters.md) |
 | Пользоваться панелью фильтров | [UI фильтров](development/filter-ui.md) |
 | Настроить поисковый индекс | [Индекс Elasticsearch](development/search-index.md) |
+| Синхронизировать индекс | [Синхронизация поиска](development/search-sync.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -86,6 +87,7 @@ docs/
     0027-backend-filters.md
     0028-filter-ui-and-url-state.md
     0029-search-index-and-analyzers.md
+    0030-search-outbox-sync.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -108,6 +110,7 @@ docs/
     filters.md               серверные фильтры выдачи записей
     filter-ui.md             панель фильтров и состояние в URL
     search-index.md          индекс Elasticsearch, анализаторы и алиас
+    search-sync.md           outbox-синхронизация поискового индекса
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

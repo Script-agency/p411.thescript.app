@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { OutboxModule } from '../outbox/outbox.module';
 import { EntriesController } from './entries.controller';
 import { EntriesService } from './entries.service';
 import { MeEntriesController } from './me-entries.controller';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, OutboxModule],
   controllers: [EntriesController, MeEntriesController],
   providers: [EntriesService],
   exports: [EntriesService],

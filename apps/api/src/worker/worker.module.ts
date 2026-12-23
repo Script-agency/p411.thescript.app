@@ -8,7 +8,10 @@ import { appConfigOptions } from '../config/config.options';
 import type { Env } from '../config/env.schema';
 import { ClamAvModule } from '../files/clamav.module';
 import { InfrastructureModule } from '../infrastructure/infrastructure.module';
+import { OutboxModule } from '../outbox/outbox.module';
 import { createBullRootOptions } from '../queue/queue.config';
+import { SearchModule } from '../search/search.module';
+import { SearchOutboxProcessor } from '../search/search-outbox.processor';
 import {
   DEAD_LETTER_JOB_OPTIONS,
   DEAD_LETTER_QUEUE,
@@ -34,6 +37,8 @@ import { SystemJobsProcessor } from './system-jobs.processor';
     }),
     InfrastructureModule,
     ClamAvModule,
+    OutboxModule,
+    SearchModule,
     BullModule.registerQueue({
       name: SYSTEM_QUEUE,
       defaultJobOptions: DEFAULT_SYSTEM_JOB_OPTIONS,
@@ -43,6 +48,6 @@ import { SystemJobsProcessor } from './system-jobs.processor';
       defaultJobOptions: DEAD_LETTER_JOB_OPTIONS,
     }),
   ],
-  providers: [DeadLetterService, SystemJobsProcessor, QueueMetricsService],
+  providers: [DeadLetterService, SystemJobsProcessor, QueueMetricsService, SearchOutboxProcessor],
 })
 export class WorkerModule {}

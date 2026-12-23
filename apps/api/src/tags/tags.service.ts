@@ -9,9 +9,10 @@ import { and, asc, eq, ilike, inArray, ne, sql } from 'drizzle-orm';
 
 import type { Database } from '../auth/auth.types';
 import { slugify } from '../common/text/slugify';
-import { entryTags, outboxEvents, tags, type Tag } from '../database/schema';
+import { entryTags, tags, type Tag } from '../database/schema';
 import { normalizeTagName } from '../entries/entries.utils';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
+import { OutboxService } from '../outbox/outbox.service';
 import type { MergeTagsDto } from './dto/merge-tags.dto';
 import type { UpdateTagDto } from './dto/update-tag.dto';
 
@@ -26,7 +27,10 @@ function tagNotFound(): NotFoundException {
 
 @Injectable()
 export class TagsService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly outbox: OutboxService,
+  ) {}
 
   async list(query?: string, limit = 100): Promise<{ items: TagResponse[] }> {
     const normalizedQuery = query?.trim();
@@ -83,6 +87,10 @@ export class TagsService {
 
     try {
       const result = await this.db.transaction(async (transaction) => {
+        const affectedEntries = await transaction
+          .select({ entryId: entryTags.entryId })
+          .from(entryTags)
+          .where(eq(entryTags.tagId, id));
         const [updated] = await transaction
           .update(tags)
           .set({ name, slug })
@@ -93,7 +101,7 @@ export class TagsService {
           throw tagNotFound();
         }
 
-        await transaction.insert(outboxEvents).values({
+        await this.outbox.publish(transaction, {
           eventType: 'tag.renamed',
           aggregateType: 'tag',
           aggregateId: updated.id,
@@ -101,6 +109,7 @@ export class TagsService {
             tagId: updated.id,
             name: updated.name,
             slug: updated.slug,
+            affectedEntryIds: affectedEntries.map((row) => row.entryId),
           },
         });
 
@@ -130,6 +139,10 @@ export class TagsService {
     }
 
     const result = await this.db.transaction(async (transaction) => {
+      const affectedEntries = await transaction
+        .select({ entryId: entryTags.entryId })
+        .from(entryTags)
+        .where(inArray(entryTags.tagId, [source.id, target.id]));
       const targetEntryIds = await transaction
         .select({ entryId: entryTags.entryId })
         .from(entryTags)
@@ -152,13 +165,14 @@ export class TagsService {
         .set({ tagId: target.id })
         .where(eq(entryTags.tagId, source.id));
       await transaction.delete(tags).where(eq(tags.id, source.id));
-      await transaction.insert(outboxEvents).values({
+      await this.outbox.publish(transaction, {
         eventType: 'tag.merged',
         aggregateType: 'tag',
         aggregateId: target.id,
         payload: {
           sourceTagId: source.id,
           targetTagId: target.id,
+          affectedEntryIds: affectedEntries.map((row) => row.entryId),
         },
       });
 
@@ -176,8 +190,12 @@ export class TagsService {
     }
 
     await this.db.transaction(async (transaction) => {
+      const affectedEntries = await transaction
+        .select({ entryId: entryTags.entryId })
+        .from(entryTags)
+        .where(eq(entryTags.tagId, id));
       await transaction.delete(tags).where(eq(tags.id, id));
-      await transaction.insert(outboxEvents).values({
+      await this.outbox.publish(transaction, {
         eventType: 'tag.deleted',
         aggregateType: 'tag',
         aggregateId: tag.id,
@@ -185,6 +203,7 @@ export class TagsService {
           tagId: tag.id,
           name: tag.name,
           slug: tag.slug,
+          affectedEntryIds: affectedEntries.map((row) => row.entryId),
         },
       });
     });

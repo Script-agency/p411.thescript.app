@@ -59,7 +59,8 @@ apps/api/
 │  ├─ entries/              записи, статусы, права, Markdown-безопасность и идемпотентность
 │  ├─ files/                вложения, file_policy, ClamAV и подписанные ссылки
 │  ├─ comments/             комментарии, права и мягкое удаление
-│  ├─ search/               шаблон/маппинг индекса, анализаторы и ensure-index
+│  ├─ search/               шаблон/маппинг индекса, анализаторы, indexer, outbox-воркер и ensure-index
+│  ├─ outbox/               сервис публикации транзакционных событий
 │  ├─ categories/           дерево категорий, seed и административный CRUD
 │  ├─ tags/                 теги, автодополнение, rename/merge/delete
 │  ├─ database/             Drizzle-схема данных
@@ -221,7 +222,8 @@ docs/
 │  ├─ 0026-comments.md
 │  ├─ 0027-backend-filters.md
 │  ├─ 0028-filter-ui-and-url-state.md
-│  └─ 0029-search-index-and-analyzers.md
+│  ├─ 0029-search-index-and-analyzers.md
+│  └─ 0030-search-outbox-sync.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -246,6 +248,7 @@ docs/
 │  ├─ filters.md
 │  ├─ filter-ui.md
 │  ├─ search-index.md
+│  ├─ search-sync.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/
