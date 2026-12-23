@@ -625,4 +625,52 @@ describe('Entries CRUD (e2e)', () => {
       .set('Authorization', `Bearer ${author.accessToken}`);
     expect(purged.status).toBe(404);
   });
+
+  it('rejects unsafe Markdown and allows code examples', async () => {
+    const author = await createUser('markdown-safety');
+
+    async function createWithBody(bodyMd: string) {
+      return request(app.getHttpServer())
+        .post('/api/v1/entries')
+        .set('Authorization', `Bearer ${author.accessToken}`)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          type: 'article',
+          title: 'Markdown safety',
+          description: 'Markdown safety check',
+          bodyMd,
+        });
+    }
+
+    const script = await createWithBody('<script>alert(1)</script>');
+    expect(script.status).toBe(400);
+    expect(script.body.code).toBe('UNSAFE_MARKDOWN_HTML');
+
+    const eventHandler = await createWithBody('<img src=x onerror=alert(1)>');
+    expect(eventHandler.status).toBe(400);
+    expect(eventHandler.body.code).toBe('UNSAFE_MARKDOWN_HTML');
+
+    const javascriptLink = await createWithBody('[x](javascript:alert(1))');
+    expect(javascriptLink.status).toBe(400);
+    expect(javascriptLink.body.code).toBe('UNSAFE_MARKDOWN_URL');
+
+    const dataLink = await createWithBody('![x](data:image/png;base64,AAAA)');
+    expect(dataLink.status).toBe(400);
+    expect(dataLink.body.code).toBe('UNSAFE_MARKDOWN_URL');
+
+    const codeExample = await createWithBody(
+      '```html\n<script>alert(1)</script>\n[x](javascript:alert(1))\n```',
+    );
+    expect(codeExample.status).toBe(201);
+
+    const genericType = await createWithBody('Use `Array<T>` and List<T> in code.');
+    expect(genericType.status).toBe(201);
+
+    const update = await request(app.getHttpServer())
+      .patch(`/api/v1/entries/${codeExample.body.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .send({ bodyMd: '<div onclick="alert(1)">x</div>' });
+    expect(update.status).toBe(400);
+    expect(update.body.code).toBe('UNSAFE_MARKDOWN_HTML');
+  });
 });

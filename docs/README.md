@@ -33,6 +33,7 @@
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
 | Увидеть, что уже реализовано | [Статус реализации](project/status.md) |
 | Проверить текущие меры безопасности | [Security baseline](security/security-baseline.md) |
+| Понять защиту Markdown от XSS | [Markdown и XSS](security/markdown-and-xss.md) |
 | Понять принятые технические решения | [ADR](adr/README.md) |
 
 ## Структура документации
@@ -72,6 +73,7 @@ docs/
     0020-entry-editor-and-safe-markdown-preview.md
     0021-markdown-editor-modes-and-hotkeys.md
     0022-code-block-highlighting-and-copy.md
+    0023-markdown-xss-protection.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -99,6 +101,7 @@ docs/
     status.md                статус этапа 0 и известные ограничения
   security/
     security-baseline.md     реализованные и запланированные меры
+   markdown-and-xss.md      серверная и клиентская защита Markdown
 ```
 
 ## Порядок чтения для нового разработчика

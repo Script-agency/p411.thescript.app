@@ -27,6 +27,7 @@ import {
 
 import type { Database } from '../auth/auth.types';
 import type { Env } from '../config/env.schema';
+import { assertSafeMarkdown } from './markdown-safety';
 import {
   categories,
   entries,
@@ -288,6 +289,7 @@ export class EntriesService {
     rawIdempotencyKey: string | undefined,
   ): Promise<EntryResponse> {
     const idempotencyKey = this.validateIdempotencyKey(rawIdempotencyKey);
+    assertSafeMarkdown(dto.bodyMd ?? '');
     const tagNames = normalizeTagNames(dto.tags);
     const requestHash = this.hashCreateRequest(dto, tagNames);
     const existing = await this.findEntryByIdempotencyKey(actor.id, idempotencyKey);
@@ -373,6 +375,10 @@ export class EntriesService {
         code: 'EMPTY_ENTRY_UPDATE',
         detail: 'At least one entry field is required',
       });
+    }
+
+    if (dto.bodyMd !== undefined) {
+      assertSafeMarkdown(dto.bodyMd);
     }
 
     if (dto.categoryId) {

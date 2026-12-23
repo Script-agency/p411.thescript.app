@@ -206,7 +206,8 @@ docs/
 │  ├─ 0019-categories-and-tags.md
 │  ├─ 0020-entry-editor-and-safe-markdown-preview.md
 │  ├─ 0021-markdown-editor-modes-and-hotkeys.md
-│  └─ 0022-code-block-highlighting-and-copy.md
+│  ├─ 0022-code-block-highlighting-and-copy.md
+│  └─ 0023-markdown-xss-protection.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -233,7 +234,8 @@ docs/
 ├─ operations/
 │  └─ docker.md             Docker-образы, Compose app и registry
 └─ security/
-   └─ security-baseline.md
+   ├─ security-baseline.md
+   └─ markdown-and-xss.md
 ```
 
 ## 7. Генерируемые и локальные каталоги

@@ -233,7 +233,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
         nodes.push(
           safeUrl ? (
-            <a key={nextKey()} href={safeUrl} target="_blank" rel="noreferrer">
+            <a key={nextKey()} href={safeUrl} target="_blank" rel="noopener noreferrer nofollow">
               {renderInline(label, nextKey())}
             </a>
           ) : (

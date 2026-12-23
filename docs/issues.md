@@ -615,12 +615,14 @@ Labels: backend, frontend, security, must
 markdown-it + DOMPurify, unified/remark-rehype + rehype-sanitize, highlight.js/Shiki с экранированием, Vitest/Jest, Playwright.
 
 ## Чеклист
-- [ ] Выбран и настроен безопасный Markdown-пайплайн
-- [ ] Реализован белый список тегов/атрибутов
-- [ ] Запрещены опасные ссылки и сырой HTML
-- [ ] Настроена CSP без unsafe-inline
-- [ ] Добавлен набор XSS-тестов
-- [ ] Проверена безопасность SVG/HTML-вложений
+- [x] Выбран и настроен безопасный Markdown-пайплайн
+- [x] Реализован белый список тегов/атрибутов
+- [x] Запрещены опасные ссылки и сырой HTML
+- [x] Настроена CSP без unsafe-inline
+- [x] Добавлен набор XSS-тестов
+- [x] Проверена безопасность SVG/HTML-вложений
+
+> Вместо markdown-it/DOMPurify используется собственный React-рендерер без raw HTML и серверная проверка опасных конструкций. SVG/MathML и HTML в Markdown отклоняются; вложения HTML/SVG будут выдаваться только как attachment в SEC-03. XSS-набор запускается обычным `pnpm test`.
 
 ---
 

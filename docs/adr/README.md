@@ -28,6 +28,7 @@ ADR фиксируют значимые технические решения, �
 | [ADR-0020](0020-entry-editor-and-safe-markdown-preview.md) | Форма записи и безопасный Markdown-предпросмотр | Принято | 23.12.2026 |
 | [ADR-0021](0021-markdown-editor-modes-and-hotkeys.md) | Компонент MarkdownEditor с режимами и горячими клавишами | Принято | 23.12.2026 |
 | [ADR-0022](0022-code-block-highlighting-and-copy.md) | Подсветка блоков кода и копирование | Принято | 23.12.2026 |
+| [ADR-0023](0023-markdown-xss-protection.md) | Markdown и XSS-защита | Принято | 23.12.2026 |
 
 ## Формат нового ADR
 
