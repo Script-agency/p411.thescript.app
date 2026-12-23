@@ -143,6 +143,7 @@ jobs:
           file: docker/api.Dockerfile
           target: runtime
           push: ${{ github.event_name == 'push' }}
+          load: true
           tags: |
             ${{ steps.images.outputs.api }}:${{ github.sha }}
             ${{ steps.images.outputs.api }}:${{ github.ref_name }}
@@ -156,6 +157,7 @@ jobs:
           file: docker/api.Dockerfile
           target: runtime
           push: ${{ github.event_name == 'push' }}
+          load: true
           tags: |
             ${{ steps.images.outputs.worker }}:${{ github.sha }}
             ${{ steps.images.outputs.worker }}:${{ github.ref_name }}
@@ -169,9 +171,62 @@ jobs:
           file: docker/web.Dockerfile
           target: runtime
           push: ${{ github.event_name == 'push' }}
+          load: true
           build-args: VITE_API_URL=/api/v1
           tags: |
             ${{ steps.images.outputs.web }}:${{ github.sha }}
             ${{ steps.images.outputs.web }}:${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Scan API image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.images.outputs.api }}:${{ github.sha }}
+          format: sarif
+          output: trivy-api.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Scan worker image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.images.outputs.worker }}:${{ github.sha }}
+          format: sarif
+          output: trivy-worker.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Scan web image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.images.outputs.web }}:${{ github.sha }}
+          format: sarif
+          output: trivy-web.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Upload container scan reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-reports
+          path: trivy-*.sarif
+          if-no-files-found: ignore
+
+      - name: Fail on high or critical image vulnerabilities
+        if: always()
+        run: |
+          found=0
+          for report in trivy-*.sarif; do
+            [ -f "$report" ] || continue
+            count=$(jq '[.runs[].results[]?] | length' "$report")
+            echo "$report: $count high/critical findings"
+            if [ "$count" -gt 0 ]; then
+              found=1
+            fi
+          done
+          exit "$found"

@@ -219,6 +219,19 @@ describe('API foundation (e2e)', () => {
     expect(result.body).toEqual({ ok: true });
   });
 
+  it('rejects cookie-authenticated writes with a mismatched CSRF token', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/health/live');
+    const csrfToken = getCsrfCookie(response);
+    const result = await request(app.getHttpServer())
+      .post('/api/v1/test-csrf')
+      .set('Cookie', [`refresh_token=test-refresh`, `csrf_token=${csrfToken}`])
+      .set('x-csrf-token', 'wrong-token')
+      .send({});
+
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe('CSRF_TOKEN_INVALID');
+  });
+
   it('requires explicit public access for unannotated routes', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/test-protected');
 

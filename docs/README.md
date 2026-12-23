@@ -45,6 +45,7 @@
 | Понять защиту Markdown от XSS | [Markdown и XSS](security/markdown-and-xss.md) |
 | Проверить безопасность вложений | [Загрузка и выдача вложений](security/file-uploads.md) |
 | Загрузить и скачать вложение | [UI вложений](development/attachments-ui.md) |
+| Проверить security-контур CI | [Проверки безопасности](security/vulnerability-management.md) |
 | Понять принятые технические решения | [ADR](adr/README.md) |
 
 ## Структура документации
@@ -96,6 +97,7 @@ docs/
     0032-search-autocomplete.md
     0033-search-ui.md
     0034-attachments-ui.md
+    0035-security-ci.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -135,6 +137,7 @@ docs/
     security-baseline.md     реализованные и запланированные меры
    markdown-and-xss.md      серверная и клиентская защита Markdown
    file-uploads.md          загрузка, антивирус и выдача вложений
+  vulnerability-management.md  проверки CI и процесс устранения уязвимостей
 ```
 
 ## Порядок чтения для нового разработчика

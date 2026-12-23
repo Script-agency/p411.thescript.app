@@ -48,7 +48,7 @@ Authority — веб-платформа обмена знаниями для к�
 | API-контракт | `apps/api/openapi`, `docs/development/api-conventions.md` | OpenAPI 3.1, Swagger UI, соглашения REST, ошибок и пагинации |
 | Очереди и worker | `apps/api/src/queue`, `apps/api/src/worker` | BullMQ producer, отдельный worker-процесс, retries, DLQ и метрики |
 | Docker-стек | `docker/`, `docker-compose.yml` | Образы API/worker/web, миграции, профиль `app` и HTTPS-профиль `stage` |
-| Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS |
+| Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy`, `.github/workflows/security.yml` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS, SAST, аудит зависимостей, secret scanning, Trivy и ZAP |
 | Аутентификация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/auth`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, JWT/refresh-сессии, reset/logout и SPA-страницы |
 | Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема, аватар в S3, смена пароля и настройки |
 | Записи | `apps/api/src/entries`, `apps/web/src/pages`, `apps/web/src/entries` | CRUD статей/сниппетов, статусы, публикация, мягкое удаление, восстановление, теги, идемпотентность, серверные фильтры и UI панели фильтров с состоянием в URL, форма создания/редактирования, публичный каталог, карточка, счётчик уникальных просмотров, MarkdownEditor, безопасный предпросмотр и блоки кода |
@@ -157,7 +157,7 @@ API (NestJS, модульный монолит)
 - Схема БД ядра MVP и Drizzle-клиент готовы, но доменные endpoints и репозитории ещё не реализованы.
 - Таблицы комнат, ИИ, шаблонов, архивов, жалоб и уведомлений появятся на будущих этапах.
 - Нет аутентификации и доменных сущностей.
-- CI workflow запускает проверки качества и публикует Docker-образы в GHCR, но stage-стенд, HTTPS и деплой ещё не настроены.
+- CI workflow запускает проверки качества и безопасности, публикует Docker-образы в GHCR, но stage-стенд, HTTPS и деплой ещё не настроены; ZAP baseline ожидает `STAGE_URL`.
 - Локальный full-stack поднимается через `pnpm stack:up`; подробности — в [Docker-развёртывании](../operations/docker.md).
 - Нет проверки прав, rate limiting, security-заголовков и CSRF-защиты.
 - OpenAPI-контракт описывает операции этапа 1, но большинство из них пока имеет статус `planned`; Swagger UI доступен по `/api/docs`.

@@ -1,6 +1,6 @@
 # Структура репозитория
 
-Актуально на **23.12.2026**.
+Актуально на **24.12.2026**.
 
 ## 1. Верхний уровень
 
@@ -17,7 +17,7 @@
 ├─ docker-compose.yml       инфраструктура и профиль app
 ├─ .env.example             шаблон переменных окружения
 ├─ .gitattributes           LF для shell-скриптов и хуков
-├─ .github/                 шаблон pull request, workflow CI
+├─ .github/                 шаблон PR, workflow CI/security и Dependabot
 ├─ .husky/                  Git-хуки
 ├─ .vscode/                 настройки и рекомендации VS Code
 ├─ package.json             корневые скрипты и инструменты
@@ -229,7 +229,8 @@ docs/
 │  ├─ 0031-search-api.md
 │  ├─ 0032-search-autocomplete.md
 │  ├─ 0033-search-ui.md
-│  └─ 0034-attachments-ui.md
+│  ├─ 0034-attachments-ui.md
+│  └─ 0035-security-ci.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -268,7 +269,8 @@ docs/
 └─ security/
    ├─ security-baseline.md
    ├─ markdown-and-xss.md
-   └─ file-uploads.md
+   ├─ file-uploads.md
+   └─ vulnerability-management.md
 ```
 
 ## 7. Генерируемые и локальные каталоги

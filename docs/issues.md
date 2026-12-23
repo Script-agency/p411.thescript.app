@@ -648,13 +648,15 @@ Labels: security, devops, qa, must
 GitHub CodeQL / Semgrep, Dependabot / Renovate, Gitleaks, OWASP ZAP, k6/Playwright для прикладных тестов, Trivy для образов.
 
 ## Чеклист
-- [ ] Настроен SAST в CI
-- [ ] Настроен аудит зависимостей
-- [ ] Настроен secret scanning
-- [ ] Настроен DAST baseline на stage
-- [ ] Добавлены тесты SQLi/XSS/CSRF
-- [ ] Настроено сканирование Docker-образов
-- [ ] Описан процесс устранения уязвимостей
+- [x] Настроен SAST в CI
+- [x] Настроен аудит зависимостей
+- [x] Настроен secret scanning
+- [x] Настроен DAST baseline на stage
+- [x] Добавлены тесты SQLi/XSS/CSRF
+- [x] Настроено сканирование Docker-образов
+- [x] Описан процесс устранения уязвимостей
+
+> Добавлены `security.yml` (Semgrep, `pnpm audit`, TruffleHog, ZAP), Dependabot, Trivy-сканирование в CI, SQLi/CSRF-тесты и регламент реагирования. DAST-job готов, но ожидает реальный `STAGE_URL`; XSS/IDOR-покрытие уже существовало и дополнено ссылками в документации.
 
 ---
 

@@ -646,5 +646,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
       limit: 5,
     });
     expect(dslInjection.items).toEqual([]);
+
+    const sqlInjection = await search({ q: "' OR 1=1 --", limit: 5 });
+    expect(sqlInjection.items).toEqual([]);
   });
 });
