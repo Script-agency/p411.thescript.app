@@ -7,6 +7,7 @@ loadEnv({ path: ENV_FILE_PATHS, quiet: true });
 process.env.NODE_ENV = 'test';
 process.env.API_PORT = '3001';
 process.env.WEB_ORIGIN = 'http://localhost:5173';
+process.env.COOKIE_SECURE = 'false';
 process.env.LOG_LEVEL = 'silent';
 process.env.DATABASE_URL ??=
   'postgresql://authority:authority_dev_password@localhost:5432/authority';

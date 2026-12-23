@@ -63,6 +63,21 @@ export function getProblemType(code: string): string {
 
 export function normalizeException(exception: unknown): NormalizedException {
   if (!(exception instanceof HttpException)) {
+    if (isRecord(exception)) {
+      const statusValue = exception.status ?? exception.statusCode;
+
+      if (typeof statusValue === 'number' && statusValue >= 400 && statusValue <= 599) {
+        const definition = getStatusDefinition(statusValue);
+
+        return {
+          statusCode: statusValue,
+          code: definition.code,
+          title: definition.title,
+          detail: definition.title,
+        };
+      }
+    }
+
     return {
       statusCode: 500,
       code: 'INTERNAL_SERVER_ERROR',

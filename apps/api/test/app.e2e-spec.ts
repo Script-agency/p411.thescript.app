@@ -1,4 +1,4 @@
-import { Body, Controller, Post, type INestApplication } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { IsNotEmpty, IsString } from 'class-validator';
@@ -23,13 +23,36 @@ class ValidationTestController {
   }
 }
 
+@Controller('test-csrf')
+class CsrfTestController {
+  @Post()
+  @HttpCode(200)
+  create(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+function getCsrfCookie(response: { headers: Record<string, unknown> }): string {
+  const setCookie = response.headers['set-cookie'];
+  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+  const csrfCookie = cookies.find(
+    (cookie): cookie is string => typeof cookie === 'string' && cookie.startsWith('csrf_token='),
+  );
+
+  if (!csrfCookie) {
+    throw new Error('csrf_token cookie is missing');
+  }
+
+  return (csrfCookie.split(';')[0] ?? '').slice('csrf_token='.length);
+}
+
 describe('API foundation (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-      controllers: [ValidationTestController],
+      controllers: [ValidationTestController, CsrfTestController],
     }).compile();
 
     app = moduleRef.createNestApplication({ bufferLogs: true });
@@ -113,5 +136,85 @@ describe('API foundation (e2e)', () => {
     });
     expect(response.body.errors).toEqual(expect.any(Array));
     expect(response.body.errors.length).toBeGreaterThan(0);
+  });
+
+  it('sets security headers and a strict script CSP', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/health/live');
+
+    expect(response.headers['x-powered-by']).toBeUndefined();
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['x-frame-options']).toBe('DENY');
+    expect(response.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(response.headers['permissions-policy']).toContain('camera=()');
+    expect(response.headers['strict-transport-security']).toContain('max-age=31536000');
+
+    const csp = String(response.headers['content-security-policy']);
+
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).not.toContain('unsafe-eval');
+    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  it('allows only configured CORS origins', async () => {
+    const allowed = await request(app.getHttpServer())
+      .get('/api/v1/health/live')
+      .set('Origin', 'http://localhost:5173');
+    const denied = await request(app.getHttpServer())
+      .get('/api/v1/health/live')
+      .set('Origin', 'https://evil.example');
+
+    expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    expect(denied.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('issues a readable CSRF cookie', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/health/live');
+    const setCookie = response.headers['set-cookie'];
+    const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+    const csrfCookie = cookies.find(
+      (cookie): cookie is string => typeof cookie === 'string' && cookie.startsWith('csrf_token='),
+    );
+
+    expect(csrfCookie).toBeDefined();
+    expect(csrfCookie).not.toContain('HttpOnly');
+    expect(csrfCookie).toContain('SameSite=Lax');
+    expect(csrfCookie).toContain('Path=/');
+  });
+
+  it('rejects cookie-authenticated writes without a CSRF token', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/health/live');
+    const csrfToken = getCsrfCookie(response);
+    const result = await request(app.getHttpServer())
+      .post('/api/v1/test-csrf')
+      .set('Cookie', [`refresh_token=test-refresh`, `csrf_token=${csrfToken}`])
+      .send({});
+
+    expect(result.status).toBe(403);
+    expect(result.headers['content-type']).toContain('application/problem+json');
+    expect(result.body.code).toBe('CSRF_TOKEN_INVALID');
+  });
+
+  it('accepts cookie-authenticated writes with a matching CSRF token', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/health/live');
+    const csrfToken = getCsrfCookie(response);
+    const result = await request(app.getHttpServer())
+      .post('/api/v1/test-csrf')
+      .set('Cookie', [`refresh_token=test-refresh`, `csrf_token=${csrfToken}`])
+      .set('x-csrf-token', csrfToken)
+      .send({});
+
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ ok: true });
+  });
+
+  it('rejects request bodies larger than the configured limit', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/test-csrf')
+      .set('Content-Type', 'application/json')
+      .send({ data: 'x'.repeat(1_100_000) });
+
+    expect(response.status).toBe(413);
+    expect(response.body.code).toBe('PAYLOAD_TOO_LARGE');
   });
 });

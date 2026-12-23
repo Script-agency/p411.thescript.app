@@ -16,6 +16,7 @@
 | Посмотреть таблицы, связи и миграции БД | [Модель данных](database/schema.md) |
 | Узнать правила REST API и OpenAPI | [Соглашения API](development/api-conventions.md) |
 | Запустить и понять фоновые задачи | [Фоновые задачи (BullMQ)](development/queues.md) |
+| Поднять весь стек в Docker | [Docker-развёртывание](operations/docker.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -46,6 +47,8 @@ docs/
     0006-drizzle-and-mvp-schema.md
     0007-api-conventions-and-openapi.md
     0008-bullmq-worker.md
+    0009-docker-stack-and-images.md
+    0010-security-headers-csrf-https.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -54,6 +57,8 @@ docs/
     queues.md                BullMQ, worker, retries, DLQ и метрики
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
+  operations/
+    docker.md                 образы, Compose-профиль app и CI registry
     repository-structure.md  назначение каталогов и пакетов
     conventions.md           правила кода, веток и коммитов
   project/

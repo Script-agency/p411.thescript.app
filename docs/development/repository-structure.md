@@ -13,7 +13,8 @@
 │  └─ shared/               общие типы, константы и контракты
 ├─ docs/                    требования, архитектура и процесс разработки
 ├─ infra/                   конфигурация и init-скрипты инфраструктуры
-├─ docker-compose.yml       локальные зависимости
+├─ docker/                  Dockerfile API/web, Nginx и Caddy
+├─ docker-compose.yml       инфраструктура и профиль app
 ├─ .env.example             шаблон переменных окружения
 ├─ .gitattributes           LF для shell-скриптов и хуков
 ├─ .github/                 шаблон pull request, workflow CI
@@ -40,13 +41,14 @@ apps/api/
 ├─ src/
 │  ├─ main.ts               bootstrap, CORS, глобальный префикс
 │  ├─ app.module.ts         корневой модуль
-│  ├─ app.setup.ts          общая настройка приложения для main и тестов
+│  ├─ app.setup.ts          общая настройка приложения, CORS, Helmet, CSRF и body limits
 │  ├─ instrument.ts         ранняя инициализация Sentry
 │  ├─ config/               env schema, пути .env, CORS
 │  ├─ common/
 │  │  ├─ errors/            Problem Details и глобальный фильтр
 │  │  ├─ http/              requestId и контекст запроса
-│  │  └─ logging/           конфигурация pino
+│  │  ├─ logging/           конфигурация pino
+│  │  └─ security/          CSRF, cookie и security-заголовки
 │  ├─ health/               health endpoints и indicators
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
 │  ├─ database/             Drizzle-схема данных
@@ -151,7 +153,9 @@ docs/
 │  ├─ 0005-backend-foundation.md
 │  ├─ 0006-drizzle-and-mvp-schema.md
 │  ├─ 0007-api-conventions-and-openapi.md
-│  └─ 0008-bullmq-worker.md
+│  ├─ 0008-bullmq-worker.md
+│  ├─ 0009-docker-stack-and-images.md
+│  └─ 0010-security-headers-csrf-https.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -164,6 +168,8 @@ docs/
 │  └─ conventions.md
 ├─ project/
 │  └─ status.md
+├─ operations/
+│  └─ docker.md             Docker-образы, Compose app и registry
 └─ security/
    └─ security-baseline.md
 ```

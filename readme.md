@@ -21,6 +21,14 @@ pnpm dev
 pnpm worker:dev
 ```
 
+Полный стек в Docker:
+
+```bash
+pnpm stack:up
+```
+
+SPA будет доступна на `http://localhost:8080`, Swagger UI — на `http://localhost:8080/api/docs`.
+
 После запуска:
 
 - SPA-клиент: http://localhost:5173
@@ -44,6 +52,10 @@ pnpm infra:reset
 pnpm openapi:validate
 pnpm worker:dev
 pnpm test:queues
+pnpm stack:up
+pnpm stack:down
+pnpm stage:up
+pnpm stage:down
 ```
 
 Подробности о локальных сервисах — в [`docs/development/infrastructure.md`](docs/development/infrastructure.md).

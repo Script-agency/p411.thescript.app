@@ -112,7 +112,7 @@ GitHub Actions / GitLab CI, Docker Buildx, Container Registry (GHCR/GitLab Regis
 
 ## Чеклист
 - [x] Создан pipeline lint/typecheck/test/build
-- [ ] Настроена сборка и публикация образов
+- [x] Настроена сборка и публикация образов
 - [ ] Настроен деплой на stage
 - [ ] Настроены секреты и защищённые переменные
 - [ ] Проверяется статус миграций перед деплоем
@@ -290,13 +290,15 @@ Labels: security, backend, frontend, infra, must
 Nginx/Traefik, Let's Encrypt, Helmet, NestJS CSRF (double submit cookie / csurf-аналог), `cookie-parser`, CSP-политика через nonce/hash, OWASP Secure Headers Project.
 
 ## Чеклист
-- [ ] Настроены TLS, HSTS и редирект с HTTP
-- [ ] Настроены security-заголовки и CSP
-- [ ] Настроены атрибуты cookie и CSRF-защита
-- [ ] Ограничен CORS и размер тела запроса
-- [ ] Отключены лишние заголовки и детали ошибок
-- [ ] Добавлены тесты/проверки заголовков в CI
-- [ ] Описаны правила добавления внешних источников в CSP/CORS
+- [x] Настроены TLS, HSTS и редирект с HTTP
+- [x] Настроены security-заголовки и CSP
+- [x] Настроены атрибуты cookie и CSRF-защита
+- [x] Ограничен CORS и размер тела запроса
+- [x] Отключены лишние заголовки и детали ошибок
+- [x] Добавлены тесты/проверки заголовков в CI
+- [x] Описаны правила добавления внешних источников в CSP/CORS
+
+> Проверка выполнена локально через HTTPS-профиль Caddy. Внешняя проверка securityheaders/ZAP на реальном stage-домене остаётся после настройки площадки в `INF-03`.
 
 ---
 

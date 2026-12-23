@@ -1,0 +1,164 @@
+# Docker-развёртывание
+
+Актуально на **23.12.2026**. Документ описывает локальный и CI-вариант развёртывания приложения в Docker.
+
+## 1. Два режима Compose
+
+### Инфраструктура
+
+Без профиля запускаются только зависимости:
+
+- PostgreSQL;
+- Redis;
+- Elasticsearch;
+- S3-совместимое хранилище Silo;
+- Mailpit;
+- ClamAV.
+
+```bash
+pnpm infra:up
+```
+
+### Полный стек
+
+Профиль `app` добавляет:
+
+- `migrate` — одноразовое применение миграций;
+- `api` — NestJS API;
+- `worker` — BullMQ worker;
+- `web` — Nginx со SPA.
+
+```bash
+pnpm stack:up
+```
+
+Команда выполняет `docker compose --profile app up -d --build`.
+
+Профиль `stage` добавляет Caddy с автоматическим HTTPS и редиректом HTTP→HTTPS:
+
+```bash
+pnpm stage:up
+```
+
+Для локальной проверки можно использовать `STAGE_DOMAIN=localhost`; Caddy выпустит внутренний сертификат. Для реального stage нужен домен и доступ к Let's Encrypt.
+
+## 2. Адреса локального стека
+
+| Сервис | Адрес |
+| --- | --- |
+| SPA | http://localhost:8080 (в текущем `.env` используется `WEB_PORT=8088`) |
+| API | http://localhost:3000/api/v1 |
+| Swagger UI | http://localhost:8080/api/docs |
+| OpenAPI JSON | http://localhost:8080/api/docs-json |
+| HTTPS (профиль `stage`) | `https://localhost:8443` при локальной настройке; HTTP редиректит на HTTPS |
+| PostgreSQL | `localhost:55432` в текущем локальном `.env` |
+| Redis | `localhost:56379` в текущем локальном `.env` |
+
+Nginx проксирует `/api/` в сервис `api:3000` и отдаёт SPA для остальных путей. Поэтому `VITE_API_URL` собирается как `/api/v1`.
+
+## 3. Docker-образы
+
+### API и worker
+
+`docker/api.Dockerfile`:
+
+- build stage устанавливает зависимости, собирает `packages/shared` и `apps/api`;
+- runtime stage содержит собранный API, Drizzle-схему миграций и OpenAPI-контракт;
+- worker использует тот же образ с командой `node apps/api/dist/worker.js`.
+
+### Web
+
+`docker/web.Dockerfile`:
+
+- собирает `apps/web` через Vite;
+- копирует статику в `nginx:1.27-alpine`;
+- использует конфигурацию `docker/nginx/default.conf`.
+
+### Миграции
+
+Сервис `migrate` собирается из stage `build` и выполняет:
+
+```bash
+pnpm --filter @authority/api db:migrate
+```
+
+API и worker стартуют только после успешного завершения `migrate`.
+
+## 4. Переменные окружения
+
+Для контейнеров используется `x-app-environment` в `docker-compose.yml`:
+
+- `DATABASE_URL` указывает на `postgres:5432`;
+- `REDIS_URL` — на `redis:6379`;
+- `ELASTICSEARCH_URL` — на `elasticsearch:9200`;
+- `S3_ENDPOINT` — на `minio:9000`;
+- `SMTP_HOST` — на `mailpit`;
+- `CLAMAV_HOST` — на `clamav`.
+
+Пароли и учётные данные берутся из локального `.env` или значений по умолчанию. Для stage нужны отдельные секреты.
+
+## 5. Команды
+
+```bash
+pnpm stack:up      # собрать и поднять полный стек
+pnpm stack:ps      # статус контейнеров, включая migrate
+pnpm stack:logs    # логи профиля app
+pnpm stack:down    # остановить приложения и инфраструктуру
+pnpm stage:up      # полный стек + Caddy HTTPS
+pnpm stage:down    # остановить приложения, инфраструктуру и Caddy
+pnpm stage:logs    # логи профилей app и stage
+```
+
+Для Caddy используются переменные:
+
+- `STAGE_DOMAIN` — домен;
+- `STAGE_HTTP_PORT` — внешний HTTP-порт;
+- `STAGE_HTTPS_PORT` — внешний HTTPS-порт.
+
+## 6. Проверено
+
+- Docker-образы API, worker, migrate и web собираются;
+- `migrate` завершается с кодом `0`;
+- API и worker запускаются в отдельных контейнерах;
+- SPA доступна через Nginx;
+- `/api/v1/health/live` отвечает `200`;
+- `/api/v1/health/ready` отвечает `200`, все зависимости `up`;
+- Swagger UI и `/api/docs-json` доступны через Nginx;
+- задача `system.echo` обработана worker-контейнером;
+- HTTPS-профиль Caddy отдаёт SPA, редиректит HTTP на HTTPS и передаёт security-заголовки;
+- `/api/v1/health/ready` и Swagger UI доступны через HTTPS-прокси.
+
+## 7. CI и registry
+
+В [CI workflow](../../.github/workflows/ci.yml) добавлена job `docker`:
+
+- собирает API, worker и web образы;
+- при push в `main` или `dev` публикует образы в GitHub Container Registry;
+- теги образов: `<sha>` и имя ветки.
+
+Образы:
+
+- `ghcr.io/<owner>/<repo>-api`;
+- `ghcr.io/<owner>/<repo>-worker`;
+- `ghcr.io/<owner>/<repo>-web`.
+
+## 8. Stage
+
+HTTPS-профиль `stage` с Caddy подготовлен и проверен локально: HTTP редиректит на HTTPS, TLS-сертификат локально внутренний, на реальном домене Caddy использует Let's Encrypt. Сам внешний stage ещё не развёрнут: не заданы хост, домен, SSH/registry credentials и способ размещения (облако или сервер заказчика).
+
+После выбора площадки нужно:
+
+1. Настроить stage-сервер, DNS и `STAGE_DOMAIN`, выставить `WEB_ORIGIN_DOCKER=https://<домен>` и `COOKIE_SECURE=true`.
+2. Добавить секреты `STAGE_HOST`, `STAGE_USER`, `STAGE_SSH_KEY`, `STAGE_APP_DIR` и переменные окружения stage.
+3. Развернуть образы из GHCR через Compose или оркестратор.
+4. Запустить миграции отдельным шагом.
+5. Проверить `/api/v1/health/ready`, Swagger UI и SPA на stage-домене.
+
+До этого `INF-03` остаётся частично завершённой.
+
+## 9. Ограничения
+
+- Runtime-образ API пока включает dev-зависимости; оптимизация размера образа не выполнялась.
+- Образы собираются под локальную/CI-площадку `linux/amd64`.
+- Stage-деплой и HTTPS reverse proxy не автоматизированы.
+- `docker compose --profile app up` требует остановить локальный `pnpm dev`, если он занимает порт `3000`.

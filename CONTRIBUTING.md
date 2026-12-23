@@ -59,6 +59,10 @@ docker-compose.yml  локальные зависимости
 | `pnpm worker:dev`                               | Запустить worker в watch-режиме          |
 | `pnpm worker:start`                             | Запустить собранный worker               |
 | `pnpm test:queues`                              | Проверить очереди, retry и DLQ           |
+| `pnpm stack:up`                                 | Собрать и поднять полный Docker-стек     |
+| `pnpm stack:down`                               | Остановить полный Docker-стек            |
+| `pnpm stage:up`                                 | Поднять стек с Caddy HTTPS               |
+| `pnpm stage:down`                               | Остановить стек с Caddy                  |
 
 ## Ветвление
 

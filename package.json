@@ -26,7 +26,14 @@
     "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f",
     "infra:ps": "docker compose ps",
-    "infra:reset": "docker compose down -v --remove-orphans"
+    "infra:reset": "docker compose down -v --remove-orphans",
+    "stack:up": "docker compose --profile app up -d --build",
+    "stack:down": "docker compose --profile app down",
+    "stack:logs": "docker compose --profile app logs -f",
+    "stack:ps": "docker compose --profile app ps",
+    "stage:up": "docker compose --profile app --profile stage up -d --build",
+    "stage:down": "docker compose --profile app --profile stage down",
+    "stage:logs": "docker compose --profile app --profile stage logs -f"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

@@ -14,6 +14,8 @@ ADR фиксируют значимые технические решения, �
 | [ADR-0006](0006-drizzle-and-mvp-schema.md) | Drizzle ORM и поэтапная схема данных | Принято | 23.12.2026 |
 | [ADR-0007](0007-api-conventions-and-openapi.md) | Соглашения REST API и OpenAPI 3.1 | Принято | 23.12.2026 |
 | [ADR-0008](0008-bullmq-worker.md) | BullMQ и отдельный worker-процесс | Принято | 23.12.2026 |
+| [ADR-0009](0009-docker-stack-and-images.md) | Docker-образы и полный Compose-профиль | Принято | 23.12.2026 |
+| [ADR-0010](0010-security-headers-csrf-https.md) | Security-заголовки, CSP, CSRF и HTTPS-профиль | Принято | 23.12.2026 |
 
 ## Формат нового ADR
 

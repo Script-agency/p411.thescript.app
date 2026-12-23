@@ -1,0 +1,4 @@
+{$STAGE_DOMAIN}:{$STAGE_HTTPS_PORT} {
+    encode zstd gzip
+    reverse_proxy web:80
+}

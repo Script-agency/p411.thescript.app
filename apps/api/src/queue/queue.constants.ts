@@ -1,7 +1,9 @@
 import type { DefaultJobOptions } from 'bullmq';
 
-export const SYSTEM_QUEUE = 'authority-system';
-export const DEAD_LETTER_QUEUE = 'authority-dead-letter';
+const QUEUE_NAMESPACE = process.env.NODE_ENV === 'test' ? 'authority-test' : 'authority';
+
+export const SYSTEM_QUEUE = `${QUEUE_NAMESPACE}-system`;
+export const DEAD_LETTER_QUEUE = `${QUEUE_NAMESPACE}-dead-letter`;
 
 export const SYSTEM_JOB_NAMES = {
   ECHO: 'system.echo',

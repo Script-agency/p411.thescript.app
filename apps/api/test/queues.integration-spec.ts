@@ -81,6 +81,8 @@ describe.skipIf(!runRedisTests)('BullMQ queues integration', () => {
 
   afterAll(async () => {
     await application?.close();
+    await systemQueue?.obliterate({ force: true });
+    await deadLetterQueue?.obliterate({ force: true });
     await systemQueue?.close();
     await deadLetterQueue?.close();
   });

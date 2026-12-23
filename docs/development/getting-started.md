@@ -101,6 +101,16 @@ pnpm worker:dev
 
 Подробно о сервисах, портах, томах и проверках — в [документе о локальной инфраструктуре](infrastructure.md).
 
+### Полный стек в Docker
+
+Если нужно поднять API, worker, SPA и миграции в контейнерах:
+
+```bash
+pnpm stack:up
+```
+
+SPA будет доступна на `http://localhost:8080` (порт можно переопределить через `WEB_PORT`), Swagger UI — на `http://localhost:8080/api/docs`. Перед запуском остановите локальный `pnpm dev`, если он занимает порт `3000`. Подробности — в [Docker-развёртывании](../operations/docker.md).
+
 ## 5. Основные команды
 
 | Команда | Действие |
@@ -125,6 +135,12 @@ pnpm worker:dev
 | `pnpm worker:dev` | Запустить worker в watch-режиме |
 | `pnpm worker:start` | Запустить собранный worker |
 | `pnpm test:queues` | Проверить очереди, retry, DLQ и рестарт worker |
+| `pnpm stack:up` | Собрать и поднять полный Docker-стек |
+| `pnpm stack:ps` | Статус контейнеров профиля `app` |
+| `pnpm stack:logs` | Логи приложений и инфраструктуры |
+| `pnpm stack:down` | Остановить полный стек |
+| `pnpm stage:up` | Поднять стек с Caddy HTTPS |
+| `pnpm stage:down` | Остановить стек с Caddy |
 | `pnpm --filter @authority/api start` | Запуск собранного API |
 | `pnpm --filter @authority/web preview` | Предпросмотр собранного SPA |
 
@@ -181,6 +197,7 @@ npm install -g pnpm@10.34.10
 - [Backend foundation](backend.md)
 - [Соглашения API](api-conventions.md)
 - [Фоновые задачи](queues.md)
+- [Docker-развёртывание](../operations/docker.md)
 - [Соглашения разработки](conventions.md)
 - [Архитектурный обзор](../architecture/overview.md)
 - [Статус реализации](../project/status.md)
