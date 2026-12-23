@@ -30,6 +30,7 @@
 | Работать с блоками кода | [Блоки кода](development/code-blocks.md) |
 | Открыть страницу записи | [Страница записи](development/entry-page.md) |
 | Работать с комментариями | [Комментарии](development/comments.md) |
+| Фильтровать выдачу записей | [Фильтры](development/filters.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -80,6 +81,7 @@ docs/
     0024-secure-attachments.md
     0025-entry-page-cards-and-views.md
     0026-comments.md
+    0027-backend-filters.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -99,6 +101,7 @@ docs/
     code-blocks.md           подсветка синтаксиса и копирование кода
     entry-page.md            страница, карточка и просмотры записи
     comments.md              комментарии, права и модерация
+    filters.md               серверные фильтры выдачи записей
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

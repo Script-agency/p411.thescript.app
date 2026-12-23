@@ -70,9 +70,11 @@
 
 Поддержаны:
 
-- `page`, `pageSize` (1–100), `sort` (`createdAt`, `updatedAt`, `publishedAt` + `asc`/`desc`);
-- `type`, `categoryId`, `tag`, `authorId`, `language`;
+- `page`, `pageSize`/`limit` (1–100), `sort` (`createdAt`, `updatedAt`, `publishedAt`, `viewsCount` + `asc`/`desc`);
+- `categoryId` с учётом потомков, `tags` и `tagsMode=and|or`, `tag` для совместимости, `authorId`, `dateFrom`/`dateTo`, `type`, `language`, `isTemplate`, зарезервированный `roomId`;
 - `q` — временный простой поиск по `title` и `description` через `ILIKE`.
+
+Подробнее: [filters.md](filters.md).
 
 Полноценный поиск, морфология, подсветка и синхронизация через Elasticsearch остаются задачами `SR-*`.
 

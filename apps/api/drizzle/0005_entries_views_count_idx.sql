@@ -1,0 +1,1 @@
+CREATE INDEX "entries_views_count_idx" ON "entries" USING btree ("views_count");

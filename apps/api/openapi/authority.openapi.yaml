@@ -526,6 +526,13 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Sort'
+        - name: limit
+          in: query
+          description: Синоним pageSize для ограничения размера страницы.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
         - name: q
           in: query
           description: Необязательная строка поиска.
@@ -539,6 +546,7 @@ paths:
             $ref: '#/components/schemas/EntryType'
         - name: categoryId
           in: query
+          description: Категория и все её вложенные категории.
           schema:
             type: string
             format: uuid
@@ -548,8 +556,41 @@ paths:
           schema:
             type: string
             maxLength: 50
+        - name: tags
+          in: query
+          description: Slug'и тегов через запятую.
+          schema:
+            type: string
+            maxLength: 500
+        - name: tagsMode
+          in: query
+          description: Режим объединения нескольких тегов.
+          schema:
+            type: string
+            enum: [and, or]
+            default: and
         - name: authorId
           in: query
+          schema:
+            type: string
+            format: uuid
+        - name: dateFrom
+          in: query
+          description: Нижняя граница даты создания (ISO 8601).
+          schema:
+            type: string
+        - name: dateTo
+          in: query
+          description: Верхняя граница даты создания (ISO 8601).
+          schema:
+            type: string
+        - name: isTemplate
+          in: query
+          schema:
+            type: boolean
+        - name: roomId
+          in: query
+          description: Зарезервировано для комнат; публичная выдача всегда содержит только глобальные записи.
           schema:
             type: string
             format: uuid
@@ -1439,7 +1480,7 @@ components:
       required: false
       description: |
         Сортировка в формате `field:asc` или `field:desc`.
-        Допустимые поля определяются операцией.
+        Допустимые поля определяются операцией; для `/entries` доступны `createdAt`, `updatedAt`, `publishedAt`, `viewsCount`.
       schema:
         type: string
         example: createdAt:desc

@@ -19,9 +19,11 @@ import {
   desc,
   eq,
   exists,
+  gte,
   ilike,
   inArray,
   isNull,
+  lte,
   or,
   sql,
   type SQL,
@@ -114,6 +116,16 @@ function entryDeleted(): ConflictException {
   });
 }
 
+function parseDateBoundary(value: string, endOfDay: boolean): Date {
+  const date = new Date(value);
+
+  if (endOfDay && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    date.setUTCHours(23, 59, 59, 999);
+  }
+
+  return date;
+}
+
 function isIdempotencyUniqueViolation(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) {
     return false;
@@ -139,6 +151,7 @@ export class EntriesService {
   ) {}
 
   async list(query: ListEntriesQueryDto): Promise<EntryListResponse> {
+    const pageSize = query.limit ?? query.pageSize;
     const conditions: SQL[] = [
       eq(entries.status, 'published'),
       isNull(entries.deletedAt),
@@ -155,31 +168,81 @@ export class EntriesService {
     }
 
     if (query.categoryId) {
-      conditions.push(eq(entries.categoryId, query.categoryId));
+      const categoryIds = await this.getCategoryIdsIncludingDescendants(query.categoryId);
+      conditions.push(inArray(entries.categoryId, categoryIds));
     }
 
     if (query.authorId) {
       conditions.push(eq(entries.authorId, query.authorId));
     }
 
+    if (query.dateFrom) {
+      conditions.push(gte(entries.createdAt, parseDateBoundary(query.dateFrom, false)));
+    }
+
+    if (query.dateTo) {
+      conditions.push(lte(entries.createdAt, parseDateBoundary(query.dateTo, true)));
+    }
+
+    if (query.dateFrom && query.dateTo) {
+      const dateFrom = parseDateBoundary(query.dateFrom, false);
+      const dateTo = parseDateBoundary(query.dateTo, true);
+
+      if (dateFrom > dateTo) {
+        throw new BadRequestException({
+          code: 'INVALID_DATE_RANGE',
+          detail: 'dateFrom must be earlier than or equal to dateTo',
+        });
+      }
+    }
+
     if (query.language) {
       conditions.push(eq(entries.language, query.language));
     }
 
-    if (query.tag) {
-      conditions.push(
-        exists(
-          this.db
-            .select({ one: sql`1` })
-            .from(entryTags)
-            .innerJoin(tags, eq(tags.id, entryTags.tagId))
-            .where(and(eq(entryTags.entryId, entries.id), eq(tags.slug, query.tag))),
-        ),
-      );
+    if (query.isTemplate !== undefined) {
+      conditions.push(eq(entries.isOfficialTemplate, query.isTemplate));
+    }
+
+    if (query.roomId) {
+      conditions.push(eq(entries.roomId, query.roomId));
+    }
+
+    const rawTags = (query.tags ?? (query.tag ? [query.tag] : []))
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+    const tagSlugs = [
+      ...new Set(rawTags.map((tag) => slugifyTag(tag)).filter((tag) => tag.length > 0)),
+    ];
+
+    if (tagSlugs.length > 0) {
+      if (query.tagsMode === 'or') {
+        conditions.push(
+          exists(
+            this.db
+              .select({ one: sql`1` })
+              .from(entryTags)
+              .innerJoin(tags, eq(tags.id, entryTags.tagId))
+              .where(and(eq(entryTags.entryId, entries.id), inArray(tags.slug, tagSlugs))),
+          ),
+        );
+      } else {
+        for (const tagSlug of tagSlugs) {
+          conditions.push(
+            exists(
+              this.db
+                .select({ one: sql`1` })
+                .from(entryTags)
+                .innerJoin(tags, eq(tags.id, entryTags.tagId))
+                .where(and(eq(entryTags.entryId, entries.id), eq(tags.slug, tagSlug))),
+            ),
+          );
+        }
+      }
     }
 
     const [sortField, sortDirection] = query.sort.split(':') as [
-      'createdAt' | 'updatedAt' | 'publishedAt',
+      'createdAt' | 'updatedAt' | 'publishedAt' | 'viewsCount',
       'asc' | 'desc',
     ];
     const sortColumn =
@@ -187,9 +250,11 @@ export class EntriesService {
         ? entries.updatedAt
         : sortField === 'publishedAt'
           ? entries.publishedAt
-          : entries.createdAt;
+          : sortField === 'viewsCount'
+            ? entries.viewsCount
+            : entries.createdAt;
     const orderBy = sortDirection === 'asc' ? asc(sortColumn) : desc(sortColumn);
-    const offset = (query.page - 1) * query.pageSize;
+    const offset = (query.page - 1) * pageSize;
     const where = and(...conditions);
 
     const totalRows = await this.db.select({ total: count() }).from(entries).where(where);
@@ -199,7 +264,7 @@ export class EntriesService {
       .from(entries)
       .where(where)
       .orderBy(orderBy, desc(entries.id))
-      .limit(query.pageSize)
+      .limit(pageSize)
       .offset(offset);
 
     const [tagsByEntry, categoriesByEntry, authorsByEntry] = await Promise.all([
@@ -219,9 +284,9 @@ export class EntriesService {
       ),
       pagination: {
         page: query.page,
-        pageSize: query.pageSize,
+        pageSize,
         total,
-        totalPages: total === 0 ? 0 : Math.ceil(total / query.pageSize),
+        totalPages: total === 0 ? 0 : Math.ceil(total / pageSize),
       },
     };
   }
@@ -833,6 +898,43 @@ export class EntriesService {
     }
 
     return result;
+  }
+
+  private async getCategoryIdsIncludingDescendants(categoryId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: categories.id, parentId: categories.parentId })
+      .from(categories);
+    const childrenByParent = new Map<string, string[]>();
+
+    for (const row of rows) {
+      if (!row.parentId) {
+        continue;
+      }
+
+      const children = childrenByParent.get(row.parentId) ?? [];
+      children.push(row.id);
+      childrenByParent.set(row.parentId, children);
+    }
+
+    const result = new Set<string>([categoryId]);
+    const queue = [categoryId];
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+
+      if (!current) {
+        continue;
+      }
+
+      for (const childId of childrenByParent.get(current) ?? []) {
+        if (!result.has(childId)) {
+          result.add(childId);
+          queue.push(childId);
+        }
+      }
+    }
+
+    return [...result];
   }
 
   private async getCategoryForEntry(categoryId: string | null): Promise<CategoryResponse | null> {

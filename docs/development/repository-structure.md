@@ -217,7 +217,8 @@ docs/
 │  ├─ 0023-markdown-xss-protection.md
 │  ├─ 0024-secure-attachments.md
 │  ├─ 0025-entry-page-cards-and-views.md
-│  └─ 0026-comments.md
+│  ├─ 0026-comments.md
+│  └─ 0027-backend-filters.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -239,6 +240,7 @@ docs/
 │  ├─ code-blocks.md
 │  ├─ entry-page.md
 │  ├─ comments.md
+│  ├─ filters.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

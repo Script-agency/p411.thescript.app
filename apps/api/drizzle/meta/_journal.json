@@ -36,6 +36,13 @@
       "when": 1798058438480,
       "tag": "0004_attachments_idempotency",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798060731920,
+      "tag": "0005_entries_views_count_idx",
+      "breakpoints": true
     }
   ]
 }

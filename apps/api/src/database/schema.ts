@@ -194,6 +194,7 @@ export const entries = pgTable(
       .where(sql`${table.deletedAt} is null`),
     index('entries_language_idx').on(table.language),
     index('entries_is_official_template_idx').on(table.isOfficialTemplate),
+    index('entries_views_count_idx').on(table.viewsCount),
     uniqueIndex('entries_author_idempotency_key_unique')
       .on(table.authorId, table.idempotencyKey)
       .where(sql`${table.idempotencyKey} is not null`),

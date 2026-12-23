@@ -626,6 +626,224 @@ describe('Entries CRUD (e2e)', () => {
     expect(purged.status).toBe(404);
   });
 
+  it('filters by category descendants, author, dates, type, language and template', async () => {
+    const author = await createUser('filter-author');
+    const other = await createUser('filter-other');
+    const parent = await createCategory('Filter parent');
+    const [child] = await db
+      .insert(categories)
+      .values({
+        name: 'Filter child',
+        slug: `filter-child-${randomUUID()}`,
+        parentId: parent.id,
+      })
+      .returning({ id: categories.id });
+    const otherCategory = await createCategory('Filter other');
+
+    if (!child) {
+      throw new Error('Child category was not created');
+    }
+
+    createdCategoryIds.push(child.id);
+
+    const tagAlpha = `filter-a-${randomUUID().slice(0, 8)}`;
+    const tagBeta = `filter-b-${randomUUID().slice(0, 8)}`;
+    const parentEntry = await createEntry(author, {
+      title: `Filter parent ${randomUUID()}`,
+      categoryId: parent.id,
+      tags: [tagAlpha, tagBeta],
+      type: 'article',
+      language: 'typescript',
+    });
+    const childEntry = await createEntry(author, {
+      title: `Filter child ${randomUUID()}`,
+      categoryId: child.id,
+      tags: [tagAlpha],
+      type: 'article',
+      language: 'typescript',
+    });
+    const snippetEntry = await createEntry(other, {
+      title: `Filter snippet ${randomUUID()}`,
+      categoryId: otherCategory.id,
+      tags: [tagBeta],
+      type: 'snippet',
+      language: 'python',
+    });
+    const templateEntry = await createEntry(other, {
+      title: `Filter template ${randomUUID()}`,
+      categoryId: otherCategory.id,
+      tags: [tagAlpha, tagBeta],
+      type: 'snippet',
+      language: 'python',
+    });
+
+    for (const entry of [parentEntry, childEntry]) {
+      await publishEntry(author, entry.id);
+    }
+
+    for (const entry of [snippetEntry, templateEntry]) {
+      await publishEntry(other, entry.id);
+    }
+
+    await db
+      .update(entries)
+      .set({ createdAt: new Date('2026-01-10T10:00:00.000Z'), viewsCount: 10 })
+      .where(eq(entries.id, parentEntry.id));
+    await db
+      .update(entries)
+      .set({ createdAt: new Date('2026-01-20T10:00:00.000Z'), viewsCount: 20 })
+      .where(eq(entries.id, childEntry.id));
+    await db
+      .update(entries)
+      .set({ createdAt: new Date('2026-02-10T10:00:00.000Z'), viewsCount: 30 })
+      .where(eq(entries.id, snippetEntry.id));
+    await db
+      .update(entries)
+      .set({
+        createdAt: new Date('2026-02-20T10:00:00.000Z'),
+        viewsCount: 40,
+        isOfficialTemplate: true,
+      })
+      .where(eq(entries.id, templateEntry.id));
+
+    const byCategory = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      categoryId: parent.id,
+      pageSize: 100,
+    });
+    expect(byCategory.status).toBe(200);
+    expect(byCategory.body.items.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining([parentEntry.id, childEntry.id]),
+    );
+    expect(byCategory.body.items.map((item: { id: string }) => item.id)).not.toContain(
+      snippetEntry.id,
+    );
+
+    const byDate = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      authorId: author.id,
+      dateFrom: '2026-01-15',
+      dateTo: '2026-01-31',
+    });
+    expect(byDate.status).toBe(200);
+    expect(byDate.body.items.map((item: { id: string }) => item.id)).toEqual([childEntry.id]);
+
+    const byTypeAndLanguage = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      authorId: other.id,
+      type: 'snippet',
+      language: 'python',
+    });
+    expect(byTypeAndLanguage.status).toBe(200);
+    expect(byTypeAndLanguage.body.items).toHaveLength(2);
+
+    const templates = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      authorId: other.id,
+      isTemplate: true,
+    });
+    expect(templates.status).toBe(200);
+    expect(templates.body.items.map((item: { id: string }) => item.id)).toEqual([templateEntry.id]);
+
+    const reservedRoom = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      authorId: author.id,
+      roomId: randomUUID(),
+    });
+    expect(reservedRoom.status).toBe(200);
+    expect(reservedRoom.body.items).toHaveLength(0);
+
+    const badRange = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      dateFrom: '2026-02-01',
+      dateTo: '2026-01-01',
+    });
+    expect(badRange.status).toBe(400);
+    expect(badRange.body.code).toBe('INVALID_DATE_RANGE');
+
+    const badMode = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      tags: tagAlpha,
+      tagsMode: 'xor',
+    });
+    expect(badMode.status).toBe(400);
+
+    const badCategory = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      categoryId: 'not-a-uuid',
+    });
+    expect(badCategory.status).toBe(400);
+
+    const badLimit = await request(app.getHttpServer()).get('/api/v1/entries').query({
+      limit: 0,
+    });
+    expect(badLimit.status).toBe(400);
+  });
+
+  it('filters by tags with AND/OR, sorts by views and supports limit', async () => {
+    const author = await createUser('tags-filter-author');
+    const tagAlpha = `and-a-${randomUUID().slice(0, 8)}`;
+    const tagBeta = `and-b-${randomUUID().slice(0, 8)}`;
+    const both = await createEntry(author, {
+      title: `Both tags ${randomUUID()}`,
+      tags: [tagAlpha, tagBeta],
+    });
+    const onlyAlpha = await createEntry(author, {
+      title: `Alpha tag ${randomUUID()}`,
+      tags: [tagAlpha],
+    });
+    const onlyBeta = await createEntry(author, {
+      title: `Beta tag ${randomUUID()}`,
+      tags: [tagBeta],
+    });
+    const bothOther = await createEntry(author, {
+      title: `Both tags other ${randomUUID()}`,
+      tags: [tagAlpha, tagBeta],
+    });
+
+    for (const entry of [both, onlyAlpha, onlyBeta, bothOther]) {
+      await publishEntry(author, entry.id);
+    }
+
+    await db.update(entries).set({ viewsCount: 10 }).where(eq(entries.id, both.id));
+    await db.update(entries).set({ viewsCount: 20 }).where(eq(entries.id, onlyAlpha.id));
+    await db.update(entries).set({ viewsCount: 30 }).where(eq(entries.id, onlyBeta.id));
+    await db.update(entries).set({ viewsCount: 40 }).where(eq(entries.id, bothOther.id));
+
+    const andMode = await request(app.getHttpServer())
+      .get('/api/v1/entries')
+      .query({
+        tags: `${tagAlpha},${tagBeta}`,
+        tagsMode: 'and',
+        pageSize: 100,
+      });
+    expect(andMode.status).toBe(200);
+    expect(andMode.body.items.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining([both.id, bothOther.id]),
+    );
+    expect(andMode.body.items.map((item: { id: string }) => item.id)).not.toContain(onlyAlpha.id);
+    expect(andMode.body.items.map((item: { id: string }) => item.id)).not.toContain(onlyBeta.id);
+
+    const orMode = await request(app.getHttpServer())
+      .get('/api/v1/entries')
+      .query({
+        tags: `${tagAlpha},${tagBeta}`,
+        tagsMode: 'or',
+        pageSize: 100,
+      });
+    expect(orMode.status).toBe(200);
+    expect(orMode.body.items.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining([both.id, onlyAlpha.id, onlyBeta.id, bothOther.id]),
+    );
+
+    const sorted = await request(app.getHttpServer())
+      .get('/api/v1/entries')
+      .query({
+        tags: `${tagAlpha},${tagBeta}`,
+        tagsMode: 'or',
+        sort: 'viewsCount:desc',
+        limit: 2,
+      });
+    expect(sorted.status).toBe(200);
+    expect(sorted.body.items.map((item: { id: string }) => item.id)).toEqual([
+      bothOther.id,
+      onlyBeta.id,
+    ]);
+    expect(sorted.body.pagination).toMatchObject({ pageSize: 2, total: 4, totalPages: 2 });
+  });
+
   it('includes the author and counts unique views', async () => {
     const author = await createUser('views-author');
     const entry = await createEntry(author);
