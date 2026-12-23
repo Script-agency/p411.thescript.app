@@ -1,0 +1,104 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { and, eq } from 'drizzle-orm';
+
+import { refreshSessions, users } from '../database/schema';
+import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
+import type { AccessTokenPayload, AuthenticatedRequest, Database } from './auth.types';
+import { publicUserColumns } from './auth.types';
+
+@Injectable()
+export class JwtAuthGuard implements CanActivate {
+  constructor(
+    private readonly jwt: JwtService,
+    @Inject(DRIZZLE) private readonly db: Database,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const authorization = request.headers.authorization;
+
+    if (!authorization?.startsWith('Bearer ')) {
+      throw new UnauthorizedException({
+        code: 'UNAUTHORIZED',
+        detail: 'Access token is missing',
+      });
+    }
+
+    const token = authorization.slice('Bearer '.length).trim();
+
+    if (!token) {
+      throw new UnauthorizedException({
+        code: 'UNAUTHORIZED',
+        detail: 'Access token is missing',
+      });
+    }
+
+    let payload: AccessTokenPayload;
+
+    try {
+      payload = await this.jwt.verifyAsync<AccessTokenPayload>(token);
+    } catch {
+      throw new UnauthorizedException({
+        code: 'UNAUTHORIZED',
+        detail: 'Access token is invalid or expired',
+      });
+    }
+
+    if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string') {
+      throw new UnauthorizedException({
+        code: 'UNAUTHORIZED',
+        detail: 'Access token is invalid',
+      });
+    }
+
+    const [record] = await this.db
+      .select({
+        session: {
+          id: refreshSessions.id,
+          expiresAt: refreshSessions.expiresAt,
+          revokedAt: refreshSessions.revokedAt,
+        },
+        user: publicUserColumns,
+      })
+      .from(refreshSessions)
+      .innerJoin(users, eq(users.id, refreshSessions.userId))
+      .where(and(eq(refreshSessions.id, payload.sid), eq(refreshSessions.userId, payload.sub)))
+      .limit(1);
+
+    if (!record || record.session.revokedAt || record.session.expiresAt <= new Date()) {
+      throw new UnauthorizedException({
+        code: 'UNAUTHORIZED',
+        detail: 'Session is invalid or revoked',
+      });
+    }
+
+    if (record.user.status !== 'active') {
+      throw new ForbiddenException({
+        code: 'ACCOUNT_BLOCKED',
+        detail: 'Account is blocked',
+      });
+    }
+
+    if (!record.user.emailVerifiedAt) {
+      throw new ForbiddenException({
+        code: 'EMAIL_NOT_VERIFIED',
+        detail: 'Email is not verified',
+      });
+    }
+
+    request.auth = {
+      user: record.user,
+      sessionId: record.session.id,
+    };
+
+    return true;
+  }
+}

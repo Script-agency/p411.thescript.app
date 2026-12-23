@@ -1,0 +1,83 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+
+import {
+  login as loginRequest,
+  logout as logoutRequest,
+  logoutAll as logoutAllRequest,
+  refreshSession,
+  type AuthUser,
+} from '../api';
+
+type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  status: AuthStatus;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [status, setStatus] = useState<AuthStatus>('loading');
+
+  useEffect(() => {
+    let active = true;
+
+    void refreshSession().then((response) => {
+      if (!active) {
+        return;
+      }
+
+      if (response) {
+        setUser(response.user);
+        setStatus('authenticated');
+        return;
+      }
+
+      setUser(null);
+      setStatus('anonymous');
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function login(email: string, password: string): Promise<void> {
+    const response = await loginRequest(email, password);
+    setUser(response.user);
+    setStatus('authenticated');
+  }
+
+  async function logout(): Promise<void> {
+    await logoutRequest();
+    setUser(null);
+    setStatus('anonymous');
+  }
+
+  async function logoutAll(): Promise<void> {
+    await logoutAllRequest();
+    setUser(null);
+    setStatus('anonymous');
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, status, login, logout, logoutAll }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error('useAuth must be used inside AuthProvider');
+  }
+
+  return context;
+}

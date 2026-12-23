@@ -9,6 +9,7 @@ process.env.API_PORT = '3001';
 process.env.WEB_ORIGIN = 'http://localhost:5173';
 process.env.COOKIE_SECURE = 'false';
 process.env.AUTH_RATE_LIMIT_REGISTER_PER_HOUR = '1000';
+process.env.JWT_ACCESS_SECRET = 'test-only-jwt-secret-please-change-1234567890';
 process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL ?? 'silent';
 process.env.DATABASE_URL ??=
   'postgresql://authority:authority_dev_password@localhost:5432/authority';

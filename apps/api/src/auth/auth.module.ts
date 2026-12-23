@@ -1,15 +1,32 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
+import type { Env } from '../config/env.schema';
 import { MailModule } from '../mail/mail.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { MeController } from './me.controller';
 import { PasswordService } from './password.service';
 
 @Module({
-  imports: [MailModule],
-  controllers: [AuthController],
-  providers: [AuthService, PasswordService, RateLimitService],
-  exports: [AuthService, PasswordService],
+  imports: [
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        secret: config.get('JWT_ACCESS_SECRET', { infer: true }),
+        signOptions: {
+          expiresIn: config.get('JWT_ACCESS_TTL_SECONDS', { infer: true }),
+        },
+      }),
+    }),
+    MailModule,
+  ],
+  controllers: [AuthController, MeController],
+  providers: [AuthService, PasswordService, RateLimitService, JwtAuthGuard],
+  exports: [AuthService, PasswordService, JwtAuthGuard],
 })
 export class AuthModule {}

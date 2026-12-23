@@ -46,7 +46,12 @@
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 400 | Ошибка DTO или бизнес-валидации |
 | `EMAIL_VERIFICATION_TOKEN_INVALID` | 400 | Токен подтверждения email недействителен или истёк |
+| `INVALID_CREDENTIALS` | 401 | Неверный email или пароль |
+| `INVALID_REFRESH_TOKEN` | 401 | Refresh-токен отсутствует, недействителен или просрочен |
+| `REFRESH_TOKEN_REUSED` | 401 | Обнаружено повторное использование старого refresh-токена |
 | `UNAUTHORIZED` | 401 | Нет или истёк access-токен |
+| `ACCOUNT_BLOCKED` | 403 | Аккаунт заблокирован |
+| `EMAIL_NOT_VERIFIED` | 403 | Email не подтверждён |
 | `FORBIDDEN` | 403 | Недостаточно прав |
 | `CSRF_TOKEN_INVALID` | 403 | Отсутствует или неверен CSRF-токен |
 | `NOT_FOUND` | 404 | Ресурс не найден или скрыт |

@@ -18,6 +18,7 @@
 | Запустить и понять фоновые задачи | [Фоновые задачи (BullMQ)](development/queues.md) |
 | Поднять весь стек в Docker | [Docker-развёртывание](operations/docker.md) |
 | Понять регистрацию и подтверждение email | [Регистрация и подтверждение email](development/auth.md) |
+| Понять вход, сессии и refresh | [Вход и сессии](development/sessions.md) |
 | Разобраться в структуре репозитория | [Структура репозитория](development/repository-structure.md) |
 | Узнать правила разработки | [Соглашения разработки](development/conventions.md) |
 | Понять текущую архитектуру | [Архитектурный обзор](architecture/overview.md) |
@@ -51,6 +52,7 @@ docs/
     0009-docker-stack-and-images.md
     0010-security-headers-csrf-https.md
     0011-registration-email-verification.md
+    0012-stateless-access-and-rotating-refresh.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -58,6 +60,7 @@ docs/
     api-conventions.md       REST, пагинация, ошибки, SSE, OpenAPI
     queues.md                BullMQ, worker, retries, DLQ и метрики
     auth.md                  регистрация, подтверждение email и rate limit
+    sessions.md              вход, access/refresh, ротация и logout
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/

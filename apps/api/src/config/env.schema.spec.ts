@@ -23,6 +23,7 @@ function validEnv(): Record<string, string> {
     SMTP_FROM: 'Authority <noreply@authority.local>',
     CLAMAV_HOST: 'localhost',
     CLAMAV_PORT: '3310',
+    JWT_ACCESS_SECRET: 'test-only-jwt-secret-please-change-1234567890',
   };
 }
 

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 
 import { APP_NAME } from '@authority/shared';
 
 import { apiBaseUrl } from '../api';
+import { useAuth } from '../auth/AuthContext';
 
 type ApiState = 'checking' | 'online' | 'offline';
 
 export function Layout() {
+  const navigate = useNavigate();
+  const { user, status: authStatus, logout, logoutAll } = useAuth();
   const [apiState, setApiState] = useState<ApiState>('checking');
 
   useEffect(() => {
@@ -38,6 +41,20 @@ export function Layout() {
     offline: 'API недоступен',
   }[apiState];
 
+  async function handleLogout(allDevices: boolean): Promise<void> {
+    try {
+      if (allDevices) {
+        await logoutAll();
+      } else {
+        await logout();
+      }
+
+      navigate('/');
+    } catch {
+      // The session state stays unchanged if the server cannot revoke it.
+    }
+  }
+
   return (
     <div className="page">
       <header className="topbar">
@@ -46,7 +63,21 @@ export function Layout() {
           <span>{APP_NAME}</span>
         </Link>
         <nav className="nav" aria-label="Основная навигация">
-          <NavLink to="/register">Регистрация</NavLink>
+          {authStatus === 'authenticated' && user ? (
+            <>
+              <NavLink className="nav-user" to="/me">
+                {user.displayName}
+              </NavLink>
+              <button className="nav-button" type="button" onClick={() => void handleLogout(false)}>
+                Выйти
+              </button>
+              <button className="nav-button" type="button" onClick={() => void handleLogout(true)}>
+                Выйти везде
+              </button>
+            </>
+          ) : null}
+          {authStatus === 'anonymous' ? <NavLink to="/login">Вход</NavLink> : null}
+          {authStatus !== 'authenticated' ? <NavLink to="/register">Регистрация</NavLink> : null}
           <span className={`status status--${apiState}`}>
             <span className="status-dot" />
             {apiStatusLabel}

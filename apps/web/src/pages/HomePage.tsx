@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
 
+import { useAuth } from '../auth/AuthContext';
+
 export function HomePage() {
+  const { status } = useAuth();
+
   return (
     <>
       <section className="hero">
@@ -11,9 +15,22 @@ export function HomePage() {
           администрирование.
         </p>
         <div className="hero-actions">
-          <Link className="button" to="/register">
-            Создать аккаунт
-          </Link>
+          {status === 'authenticated' ? (
+            <Link className="button" to="/me">
+              Открыть профиль
+            </Link>
+          ) : (
+            <>
+              <Link className="button" to="/register">
+                Создать аккаунт
+              </Link>
+              {status === 'anonymous' ? (
+                <Link className="button button--secondary" to="/login">
+                  Войти
+                </Link>
+              ) : null}
+            </>
+          )}
         </div>
       </section>
 

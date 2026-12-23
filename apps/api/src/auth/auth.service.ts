@@ -1,44 +1,40 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
   Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import type { Env } from '../config/env.schema';
-import { emailVerificationTokens, type DatabaseSchema, type User, users } from '../database/schema';
+import { emailVerificationTokens, refreshSessions, users, type User } from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
 import { MailService } from '../mail/mail.service';
 import { createVerificationToken, hashToken } from './auth.tokens';
+import type { AccessTokenPayload, Database, PublicUser, SessionResult } from './auth.types';
+import { publicUserColumns } from './auth.types';
+import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import { PasswordService } from './password.service';
-
-type Database = NodePgDatabase<DatabaseSchema>;
-type PublicUser = Omit<User, 'passwordHash'>;
-
-const publicUserColumns = {
-  id: users.id,
-  email: users.email,
-  displayName: users.displayName,
-  avatarUrl: users.avatarUrl,
-  globalRole: users.globalRole,
-  status: users.status,
-  emailVerifiedAt: users.emailVerifiedAt,
-  lastLoginAt: users.lastLoginAt,
-  createdAt: users.createdAt,
-  updatedAt: users.updatedAt,
-};
 
 export interface RegisterResult {
   user: PublicUser;
   message: string;
+}
+
+interface ParsedRefreshToken {
+  sessionId: string;
+  secret: string;
 }
 
 function normalizeEmail(email: string): string {
@@ -64,6 +60,57 @@ function rateLimited(): HttpException {
   );
 }
 
+function invalidCredentials(): UnauthorizedException {
+  return new UnauthorizedException({
+    code: 'INVALID_CREDENTIALS',
+    detail: 'Invalid email or password',
+  });
+}
+
+function invalidRefreshToken(): UnauthorizedException {
+  return new UnauthorizedException({
+    code: 'INVALID_REFRESH_TOKEN',
+    detail: 'Refresh token is invalid or expired',
+  });
+}
+
+function withoutPasswordHash(user: User): PublicUser {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
+    globalRole: user.globalRole,
+    status: user.status,
+    emailVerifiedAt: user.emailVerifiedAt,
+    lastLoginAt: user.lastLoginAt,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
+
+function createRefreshToken(sessionId: string): { token: string; tokenHash: string } {
+  const secret = randomBytes(32).toString('base64url');
+
+  return {
+    token: `${sessionId}.${secret}`,
+    tokenHash: hashToken(secret),
+  };
+}
+
+function parseRefreshToken(token: string): ParsedRefreshToken | null {
+  const separatorIndex = token.indexOf('.');
+
+  if (separatorIndex <= 0 || separatorIndex === token.length - 1) {
+    return null;
+  }
+
+  return {
+    sessionId: token.slice(0, separatorIndex),
+    secret: token.slice(separatorIndex + 1),
+  };
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -72,6 +119,7 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly rateLimit: RateLimitService,
     private readonly mail: MailService,
+    private readonly jwt: JwtService,
     @InjectPinoLogger(AuthService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -239,6 +287,214 @@ export class AuthService {
     });
 
     await this.sendVerificationEmail(user, verification.token);
+  }
+
+  async login(dto: LoginDto, ip: string, userAgent: string | null): Promise<SessionResult> {
+    const email = normalizeEmail(dto.email);
+    const [record] = await this.db
+      .select()
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`)
+      .limit(1);
+
+    if (!record || !(await this.passwords.verify(record.passwordHash, dto.password))) {
+      throw invalidCredentials();
+    }
+
+    if (record.status !== 'active') {
+      throw new ForbiddenException({
+        code: 'ACCOUNT_BLOCKED',
+        detail: 'Account is blocked',
+      });
+    }
+
+    if (!record.emailVerifiedAt) {
+      throw new ForbiddenException({
+        code: 'EMAIL_NOT_VERIFIED',
+        detail: 'Email is not verified',
+      });
+    }
+
+    const now = new Date();
+    const sessionId = randomUUID();
+    const refresh = createRefreshToken(sessionId);
+    const refreshTtlDays = this.config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true });
+    const refreshExpiresAt = new Date(now.getTime() + refreshTtlDays * 24 * 60 * 60 * 1000);
+
+    await this.db.transaction(async (transaction) => {
+      await transaction.insert(refreshSessions).values({
+        id: sessionId,
+        userId: record.id,
+        tokenHash: refresh.tokenHash,
+        expiresAt: refreshExpiresAt,
+        userAgent,
+        ip,
+      });
+
+      await transaction.update(users).set({ lastLoginAt: now }).where(eq(users.id, record.id));
+    });
+
+    const user: PublicUser = {
+      ...withoutPasswordHash(record),
+      lastLoginAt: now,
+    };
+
+    return {
+      response: {
+        accessToken: await this.signAccessToken(user.id, sessionId),
+        user,
+      },
+      refreshToken: refresh.token,
+      refreshExpiresAt,
+    };
+  }
+
+  async refreshSession(
+    rawToken: string,
+    ip: string,
+    userAgent: string | null,
+  ): Promise<SessionResult> {
+    const parsed = parseRefreshToken(rawToken);
+
+    if (!parsed) {
+      throw invalidRefreshToken();
+    }
+
+    const now = new Date();
+    const refreshTtlDays = this.config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true });
+    const outcome = await this.db.transaction(async (transaction) => {
+      const [session] = await transaction
+        .select()
+        .from(refreshSessions)
+        .where(eq(refreshSessions.id, parsed.sessionId))
+        .limit(1)
+        .for('update');
+
+      if (!session || session.revokedAt || session.expiresAt <= now) {
+        return { kind: 'invalid' as const };
+      }
+
+      if (session.tokenHash !== hashToken(parsed.secret)) {
+        await transaction
+          .update(refreshSessions)
+          .set({ revokedAt: now })
+          .where(
+            and(eq(refreshSessions.userId, session.userId), isNull(refreshSessions.revokedAt)),
+          );
+        return {
+          kind: 'reused' as const,
+          userId: session.userId,
+        };
+      }
+
+      const [record] = await transaction
+        .select()
+        .from(users)
+        .where(eq(users.id, session.userId))
+        .limit(1);
+
+      if (!record) {
+        return { kind: 'invalid' as const };
+      }
+
+      if (record.status !== 'active') {
+        await transaction
+          .update(refreshSessions)
+          .set({ revokedAt: now })
+          .where(eq(refreshSessions.id, session.id));
+        return { kind: 'blocked' as const };
+      }
+
+      if (!record.emailVerifiedAt) {
+        await transaction
+          .update(refreshSessions)
+          .set({ revokedAt: now })
+          .where(eq(refreshSessions.id, session.id));
+        return { kind: 'unverified' as const };
+      }
+
+      const rotated = createRefreshToken(session.id);
+      const refreshExpiresAt = new Date(now.getTime() + refreshTtlDays * 24 * 60 * 60 * 1000);
+
+      await transaction
+        .update(refreshSessions)
+        .set({
+          tokenHash: rotated.tokenHash,
+          expiresAt: refreshExpiresAt,
+        })
+        .where(eq(refreshSessions.id, session.id));
+
+      return {
+        kind: 'success' as const,
+        user: withoutPasswordHash(record),
+        refreshToken: rotated.token,
+        refreshExpiresAt,
+      };
+    });
+
+    if (outcome.kind === 'reused') {
+      this.logger.warn(
+        {
+          userId: outcome.userId,
+          sessionId: parsed.sessionId,
+          ip,
+          userAgent,
+        },
+        'Refresh token reuse detected',
+      );
+      throw new UnauthorizedException({
+        code: 'REFRESH_TOKEN_REUSED',
+        detail: 'Refresh token reuse detected',
+      });
+    }
+
+    if (outcome.kind === 'blocked') {
+      throw new ForbiddenException({
+        code: 'ACCOUNT_BLOCKED',
+        detail: 'Account is blocked',
+      });
+    }
+
+    if (outcome.kind === 'unverified') {
+      throw new ForbiddenException({
+        code: 'EMAIL_NOT_VERIFIED',
+        detail: 'Email is not verified',
+      });
+    }
+
+    if (outcome.kind !== 'success') {
+      throw invalidRefreshToken();
+    }
+
+    return {
+      response: {
+        accessToken: await this.signAccessToken(outcome.user.id, parsed.sessionId),
+        user: outcome.user,
+      },
+      refreshToken: outcome.refreshToken,
+      refreshExpiresAt: outcome.refreshExpiresAt,
+    };
+  }
+
+  async logout(sessionId: string): Promise<void> {
+    await this.db
+      .update(refreshSessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(refreshSessions.id, sessionId), isNull(refreshSessions.revokedAt)));
+  }
+
+  async logoutAll(userId: string): Promise<void> {
+    await this.db
+      .update(refreshSessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(refreshSessions.userId, userId), isNull(refreshSessions.revokedAt)));
+  }
+
+  private async signAccessToken(userId: string, sessionId: string): Promise<string> {
+    return this.jwt.signAsync({
+      sub: userId,
+      sid: sessionId,
+    } satisfies AccessTokenPayload);
   }
 
   private async sendVerificationEmail(user: PublicUser, token: string): Promise<void> {

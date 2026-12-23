@@ -24,6 +24,8 @@ describe('OpenAPI contract', () => {
         '/api/v1/auth/email/resend',
         '/api/v1/auth/login',
         '/api/v1/auth/refresh',
+        '/api/v1/auth/logout',
+        '/api/v1/auth/logout-all',
         '/api/v1/me',
         '/api/v1/entries',
         '/api/v1/entries/{id}',
@@ -39,6 +41,10 @@ describe('OpenAPI contract', () => {
       '/api/v1/auth/register',
       '/api/v1/auth/email/verify',
       '/api/v1/auth/email/resend',
+      '/api/v1/auth/login',
+      '/api/v1/auth/refresh',
+      '/api/v1/auth/logout',
+      '/api/v1/auth/logout-all',
     ]) {
       expect(
         (document.paths[path]?.post as Record<string, unknown> | undefined)?.[
@@ -46,6 +52,12 @@ describe('OpenAPI contract', () => {
         ],
       ).toBe('implemented');
     }
+
+    expect(
+      (document.paths['/api/v1/me']?.get as Record<string, unknown> | undefined)?.[
+        'x-authority-implementation-status'
+      ],
+    ).toBe('implemented');
   });
 
   it('includes security, errors, pagination, idempotency and SSE contracts', () => {

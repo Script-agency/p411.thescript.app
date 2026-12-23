@@ -43,7 +43,7 @@ apps/api/
 │  ├─ app.module.ts         корневой модуль
 │  ├─ app.setup.ts          общая настройка приложения, CORS, Helmet, CSRF и body limits
 │  ├─ instrument.ts         ранняя инициализация Sentry
-│  ├─ auth/                 регистрация, подтверждение email и Argon2id
+│  ├─ auth/                 регистрация, сессии, Argon2id, JWT и guard
 │  ├─ config/               env schema, пути .env, CORS
 │  ├─ common/
 │  │  ├─ errors/            Problem Details и глобальный фильтр
@@ -78,7 +78,12 @@ apps/api/
 - `GET /api/v1/health/ready`;
 - `POST /api/v1/auth/register`;
 - `POST /api/v1/auth/email/verify`;
-- `POST /api/v1/auth/email/resend`.
+- `POST /api/v1/auth/email/resend`;
+- `POST /api/v1/auth/login`;
+- `POST /api/v1/auth/refresh`;
+- `POST /api/v1/auth/logout`;
+- `POST /api/v1/auth/logout-all`;
+- `GET /api/v1/me`.
 
 Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
 
@@ -91,9 +96,10 @@ apps/web/
 ├─ src/
 │  ├─ main.tsx              точка входа
 │  ├─ App.tsx               маршруты SPA
-│  ├─ api.ts                обёртка над fetch и Problem Details
+│  ├─ api.ts                fetch, access token, CSRF и auto-refresh
+│  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, регистрация, подтверждение email
+│  ├─ pages/                главная, вход, регистрация, профиль, подтверждение
 │  ├─ index.css             стили каркаса и auth-страниц
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
@@ -165,7 +171,8 @@ docs/
 │  ├─ 0008-bullmq-worker.md
 │  ├─ 0009-docker-stack-and-images.md
 │  ├─ 0010-security-headers-csrf-https.md
-│  └─ 0011-registration-email-verification.md
+│  ├─ 0011-registration-email-verification.md
+│  └─ 0012-stateless-access-and-rotating-refresh.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -175,6 +182,7 @@ docs/
 │  ├─ api-conventions.md
 │  ├─ queues.md
 │  ├─ auth.md
+│  ├─ sessions.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/

@@ -2,6 +2,24 @@ import { API_PREFIX } from '@authority/shared';
 
 export const apiBaseUrl = import.meta.env.VITE_API_URL ?? `http://localhost:3000${API_PREFIX}`;
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  globalRole: 'user' | 'admin';
+  status: 'active' | 'blocked';
+  emailVerifiedAt: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  user: AuthUser;
+}
+
 interface ProblemDetails {
   code?: string;
   detail?: string;
@@ -18,11 +36,49 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+let accessToken: string | null = null;
+
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
+function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+function readCookie(name: string): string | null {
+  const prefix = `${name}=`;
+  const cookie = document.cookie.split('; ').find((value) => value.startsWith(prefix));
+
+  return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null;
+}
+
+function isUnsafeMethod(method: string): boolean {
+  return !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
+}
+
+async function rawRequest<T>(
+  path: string,
+  options: RequestInit = {},
+  token: string | null = accessToken,
+): Promise<T> {
+  const method = options.method ?? 'GET';
   const headers = new Headers(options.headers);
 
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
+  }
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  if (isUnsafeMethod(method) && !headers.has('X-CSRF-Token')) {
+    const csrfToken = readCookie('csrf_token');
+
+    if (csrfToken) {
+      headers.set('X-CSRF-Token', csrfToken);
+    }
   }
 
   const response = await fetch(`${apiBaseUrl}${path}`, {
@@ -52,4 +108,76 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   }
 
   return (await response.json()) as T;
+}
+
+export async function login(email: string, password: string): Promise<AuthResponse> {
+  const response = await rawRequest<AuthResponse>(
+    '/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    },
+    null,
+  );
+
+  setAccessToken(response.accessToken);
+  return response;
+}
+
+export async function refreshSession(): Promise<AuthResponse | null> {
+  try {
+    const response = await rawRequest<AuthResponse>('/auth/refresh', { method: 'POST' }, null);
+
+    setAccessToken(response.accessToken);
+    return response;
+  } catch {
+    setAccessToken(null);
+    return null;
+  }
+}
+
+async function logoutRequest(path: '/auth/logout' | '/auth/logout-all'): Promise<void> {
+  try {
+    await rawRequest<void>(path, { method: 'POST' }, getAccessToken());
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      throw error;
+    }
+
+    const refreshed = await refreshSession();
+
+    if (!refreshed) {
+      throw error;
+    }
+
+    await rawRequest<void>(path, { method: 'POST' }, refreshed.accessToken);
+  } finally {
+    setAccessToken(null);
+  }
+}
+
+export async function logout(): Promise<void> {
+  await logoutRequest('/auth/logout');
+}
+
+export async function logoutAll(): Promise<void> {
+  await logoutRequest('/auth/logout-all');
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getAccessToken();
+
+  try {
+    return await rawRequest<T>(path, options, token);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401 && token && !path.startsWith('/auth/')) {
+      const refreshed = await refreshSession();
+
+      if (refreshed) {
+        return rawRequest<T>(path, options, refreshed.accessToken);
+      }
+    }
+
+    throw error;
+  }
 }

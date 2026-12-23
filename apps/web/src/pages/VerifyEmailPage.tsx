@@ -53,9 +53,14 @@ export function VerifyEmailPage() {
             <div className="alert alert--success">
               Адрес электронной почты подтверждён. Аккаунт готов к использованию.
             </div>
-            <Link className="button" to="/">
-              На главную
-            </Link>
+            <div className="hero-actions">
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+              <Link className="button button--secondary" to="/">
+                На главную
+              </Link>
+            </div>
           </>
         ) : null}
 

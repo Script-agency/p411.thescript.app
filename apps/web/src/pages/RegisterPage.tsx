@@ -146,9 +146,9 @@ export function RegisterPage() {
         </form>
 
         <p className="muted">
-          Уже есть аккаунт? Вход появится на следующем этапе.{' '}
-          <Link className="text-link" to="/">
-            На главную
+          Уже есть аккаунт?{' '}
+          <Link className="text-link" to="/login">
+            Войти
           </Link>
         </p>
       </div>

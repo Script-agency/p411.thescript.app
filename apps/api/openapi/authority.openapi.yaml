@@ -212,7 +212,7 @@ paths:
       tags: [Auth]
       summary: Вход в систему
       operationId: login
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security: []
       requestBody:
         required: true
@@ -246,7 +246,7 @@ paths:
       tags: [Auth]
       summary: Обновление access-токена
       operationId: refreshSession
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - refreshCookie: []
       parameters:
@@ -273,7 +273,7 @@ paths:
       tags: [Auth]
       summary: Выход из текущей сессии
       operationId: logout
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
           refreshCookie: []
@@ -284,6 +284,27 @@ paths:
           description: Сессия завершена.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: Выход из всех сессий
+      operationId: logoutAll
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+          refreshCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfTokenHeader'
+      responses:
+        '204':
+          description: Все сессии пользователя завершены.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /api/v1/auth/password/forgot:
     post:
@@ -333,7 +354,7 @@ paths:
       tags: [Profile]
       summary: Текущий пользователь
       operationId: getMe
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       responses:
@@ -345,6 +366,8 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     patch:
       tags: [Profile]
       summary: Обновление профиля

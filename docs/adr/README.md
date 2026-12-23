@@ -17,6 +17,7 @@ ADR фиксируют значимые технические решения, �
 | [ADR-0009](0009-docker-stack-and-images.md) | Docker-образы и полный Compose-профиль | Принято | 23.12.2026 |
 | [ADR-0010](0010-security-headers-csrf-https.md) | Security-заголовки, CSP, CSRF и HTTPS-профиль | Принято | 23.12.2026 |
 | [ADR-0011](0011-registration-email-verification.md) | Регистрация и подтверждение email | Принято | 23.12.2026 |
+| [ADR-0012](0012-stateless-access-and-rotating-refresh.md) | Access JWT, refresh-сессии и ротация | Принято | 23.12.2026 |
 
 ## Формат нового ADR
 

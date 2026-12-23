@@ -33,6 +33,7 @@ SPA будет доступна на `http://localhost:8080`, Swagger UI — н�
 
 - SPA-клиент: http://localhost:5173
 - Регистрация: http://localhost:5173/register
+- Вход: http://localhost:5173/login
 - API: http://localhost:3000/api/v1/health/live
 - Elasticsearch: http://localhost:9200
 - S3 Console: http://localhost:9001

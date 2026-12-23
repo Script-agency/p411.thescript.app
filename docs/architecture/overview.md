@@ -49,16 +49,16 @@ Authority — веб-платформа обмена знаниями для к�
 | Очереди и worker | `apps/api/src/queue`, `apps/api/src/worker` | BullMQ producer, отдельный worker-процесс, retries, DLQ и метрики |
 | Docker-стек | `docker/`, `docker-compose.yml` | Образы API/worker/web, миграции, профиль `app` и HTTPS-профиль `stage` |
 | Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS |
-| Регистрация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, resend и SPA-страницы |
+| Аутентификация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/auth`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, JWT/refresh-сессии, logout и SPA-страницы |
 | Локальная инфраструктура | `docker-compose.yml`, `infra` | PostgreSQL, Redis, Elasticsearch, S3-хранилище, Mailpit, ClamAV |
 | Документация | `docs` | Требования, архитектура, ADR, планы и статус |
 | Конфигурация репозитория | корень | pnpm workspaces, TypeScript, ESLint, Prettier, Husky, commitlint |
 
 ## 4. Границы модулей
 
-На текущем этапе в API есть базовые модули `health`, `infrastructure`, `queue`, `worker`, `auth` (регистрация и подтверждение email), а также общий слой ошибок, логирования, rate limiting и конфигурации. Остальные доменные модули появятся на следующих этапах:
+На текущем этапе в API есть базовые модули `health`, `infrastructure`, `queue`, `worker`, `auth` (регистрация, вход, сессии и подтверждение email), а также общий слой ошибок, логирования, rate limiting и конфигурации. Остальные доменные модули появятся на следующих этапах:
 
-- `users` и полные сессии `auth`;
+- `users` и профиль;
 - `kb` и `taxonomy`;
 - `search`;
 - `comments`;

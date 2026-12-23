@@ -67,6 +67,14 @@ export const envSchema = z.object({
     .int()
     .positive()
     .default(24 * 60),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_ACCESS_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(15 * 60)
+    .default(15 * 60),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
 
   DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
   REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),
