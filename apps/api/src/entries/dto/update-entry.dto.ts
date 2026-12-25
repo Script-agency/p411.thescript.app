@@ -11,7 +11,12 @@ import {
   ValidateIf,
 } from 'class-validator';
 
-import { ENTRY_TYPES, MAX_ENTRY_TAGS, MAX_TAG_LENGTH, type EntryType } from '../entries.types';
+import {
+  ENTRY_TYPES,
+  MAX_ENTRY_TAGS_CEILING,
+  MAX_TAG_LENGTH,
+  type EntryType,
+} from '../entries.types';
 
 function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -59,7 +64,7 @@ export class UpdateEntryDto {
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @Transform(({ value }: { value: unknown }) => normalizeTagArray(value))
   @IsArray()
-  @ArrayMaxSize(MAX_ENTRY_TAGS)
+  @ArrayMaxSize(MAX_ENTRY_TAGS_CEILING)
   @IsString({ each: true })
   @MinLength(1, { each: true })
   @MaxLength(MAX_TAG_LENGTH, { each: true })

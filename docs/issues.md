@@ -593,7 +593,7 @@ NestJS Multer (memory/stream), S3 SDK, MinIO, ClamAV/ICAP, `file-type`, BullMQ �
 - [x] Запрещён инлайн-просмотр HTML/SVG
 - [x] Добавлены тесты безопасности загрузок
 
-> Политика читается из настройки `settings.file_policy` с безопасными значениями по умолчанию до появления UI `ADM-02`. Для подписи используется собственный HMAC-URL с коротким TTL. HTML/SVG всегда отдаются с `Content-Disposition: attachment` и `application/octet-stream`. Live-smoke подтвердил EICAR → `infected` и чистый PNG → `clean`.
+> Политика читается из `settings.platform.filePolicy` (до `ADM-02` — из `settings.file_policy`) с безопасными значениями по умолчанию; UI настроек реализован в `ADM-02`. Для подписи используется собственный HMAC-URL с коротким TTL. HTML/SVG всегда отдаются с `Content-Disposition: attachment` и `application/octet-stream`. Live-smoke подтвердил EICAR → `infected` и чистый PNG → `clean`.
 
 ---
 
@@ -714,13 +714,15 @@ Labels: backend, frontend, admin, must
 PostgreSQL JSONB, NestJS Config/настройки-сервис, Zod-схемы, Redis-кеш, React Hook Form.
 
 ## Чеклист
-- [ ] Создана схема настроек и seed значений по умолчанию
-- [ ] Реализованы GET/PATCH /admin/settings
-- [ ] Реализована валидация и кеширование
-- [ ] Создана страница настроек в админ-панели
-- [ ] Настройки используются в соответствующих модулях
-- [ ] Изменения логируются в аудит
-- [ ] Добавлены тесты применения настроек
+- [x] Создана схема настроек и seed значений по умолчанию
+- [x] Реализованы GET/PATCH /admin/settings
+- [x] Реализована валидация и кеширование
+- [x] Создана страница настроек в админ-панели
+- [x] Настройки используются в соответствующих модулях
+- [x] Изменения логируются в аудит
+- [x] Добавлены тесты применения настроек
+
+> Реализованы `SettingsModule`, Zod-схема `platform`-настроек, идемпотентный seed при старте с переносом legacy `file_policy`, `GET/PATCH /admin/settings`, Redis-кеш с инвалидацией и аудит `settings.updated`. Настройки применяются в файлах, записях, тегах и паролях; лимиты комнат сохранены для этапа комнат. Документация — [Настройки платформы](../development/settings.md), [ADR-0038](../adr/0038-platform-settings.md).
 
 ---
 

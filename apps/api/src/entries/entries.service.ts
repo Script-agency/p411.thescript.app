@@ -11,7 +11,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import {
   and,
   asc,
@@ -32,7 +31,6 @@ import {
 import { AUDIT_ACTIONS } from '../audit/audit.actions';
 import { AuditService, type AuditRequestContext } from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
-import type { Env } from '../config/env.schema';
 import { assertSafeMarkdown } from './markdown-safety';
 import {
   categories,
@@ -47,6 +45,7 @@ import {
 } from '../database/schema';
 import { DRIZZLE, REDIS_CLIENT } from '../infrastructure/infrastructure.tokens';
 import { OutboxService } from '../outbox/outbox.service';
+import { SettingsService } from '../settings/settings.service';
 import type { CreateEntryDto } from './dto/create-entry.dto';
 import type { ListEntriesQueryDto } from './dto/list-entries.query';
 import type { ListMyEntriesQueryDto } from './dto/list-my-entries.query';
@@ -150,9 +149,9 @@ export class EntriesService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
-    private readonly config: ConfigService<Env, true>,
     private readonly outbox: OutboxService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   async list(query: ListEntriesQueryDto): Promise<EntryListResponse> {
@@ -272,10 +271,11 @@ export class EntriesService {
       .limit(pageSize)
       .offset(offset);
 
-    const [tagsByEntry, categoriesByEntry, authorsByEntry] = await Promise.all([
+    const [tagsByEntry, categoriesByEntry, authorsByEntry, restoreWindowDays] = await Promise.all([
       this.getTagsByEntryIds(rows.map((entry) => entry.id)),
       this.getCategoriesByEntryIds(rows),
       this.getAuthorsByEntryIds(rows),
+      this.getRestoreWindowDays(),
     ]);
 
     return {
@@ -285,6 +285,7 @@ export class EntriesService {
           tagsByEntry.get(entry.id) ?? [],
           categoriesByEntry.get(entry.id) ?? null,
           authorsByEntry.get(entry.authorId) ?? this.unknownAuthor(entry.authorId),
+          restoreWindowDays,
         ),
       ),
       pagination: {
@@ -330,10 +331,11 @@ export class EntriesService {
       .orderBy(orderBy, desc(entries.id))
       .limit(query.pageSize)
       .offset(offset);
-    const [tagsByEntry, categoriesByEntry, authorsByEntry] = await Promise.all([
+    const [tagsByEntry, categoriesByEntry, authorsByEntry, restoreWindowDays] = await Promise.all([
       this.getTagsByEntryIds(rows.map((entry) => entry.id)),
       this.getCategoriesByEntryIds(rows),
       this.getAuthorsByEntryIds(rows),
+      this.getRestoreWindowDays(),
     ]);
 
     return {
@@ -343,6 +345,7 @@ export class EntriesService {
           tagsByEntry.get(entry.id) ?? [],
           categoriesByEntry.get(entry.id) ?? null,
           authorsByEntry.get(entry.authorId) ?? this.unknownAuthor(entry.authorId),
+          restoreWindowDays,
         ),
       ),
       pagination: {
@@ -388,6 +391,7 @@ export class EntriesService {
     const idempotencyKey = this.validateIdempotencyKey(rawIdempotencyKey);
     assertSafeMarkdown(dto.bodyMd ?? '');
     const tagNames = normalizeTagNames(dto.tags);
+    await this.assertTagPolicy(tagNames);
     const requestHash = this.hashCreateRequest(dto, tagNames);
     const existing = await this.findEntryByIdempotencyKey(actor.id, idempotencyKey);
 
@@ -496,6 +500,11 @@ export class EntriesService {
     }
 
     const tagNames = dto.tags !== undefined ? normalizeTagNames(dto.tags) : null;
+
+    if (tagNames) {
+      await this.assertTagPolicy(tagNames);
+    }
+
     const values: Partial<typeof entries.$inferInsert> = {
       updatedAt: new Date(),
     };
@@ -703,9 +712,7 @@ export class EntriesService {
       });
     }
 
-    const restoreWindowDays = this.config.get('ENTRY_RESTORE_WINDOW_DAYS', {
-      infer: true,
-    });
+    const restoreWindowDays = await this.getRestoreWindowDays();
     const restoreWindowMs = restoreWindowDays * 24 * 60 * 60 * 1000;
 
     if (Date.now() - entry.deletedAt.getTime() > restoreWindowMs) {
@@ -1144,13 +1151,14 @@ export class EntriesService {
   }
 
   private async serializeEntry(entry: Entry): Promise<EntryResponse> {
-    const [entryTagsForEntry, category, author] = await Promise.all([
+    const [entryTagsForEntry, category, author, restoreWindowDays] = await Promise.all([
       this.getTagsForEntry(entry.id),
       this.getCategoryForEntry(entry.categoryId),
       this.getAuthorForEntry(entry.authorId),
+      this.getRestoreWindowDays(),
     ]);
 
-    return this.toEntryResponse(entry, entryTagsForEntry, category, author);
+    return this.toEntryResponse(entry, entryTagsForEntry, category, author, restoreWindowDays);
   }
 
   private toTagResponse(tag: Tag): TagResponse {
@@ -1166,11 +1174,8 @@ export class EntriesService {
     entryTagsForEntry: Tag[],
     category: CategoryResponse | null,
     author: AuthorResponse,
+    restoreWindowDays: number,
   ): EntryResponseBase {
-    const restoreWindowDays = this.config.get('ENTRY_RESTORE_WINDOW_DAYS', {
-      infer: true,
-    });
-
     return {
       id: entry.id,
       type: entry.type,
@@ -1201,8 +1206,9 @@ export class EntriesService {
     entryTagsForEntry: Tag[],
     category: CategoryResponse | null,
     author: AuthorResponse,
+    restoreWindowDays: number,
   ): EntrySummaryResponse {
-    return this.toEntryBase(entry, entryTagsForEntry, category, author);
+    return this.toEntryBase(entry, entryTagsForEntry, category, author, restoreWindowDays);
   }
 
   private toEntryResponse(
@@ -1210,10 +1216,34 @@ export class EntriesService {
     entryTagsForEntry: Tag[],
     category: CategoryResponse | null,
     author: AuthorResponse,
+    restoreWindowDays: number,
   ): EntryResponse {
     return {
-      ...this.toEntryBase(entry, entryTagsForEntry, category, author),
+      ...this.toEntryBase(entry, entryTagsForEntry, category, author, restoreWindowDays),
       bodyMd: entry.bodyMd,
     };
+  }
+
+  private async getRestoreWindowDays(): Promise<number> {
+    const { limits } = await this.settings.getSettings();
+    return limits.restoreWindowDays;
+  }
+
+  private async assertTagPolicy(tags: string[]): Promise<void> {
+    const { limits } = await this.settings.getSettings();
+
+    if (tags.length > limits.maxTagsPerEntry) {
+      throw new BadRequestException({
+        code: 'TAG_LIMIT_EXCEEDED',
+        detail: `At most ${limits.maxTagsPerEntry} tags are allowed`,
+      });
+    }
+
+    if (tags.some((tag) => tag.length > limits.maxTagLength)) {
+      throw new BadRequestException({
+        code: 'TAG_TOO_LONG',
+        detail: `Tag length must be at most ${limits.maxTagLength} characters`,
+      });
+    }
   }
 }

@@ -1,0 +1,18 @@
+export const SETTINGS_KEY_PLATFORM = 'platform';
+export const LEGACY_FILE_POLICY_KEY = 'file_policy';
+export const SETTINGS_CACHE_TTL_SECONDS = 300;
+
+export const DEFAULT_MAX_TAGS_PER_ENTRY = 10;
+export const MAX_MAX_TAGS_PER_ENTRY = 50;
+export const DEFAULT_MAX_TAG_LENGTH = 50;
+export const MAX_MAX_TAG_LENGTH = 50;
+export const DEFAULT_MAX_ROOM_PARTICIPANTS = 200;
+export const MAX_MAX_ROOM_PARTICIPANTS = 1000;
+export const DEFAULT_MAX_ROOMS_PER_USER = 20;
+export const MAX_MAX_ROOMS_PER_USER = 100;
+export const DEFAULT_RESTORE_WINDOW_DAYS = 30;
+export const MAX_RESTORE_WINDOW_DAYS = 365;
+export const DEFAULT_MIN_PASSWORD_LENGTH = 10;
+export const MAX_MIN_PASSWORD_LENGTH = 128;
+export const MAX_FILE_SIZE_SETTING_BYTES = 100 * 1024 * 1024;
+export const MAX_ARCHIVE_SIZE_SETTING_BYTES = 100 * 1024 * 1024;

@@ -22,6 +22,7 @@ import { InfrastructureModule } from './infrastructure/infrastructure.module';
 import { ProfileModule } from './profile/profile.module';
 import { QueueModule } from './queue/queue.module';
 import { SearchModule } from './search/search.module';
+import { SettingsModule } from './settings/settings.module';
 import { TagsModule } from './tags/tags.module';
 
 @Module({
@@ -44,6 +45,7 @@ import { TagsModule } from './tags/tags.module';
     CategoriesModule,
     TagsModule,
     SearchModule,
+    SettingsModule,
     HealthModule,
   ],
   providers: [

@@ -12,6 +12,7 @@ export const AUDIT_ACTIONS = {
   ENTRY_ADMIN_DELETED: 'entry.admin_deleted',
   ENTRY_ADMIN_RESTORED: 'entry.admin_restored',
   COMMENT_ADMIN_DELETED: 'comment.admin_deleted',
+  SETTINGS_UPDATED: 'settings.updated',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

@@ -73,6 +73,7 @@ export function Layout() {
             <>
               <NavLink to="/admin/users">Админка</NavLink>
               <NavLink to="/admin/audit">Аудит</NavLink>
+              <NavLink to="/admin/settings">Настройки</NavLink>
             </>
           ) : null}
           {authStatus === 'authenticated' && user ? (

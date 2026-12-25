@@ -26,6 +26,7 @@
 | Понять права и guard-ы | [RBAC и серверная авторизация](development/rbac.md) |
 | Управлять пользователями и ролями | [Пользователи и роли](development/admin-users.md) |
 | Проверить журнал аудита | [Журнал аудита](development/audit.md) |
+| Настроить лимиты платформы | [Настройки платформы](development/settings.md) |
 | Управлять своими записями | [Мои записи](development/my-entries.md) |
 | Понять категории и теги | [Категории и теги](development/taxonomy.md) |
 | Создавать записи | [Форма записи](development/entry-editor.md) |
@@ -103,6 +104,7 @@ docs/
     0035-security-ci.md
     0036-admin-users-and-audit.md
     0037-audit-log-api-and-ui.md
+    0038-platform-settings.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -117,6 +119,7 @@ docs/
     rbac.md                  guard-ы, роли и проверка владения
     admin-users.md           пользователи, роли, блокировка и аудит действий
     audit.md                 журнал аудита, API и интерфейс
+    settings.md              настройки платформы, лимиты и кеш
     entries.md               записи, статусы, публикация и восстановление
     my-entries.md            личный кабинет, список записей и базовый редактор
     taxonomy.md              дерево категорий, seed и управление тегами

@@ -5,6 +5,7 @@ export const ENTRY_STATUSES = ['draft', 'published', 'hidden', 'deleted'] as con
 export type EntryStatus = (typeof ENTRY_STATUSES)[number];
 
 export const MAX_ENTRY_TAGS = 10;
+export const MAX_ENTRY_TAGS_CEILING = 50;
 export const MAX_TAG_LENGTH = 50;
 
 export type EntryActor = {

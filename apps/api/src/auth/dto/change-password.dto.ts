@@ -7,7 +7,7 @@ export class ChangePasswordDto {
   currentPassword!: string;
 
   @IsString()
-  @MinLength(10)
+  @MinLength(1)
   @MaxLength(200)
   @Matches(/^(?=.*\p{L})(?=.*\d).+$/u, {
     message: 'Password must contain at least one letter and one digit',

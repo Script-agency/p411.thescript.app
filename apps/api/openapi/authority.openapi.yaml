@@ -1532,6 +1532,52 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/v1/admin/settings:
+    get:
+      tags: [Admin]
+      summary: Настройки платформы
+      operationId: getAdminSettings
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Текущие настройки платформы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags: [Admin]
+      summary: Изменение настроек платформы
+      operationId: updateAdminSettings
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformSettingsUpdateRequest'
+      responses:
+        '200':
+          description: Настройки обновлены.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2494,6 +2540,119 @@ components:
           description: |
             Создать одноразовый токен сброса пароля и отправить пользователю письмо.
             Существующие токены сброса становятся недействительными.
+    FilePolicySettings:
+      type: object
+      required: [allowedExtensions, maxFileSizeBytes, maxArchiveSizeBytes]
+      properties:
+        allowedExtensions:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        maxFileSizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 104857600
+        maxArchiveSizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 104857600
+    PlatformLimitsSettings:
+      type: object
+      required:
+        [
+          maxTagsPerEntry,
+          maxTagLength,
+          maxRoomParticipants,
+          maxRoomsPerUser,
+          restoreWindowDays,
+          minPasswordLength,
+        ]
+      properties:
+        maxTagsPerEntry:
+          type: integer
+          minimum: 1
+          maximum: 50
+        maxTagLength:
+          type: integer
+          minimum: 1
+          maximum: 50
+        maxRoomParticipants:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        maxRoomsPerUser:
+          type: integer
+          minimum: 1
+          maximum: 100
+        restoreWindowDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+        minPasswordLength:
+          type: integer
+          minimum: 10
+          maximum: 128
+    PlatformSettings:
+      type: object
+      required: [filePolicy, limits]
+      properties:
+        filePolicy:
+          $ref: '#/components/schemas/FilePolicySettings'
+        limits:
+          $ref: '#/components/schemas/PlatformLimitsSettings'
+    PlatformSettingsUpdateRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        filePolicy:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            allowedExtensions:
+              type: array
+              minItems: 1
+              items:
+                type: string
+            maxFileSizeBytes:
+              type: integer
+              minimum: 1
+              maximum: 104857600
+            maxArchiveSizeBytes:
+              type: integer
+              minimum: 1
+              maximum: 104857600
+        limits:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            maxTagsPerEntry:
+              type: integer
+              minimum: 1
+              maximum: 50
+            maxTagLength:
+              type: integer
+              minimum: 1
+              maximum: 50
+            maxRoomParticipants:
+              type: integer
+              minimum: 1
+              maximum: 1000
+            maxRoomsPerUser:
+              type: integer
+              minimum: 1
+              maximum: 100
+            restoreWindowDays:
+              type: integer
+              minimum: 1
+              maximum: 365
+            minPasswordLength:
+              type: integer
+              minimum: 10
+              maximum: 128
     AuditActor:
       type: object
       required: [id, email, displayName]

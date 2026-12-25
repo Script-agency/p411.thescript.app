@@ -40,6 +40,31 @@ export interface AdminUserUpdateInput {
   initiatePasswordReset?: boolean;
 }
 
+export interface FilePolicySettings {
+  allowedExtensions: string[];
+  maxFileSizeBytes: number;
+  maxArchiveSizeBytes: number;
+}
+
+export interface PlatformLimitsSettings {
+  maxTagsPerEntry: number;
+  maxTagLength: number;
+  maxRoomParticipants: number;
+  maxRoomsPerUser: number;
+  restoreWindowDays: number;
+  minPasswordLength: number;
+}
+
+export interface PlatformSettings {
+  filePolicy: FilePolicySettings;
+  limits: PlatformLimitsSettings;
+}
+
+export interface PlatformSettingsUpdateInput {
+  filePolicy?: Partial<FilePolicySettings>;
+  limits?: Partial<PlatformLimitsSettings>;
+}
+
 export interface AuditActor {
   id: string;
   email: string;
@@ -229,6 +254,7 @@ export interface CategoryNode {
 interface ProblemDetails {
   code?: string;
   detail?: string;
+  errors?: string[];
 }
 
 export class ApiError extends Error {
@@ -236,6 +262,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly errors?: string[],
   ) {
     super(message);
     this.name = 'ApiError';
@@ -328,6 +355,7 @@ async function rawRequest<T>(
       response.status,
       problem?.code ?? 'REQUEST_FAILED',
       problem?.detail ?? `Request failed with status ${response.status}`,
+      problem?.errors,
     );
   }
 
@@ -761,6 +789,19 @@ export async function fetchAuditEvents(params: {
 
   const query = search.toString();
   return apiRequest<AuditListResponse>(`/admin/audit${query ? `?${query}` : ''}`);
+}
+
+export async function fetchPlatformSettings(): Promise<PlatformSettings> {
+  return apiRequest<PlatformSettings>('/admin/settings');
+}
+
+export async function updatePlatformSettings(
+  input: PlatformSettingsUpdateInput,
+): Promise<PlatformSettings> {
+  return apiRequest<PlatformSettings>('/admin/settings', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
 }
 
 export async function fetchEntry(id: string): Promise<EntryRecord> {

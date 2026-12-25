@@ -12,6 +12,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'entry.admin_deleted': 'Удаление записи администратором',
   'entry.admin_restored': 'Восстановление записи администратором',
   'comment.admin_deleted': 'Удаление комментария администратором',
+  'settings.updated': 'Изменение настроек платформы',
 };
 
 export const KNOWN_AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS);

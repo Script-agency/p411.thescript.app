@@ -13,11 +13,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import type { Env } from '../src/config/env.schema';
-import { attachments, entries, settings, users, type DatabaseSchema } from '../src/database/schema';
+import { attachments, entries, users, type DatabaseSchema } from '../src/database/schema';
 import { DRIZZLE, S3_CLIENT } from '../src/infrastructure/infrastructure.tokens';
 import { MailService, type VerificationEmailPayload } from '../src/mail/mail.service';
 import { QueueProducerService } from '../src/queue/queue-producer.service';
 import { SYSTEM_JOB_NAMES } from '../src/queue/queue.constants';
+import { SettingsService } from '../src/settings/settings.service';
 
 const PASSWORD = 'StrongPass123!';
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -91,6 +92,7 @@ type TestUser = {
 describe('Attachments security (e2e)', () => {
   let app: INestApplication;
   let db: NodePgDatabase<DatabaseSchema>;
+  let settingsService: SettingsService;
   const createdUserIds: string[] = [];
   const createdEntryIds: string[] = [];
 
@@ -114,6 +116,7 @@ describe('Attachments security (e2e)', () => {
 
     await app.init();
     db = app.get(DRIZZLE);
+    settingsService = app.get(SettingsService);
   });
 
   afterAll(async () => {
@@ -125,7 +128,6 @@ describe('Attachments security (e2e)', () => {
       await db.delete(users).where(inArray(users.id, createdUserIds));
     }
 
-    await db.delete(settings).where(eq(settings.key, 'file_policy'));
     await app?.close();
   });
 
@@ -432,31 +434,34 @@ describe('Attachments security (e2e)', () => {
     }
   });
 
-  it('uses the platform file_policy setting', async () => {
+  it('uses the platform file policy setting', async () => {
     const author = await createUser('attachment-policy-author');
     const entryId = await createEntry(author);
+    const original = await settingsService.getSettings();
 
-    await db
-      .insert(settings)
-      .values({ key: 'file_policy', value: { allowedExtensions: ['png'] } })
-      .onConflictDoUpdate({
-        target: settings.key,
-        set: { value: { allowedExtensions: ['png'] } },
-      });
+    try {
+      await settingsService.updateSettings(
+        { filePolicy: { allowedExtensions: ['png'] } },
+        author.id,
+      );
 
-    const textFile = await upload(
-      author,
-      entryId,
-      Buffer.from('plain text'),
-      'notes.txt',
-      'text/plain',
-    );
-    expect(textFile.status).toBe(415);
-    expect(textFile.body.code).toBe('UNSUPPORTED_FILE_TYPE');
+      const textFile = await upload(
+        author,
+        entryId,
+        Buffer.from('plain text'),
+        'notes.txt',
+        'text/plain',
+      );
+      expect(textFile.status).toBe(415);
+      expect(textFile.body.code).toBe('UNSUPPORTED_FILE_TYPE');
 
-    const image = await upload(author, entryId, PNG_BODY, 'photo.png', 'image/png');
-    expect(image.status).toBe(201);
-
-    await db.delete(settings).where(eq(settings.key, 'file_policy'));
+      const image = await upload(author, entryId, PNG_BODY, 'photo.png', 'image/png');
+      expect(image.status).toBe(201);
+    } finally {
+      await settingsService.updateSettings(
+        { filePolicy: { allowedExtensions: original.filePolicy.allowedExtensions } },
+        author.id,
+      );
+    }
   });
 });

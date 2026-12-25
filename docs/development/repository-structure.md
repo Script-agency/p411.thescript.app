@@ -57,7 +57,10 @@ apps/api/
 │  ├─ mail/                 SMTP-отправка писем подтверждения
 │  ├─ profile/              профиль, тема, аватар и смена пароля
 │  ├─ entries/              записи, статусы, права, Markdown-безопасность и идемпотентность
-│  ├─ files/                вложения, file_policy, ClamAV и подписанные ссылки
+│  ├─ admin/                пользователи, роли, блокировка и защита администраторов
+│  ├─ audit/                запись аудита, API и UI журнала
+│  ├─ settings/             типизированные настройки, кеш и API/UI
+│  ├─ files/                вложения, filePolicy из настроек, ClamAV и подписанные ссылки
 │  ├─ comments/             комментарии, права и мягкое удаление
 │  ├─ search/               шаблон/маппинг, анализаторы, indexer, outbox, API поиска и автодополнение
 │  ├─ outbox/               сервис публикации транзакционных событий
@@ -230,7 +233,10 @@ docs/
 │  ├─ 0032-search-autocomplete.md
 │  ├─ 0033-search-ui.md
 │  ├─ 0034-attachments-ui.md
-│  └─ 0035-security-ci.md
+│  ├─ 0035-security-ci.md
+│  ├─ 0036-admin-users-and-audit.md
+│  ├─ 0037-audit-log-api-and-ui.md
+│  └─ 0038-platform-settings.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -260,10 +266,14 @@ docs/
 │  ├─ search-suggest.md
 │  ├─ search-ui.md
 │  ├─ attachments-ui.md
+│  ├─ admin-users.md
+│  ├─ audit.md
+│  ├─ settings.md
 │  ├─ repository-structure.md
 │  └─ conventions.md
 ├─ project/
-│  └─ status.md
+│  ├─ status.md
+│  └─ development-plan.md
 ├─ operations/
 │  └─ docker.md             Docker-образы, Compose app и registry
 └─ security/

@@ -6,6 +6,7 @@ import { AuditModule } from '../audit/audit.module';
 import { CaptchaService } from '../common/captcha/captcha.service';
 import type { Env } from '../config/env.schema';
 import { MailModule } from '../mail/mail.module';
+import { SettingsModule } from '../settings/settings.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -27,6 +28,7 @@ import { RolesGuard } from './roles.guard';
     }),
     MailModule,
     AuditModule,
+    SettingsModule,
   ],
   controllers: [AuthController],
   providers: [

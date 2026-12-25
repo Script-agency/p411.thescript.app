@@ -18,6 +18,7 @@ import { RateLimitExceededException } from '../common/rate-limit/rate-limit.exce
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import { AUDIT_ACTIONS } from '../audit/audit.actions';
 import { AuditService, type AuditRequestContext } from '../audit/audit.service';
+import { SettingsService } from '../settings/settings.service';
 import type { Env } from '../config/env.schema';
 import {
   emailVerificationTokens,
@@ -123,11 +124,13 @@ export class AuthService {
     private readonly loginAttempts: LoginAttemptService,
     private readonly mail: MailService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
     private readonly jwt: JwtService,
     @InjectPinoLogger(AuthService.name) private readonly logger: PinoLogger,
   ) {}
 
   async register(dto: RegisterDto, ip: string): Promise<RegisterResult> {
+    await this.assertPasswordPolicy(dto.password);
     const registerLimit = this.config.get('AUTH_RATE_LIMIT_REGISTER_PER_HOUR', {
       infer: true,
     });
@@ -381,6 +384,7 @@ export class AuthService {
   }
 
   async resetPassword(rawToken: string, newPassword: string, ip: string): Promise<void> {
+    await this.assertPasswordPolicy(newPassword);
     const resetLimit = this.config.get('AUTH_RATE_LIMIT_PASSWORD_RESET_PER_HOUR', {
       infer: true,
     });
@@ -445,6 +449,7 @@ export class AuthService {
     currentPassword: string,
     newPassword: string,
   ): Promise<void> {
+    await this.assertPasswordPolicy(newPassword);
     const [record] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
 
     if (!record || !(await this.passwords.verify(record.passwordHash, currentPassword))) {
@@ -830,6 +835,18 @@ export class AuthService {
         },
         'Failed to send password reset email',
       );
+    }
+  }
+
+  private async assertPasswordPolicy(password: string): Promise<void> {
+    const { limits } = await this.settings.getSettings();
+
+    if (password.length < limits.minPasswordLength) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        detail: 'Request validation failed',
+        errors: [`Password must be at least ${limits.minPasswordLength} characters`],
+      });
     }
   }
 

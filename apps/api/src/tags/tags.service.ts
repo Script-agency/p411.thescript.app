@@ -13,6 +13,7 @@ import { entryTags, tags, type Tag } from '../database/schema';
 import { normalizeTagName } from '../entries/entries.utils';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
 import { OutboxService } from '../outbox/outbox.service';
+import { SettingsService } from '../settings/settings.service';
 import type { MergeTagsDto } from './dto/merge-tags.dto';
 import type { UpdateTagDto } from './dto/update-tag.dto';
 
@@ -30,6 +31,7 @@ export class TagsService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly outbox: OutboxService,
+    private readonly settings: SettingsService,
   ) {}
 
   async list(query?: string, limit = 100): Promise<{ items: TagResponse[] }> {
@@ -75,6 +77,15 @@ export class TagsService {
 
     const name = dto.name !== undefined ? normalizeTagName(dto.name) : tag.name;
     const slug = dto.slug !== undefined ? this.normalizeSlug(dto.slug) : slugify(name, 50);
+
+    const { limits } = await this.settings.getSettings();
+
+    if (name.length > limits.maxTagLength) {
+      throw new BadRequestException({
+        code: 'TAG_TOO_LONG',
+        detail: `Tag length must be at most ${limits.maxTagLength} characters`,
+      });
+    }
 
     if (!slug) {
       throw new BadRequestException({
