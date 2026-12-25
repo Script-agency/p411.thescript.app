@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { CommentsModule } from './comments/comments.module';
@@ -35,6 +36,7 @@ import { TagsModule } from './tags/tags.module';
     RateLimitModule,
     QueueModule,
     AuthModule,
+    AdminModule,
     ProfileModule,
     EntriesModule,
     FilesModule,

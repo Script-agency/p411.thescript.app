@@ -24,6 +24,7 @@
 | Понять лимиты и антибрутфорс | [Rate limiting и антибрутфорс](development/rate-limiting.md) |
 | Работать с записями | [Записи базы знаний](development/entries.md) |
 | Понять права и guard-ы | [RBAC и серверная авторизация](development/rbac.md) |
+| Управлять пользователями и ролями | [Пользователи и роли](development/admin-users.md) |
 | Управлять своими записями | [Мои записи](development/my-entries.md) |
 | Понять категории и теги | [Категории и теги](development/taxonomy.md) |
 | Создавать записи | [Форма записи](development/entry-editor.md) |
@@ -99,6 +100,7 @@ docs/
     0033-search-ui.md
     0034-attachments-ui.md
     0035-security-ci.md
+    0036-admin-users-and-audit.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -111,6 +113,7 @@ docs/
     profile.md               профиль, тема, аватар, смена пароля
     rate-limiting.md         лимиты, логин-брутфорс и captcha-заготовка
     rbac.md                  guard-ы, роли и проверка владения
+    admin-users.md           пользователи, роли, блокировка и аудит действий
     entries.md               записи, статусы, публикация и восстановление
     my-entries.md            личный кабинет, список записей и базовый редактор
     taxonomy.md              дерево категорий, seed и управление тегами

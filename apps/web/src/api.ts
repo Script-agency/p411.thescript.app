@@ -23,6 +23,23 @@ export interface AuthResponse {
   user: AuthUser;
 }
 
+export interface AdminUserListResponse {
+  items: AuthUser[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface AdminUserUpdateInput {
+  status?: AuthUser['status'];
+  globalRole?: AuthUser['globalRole'];
+  revokeSessions?: boolean;
+  initiatePasswordReset?: boolean;
+}
+
 export type EntryStatus = 'draft' | 'published' | 'hidden' | 'deleted';
 export type EntryType = 'article' | 'snippet';
 
@@ -617,6 +634,51 @@ export async function fetchMyEntries(params: {
   const query = search.toString();
 
   return apiRequest<EntryListResponse>(`/me/entries${query ? `?${query}` : ''}`);
+}
+
+export async function fetchAdminUsers(params: {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  role?: AuthUser['globalRole'];
+  status?: AuthUser['status'];
+  sort?: string;
+}): Promise<AdminUserListResponse> {
+  const search = new URLSearchParams();
+
+  if (params.page) {
+    search.set('page', String(params.page));
+  }
+
+  if (params.pageSize) {
+    search.set('pageSize', String(params.pageSize));
+  }
+
+  if (params.q?.trim()) {
+    search.set('q', params.q.trim());
+  }
+
+  if (params.role) {
+    search.set('role', params.role);
+  }
+
+  if (params.status) {
+    search.set('status', params.status);
+  }
+
+  if (params.sort) {
+    search.set('sort', params.sort);
+  }
+
+  const query = search.toString();
+  return apiRequest<AdminUserListResponse>(`/admin/users${query ? `?${query}` : ''}`);
+}
+
+export async function updateAdminUser(id: string, input: AdminUserUpdateInput): Promise<AuthUser> {
+  return apiRequest<AuthUser>(`/admin/users/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
 }
 
 export async function fetchEntry(id: string): Promise<EntryRecord> {

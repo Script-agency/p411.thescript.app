@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -316,6 +317,44 @@ export class AuthService {
 
     if (!user) {
       return;
+    }
+
+    const ttlMinutes = this.config.get('PASSWORD_RESET_TTL_MINUTES', { infer: true });
+    const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
+    const reset = createVerificationToken();
+
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
+
+      await transaction.insert(passwordResetTokens).values({
+        userId: user.id,
+        tokenHash: reset.tokenHash,
+        expiresAt,
+      });
+    });
+
+    await this.sendPasswordResetEmail(user, reset.token);
+  }
+
+  async initiatePasswordResetForUser(userId: string): Promise<void> {
+    const [user] = await this.db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (!user) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        detail: 'User not found',
+      });
     }
 
     const ttlMinutes = this.config.get('PASSWORD_RESET_TTL_MINUTES', { infer: true });

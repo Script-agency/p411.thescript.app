@@ -69,6 +69,9 @@ export function Layout() {
           <NavLink to="/entries" end>
             Записи
           </NavLink>
+          {authStatus === 'authenticated' && user?.globalRole === 'admin' ? (
+            <NavLink to="/admin/users">Админка</NavLink>
+          ) : null}
           {authStatus === 'authenticated' && user ? (
             <>
               <NavLink className="nav-user" to="/me" end>

@@ -1401,7 +1401,7 @@ paths:
       tags: [Admin]
       summary: Пользователи платформы
       operationId: listAdminUsers
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -1436,9 +1436,9 @@ paths:
   /api/v1/admin/users/{id}:
     patch:
       tags: [Admin]
-      summary: Изменение роли или статуса пользователя
+      summary: Изменение роли, статуса, сессий или сброс пароля пользователя
       operationId: updateAdminUser
-      x-authority-implementation-status: planned
+      x-authority-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -1464,6 +1464,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
 components:
   securitySchemes:
@@ -2410,11 +2412,23 @@ components:
     AdminUserUpdateRequest:
       type: object
       minProperties: 1
+      description: |
+        Изменение роли/статуса и отдельные административные действия. Блокировка
+        всегда завершает все сессии пользователя; повторная блокировка и снятие
+        роли с последнего активного администратора отклоняются с `409`.
       properties:
         status:
           $ref: '#/components/schemas/UserStatus'
         globalRole:
           $ref: '#/components/schemas/UserRole'
+        revokeSessions:
+          type: boolean
+          description: Завершить все активные refresh-сессии пользователя.
+        initiatePasswordReset:
+          type: boolean
+          description: |
+            Создать одноразовый токен сброса пароля и отправить пользователю письмо.
+            Существующие токены сброса становятся недействительными.
     SseEvent:
       type: object
       description: Одно событие в потоке Server-Sent Events.
