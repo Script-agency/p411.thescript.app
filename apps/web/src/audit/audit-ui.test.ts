@@ -25,4 +25,16 @@ describe('formatAuditAction', () => {
   ])('labels taxonomy action %s', (action, expected) => {
     expect(formatAuditAction(action)).toBe(expected);
   });
+
+  it.each([
+    ['entry.published', 'Публикация записи'],
+    ['entry.unpublished', 'Снятие записи с публикации'],
+    ['entry.deleted', 'Удаление записи'],
+    ['entry.restored', 'Восстановление записи'],
+    ['entry.admin_hidden', 'Скрытие записи администратором'],
+    ['entry.admin_unhidden', 'Восстановление скрытой записи администратором'],
+    ['entry.purged', 'Окончательное удаление записи'],
+  ])('labels entry lifecycle action %s', (action, expected) => {
+    expect(formatAuditAction(action)).toBe(expected);
+  });
 });

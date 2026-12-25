@@ -29,8 +29,13 @@ import {
 } from 'drizzle-orm';
 
 import { AUDIT_ACTIONS } from '../audit/audit.actions';
-import { AuditService, type AuditRequestContext } from '../audit/audit.service';
+import {
+  AuditService,
+  type AuditEventInput,
+  type AuditRequestContext,
+} from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
+import { EntryPurgeService } from './entry-purge.service';
 import { assertSafeMarkdown } from './markdown-safety';
 import {
   categories,
@@ -118,6 +123,38 @@ function entryDeleted(): ConflictException {
   });
 }
 
+function entryNotPublishable(): ConflictException {
+  return new ConflictException({
+    code: 'ENTRY_NOT_PUBLISHABLE',
+    detail: 'Hidden entry cannot be published by the author',
+  });
+}
+
+function entryNotPublished(): ConflictException {
+  return new ConflictException({
+    code: 'ENTRY_NOT_PUBLISHED',
+    detail: 'Only published entries can be unpublished',
+  });
+}
+
+function entryNotHideable(): ConflictException {
+  return new ConflictException({
+    code: 'ENTRY_NOT_HIDEABLE',
+    detail: 'Only published entries can be hidden',
+  });
+}
+
+function entryNotHidden(): ConflictException {
+  return new ConflictException({
+    code: 'ENTRY_NOT_HIDDEN',
+    detail: 'Entry is not hidden',
+  });
+}
+
+function isDeleted(entry: Entry): boolean {
+  return entry.status === 'deleted' || entry.deletedAt !== null;
+}
+
 function parseDateBoundary(value: string, endOfDay: boolean): Date {
   const date = new Date(value);
 
@@ -152,6 +189,7 @@ export class EntriesService {
     private readonly outbox: OutboxService,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
+    private readonly entryPurge: EntryPurgeService,
   ) {}
 
   async list(query: ListEntriesQueryDto): Promise<EntryListResponse> {
@@ -461,7 +499,7 @@ export class EntriesService {
   ): Promise<EntryResponse> {
     const entry = await this.findEntry(id);
 
-    if (!entry) {
+    if (!entry || !canViewEntry(entry, actor)) {
       throw entryNotFound();
     }
 
@@ -469,7 +507,7 @@ export class EntriesService {
       throw forbidden();
     }
 
-    if (entry.status === 'deleted' || entry.deletedAt) {
+    if (isDeleted(entry)) {
       throw entryDeleted();
     }
 
@@ -582,7 +620,7 @@ export class EntriesService {
   async remove(actor: EntryActor, id: string, context: AuditRequestContext = {}): Promise<void> {
     const entry = await this.findEntry(id);
 
-    if (!entry) {
+    if (!entry || !canViewEntry(entry, actor)) {
       throw entryNotFound();
     }
 
@@ -590,7 +628,7 @@ export class EntriesService {
       throw forbidden();
     }
 
-    if (entry.status === 'deleted' || entry.deletedAt) {
+    if (isDeleted(entry)) {
       return;
     }
 
@@ -631,14 +669,33 @@ export class EntriesService {
           },
           transaction,
         );
+      } else {
+        await this.audit.record(
+          this.auditLifecycleEvent(
+            actor.id,
+            AUDIT_ACTIONS.ENTRY_DELETED,
+            entry,
+            {
+              title: entry.title,
+              previousStatus: entry.status,
+              status: 'deleted',
+            },
+            context,
+          ),
+          transaction,
+        );
       }
     });
   }
 
-  async publish(actor: EntryActor, id: string): Promise<EntryResponse> {
+  async publish(
+    actor: EntryActor,
+    id: string,
+    context: AuditRequestContext = {},
+  ): Promise<EntryResponse> {
     const entry = await this.findEntry(id);
 
-    if (!entry) {
+    if (!entry || !canViewEntry(entry, actor)) {
       throw entryNotFound();
     }
 
@@ -646,15 +703,12 @@ export class EntriesService {
       throw forbidden();
     }
 
-    if (entry.status === 'deleted' || entry.deletedAt) {
+    if (isDeleted(entry)) {
       throw entryDeleted();
     }
 
     if (entry.status === 'hidden') {
-      throw new ConflictException({
-        code: 'ENTRY_NOT_PUBLISHABLE',
-        detail: 'Hidden entry cannot be published by the author',
-      });
+      throw entryNotPublishable();
     }
 
     if (entry.status === 'published') {
@@ -683,6 +737,217 @@ export class EntriesService {
         aggregateId: row.id,
         payload: { entryId: row.id },
       });
+      await this.audit.record(
+        this.auditLifecycleEvent(
+          actor.id,
+          AUDIT_ACTIONS.ENTRY_PUBLISHED,
+          row,
+          {
+            title: row.title,
+            previousStatus: entry.status,
+            status: 'published',
+          },
+          context,
+        ),
+        transaction,
+      );
+
+      return row;
+    });
+
+    return this.serializeEntry(updated);
+  }
+
+  async unpublish(
+    actor: EntryActor,
+    id: string,
+    context: AuditRequestContext = {},
+  ): Promise<EntryResponse> {
+    const entry = await this.findEntry(id);
+
+    if (!entry || !canViewEntry(entry, actor)) {
+      throw entryNotFound();
+    }
+
+    if (entry.authorId !== actor.id) {
+      throw forbidden();
+    }
+
+    if (isDeleted(entry)) {
+      throw entryDeleted();
+    }
+
+    if (entry.status === 'hidden') {
+      throw entryNotPublished();
+    }
+
+    if (entry.status === 'draft') {
+      return this.serializeEntry(entry);
+    }
+
+    const now = new Date();
+    const updated = await this.db.transaction(async (transaction) => {
+      const [row] = await transaction
+        .update(entries)
+        .set({
+          status: 'draft',
+          publishedAt: null,
+          updatedAt: now,
+        })
+        .where(eq(entries.id, id))
+        .returning();
+
+      if (!row) {
+        throw new Error('Entry was not unpublished');
+      }
+
+      await this.outbox.publish(transaction, {
+        eventType: 'entry.unpublished',
+        aggregateType: 'entry',
+        aggregateId: row.id,
+        payload: { entryId: row.id },
+      });
+      await this.audit.record(
+        this.auditLifecycleEvent(
+          actor.id,
+          AUDIT_ACTIONS.ENTRY_UNPUBLISHED,
+          row,
+          {
+            title: row.title,
+            previousStatus: entry.status,
+            status: 'draft',
+          },
+          context,
+        ),
+        transaction,
+      );
+
+      return row;
+    });
+
+    return this.serializeEntry(updated);
+  }
+
+  async hide(
+    actor: EntryActor,
+    id: string,
+    context: AuditRequestContext = {},
+  ): Promise<EntryResponse> {
+    if (actor.globalRole !== 'admin') {
+      throw forbidden();
+    }
+
+    const entry = await this.findEntry(id);
+
+    if (!entry || !canViewEntry(entry, actor)) {
+      throw entryNotFound();
+    }
+
+    if (isDeleted(entry) || entry.status === 'draft' || entry.roomId !== null) {
+      throw entryNotHideable();
+    }
+
+    if (entry.status === 'hidden') {
+      return this.serializeEntry(entry);
+    }
+
+    const now = new Date();
+    const updated = await this.db.transaction(async (transaction) => {
+      const [row] = await transaction
+        .update(entries)
+        .set({
+          status: 'hidden',
+          updatedAt: now,
+        })
+        .where(eq(entries.id, id))
+        .returning();
+
+      if (!row) {
+        throw new Error('Entry was not hidden');
+      }
+
+      await this.outbox.publish(transaction, {
+        eventType: 'entry.hidden',
+        aggregateType: 'entry',
+        aggregateId: row.id,
+        payload: { entryId: row.id },
+      });
+      await this.audit.record(
+        this.auditLifecycleEvent(
+          actor.id,
+          AUDIT_ACTIONS.ENTRY_ADMIN_HIDDEN,
+          row,
+          {
+            title: row.title,
+            previousStatus: entry.status,
+            status: 'hidden',
+          },
+          context,
+        ),
+        transaction,
+      );
+
+      return row;
+    });
+
+    return this.serializeEntry(updated);
+  }
+
+  async unhide(
+    actor: EntryActor,
+    id: string,
+    context: AuditRequestContext = {},
+  ): Promise<EntryResponse> {
+    if (actor.globalRole !== 'admin') {
+      throw forbidden();
+    }
+
+    const entry = await this.findEntry(id);
+
+    if (!entry || !canViewEntry(entry, actor)) {
+      throw entryNotFound();
+    }
+
+    if (entry.status !== 'hidden' || entry.deletedAt || entry.roomId !== null) {
+      throw entryNotHidden();
+    }
+
+    const now = new Date();
+    const updated = await this.db.transaction(async (transaction) => {
+      const [row] = await transaction
+        .update(entries)
+        .set({
+          status: 'published',
+          publishedAt: entry.publishedAt ?? now,
+          updatedAt: now,
+        })
+        .where(eq(entries.id, id))
+        .returning();
+
+      if (!row) {
+        throw new Error('Entry was not unhidden');
+      }
+
+      await this.outbox.publish(transaction, {
+        eventType: 'entry.unhidden',
+        aggregateType: 'entry',
+        aggregateId: row.id,
+        payload: { entryId: row.id },
+      });
+      await this.audit.record(
+        this.auditLifecycleEvent(
+          actor.id,
+          AUDIT_ACTIONS.ENTRY_ADMIN_UNHIDDEN,
+          row,
+          {
+            title: row.title,
+            previousStatus: 'hidden',
+            status: 'published',
+          },
+          context,
+        ),
+        transaction,
+      );
 
       return row;
     });
@@ -697,7 +962,7 @@ export class EntriesService {
   ): Promise<EntryResponse> {
     const entry = await this.findEntry(id);
 
-    if (!entry) {
+    if (!entry || !canViewEntry(entry, actor)) {
       throw entryNotFound();
     }
 
@@ -716,15 +981,7 @@ export class EntriesService {
     const restoreWindowMs = restoreWindowDays * 24 * 60 * 60 * 1000;
 
     if (Date.now() - entry.deletedAt.getTime() > restoreWindowMs) {
-      await this.db.transaction(async (transaction) => {
-        await transaction.delete(entries).where(eq(entries.id, id));
-        await this.outbox.publish(transaction, {
-          eventType: 'entry.deleted',
-          aggregateType: 'entry',
-          aggregateId: id,
-          payload: { entryId: id },
-        });
-      });
+      await this.entryPurge.purgeEntry(id, { actorId: actor.id, context });
 
       throw new GoneException({
         code: 'ENTRY_RESTORE_WINDOW_EXPIRED',
@@ -775,6 +1032,22 @@ export class EntriesService {
             ip: context.ip,
             userAgent: context.userAgent,
           },
+          transaction,
+        );
+      } else {
+        await this.audit.record(
+          this.auditLifecycleEvent(
+            actor.id,
+            AUDIT_ACTIONS.ENTRY_RESTORED,
+            row,
+            {
+              title: row.title,
+              previousStatus: 'deleted',
+              restoredStatus,
+              status: restoredStatus,
+            },
+            context,
+          ),
           transaction,
         );
       }
@@ -1221,6 +1494,27 @@ export class EntriesService {
     return {
       ...this.toEntryBase(entry, entryTagsForEntry, category, author, restoreWindowDays),
       bodyMd: entry.bodyMd,
+    };
+  }
+
+  private auditLifecycleEvent(
+    actorId: string,
+    action: string,
+    entry: Entry,
+    metadata: Record<string, unknown>,
+    context: AuditRequestContext,
+  ): AuditEventInput {
+    return {
+      actorId,
+      action,
+      targetType: 'entry',
+      targetId: entry.id,
+      metadata: {
+        authorId: entry.authorId,
+        ...metadata,
+      },
+      ip: context.ip ?? null,
+      userAgent: context.userAgent ?? null,
     };
   }
 

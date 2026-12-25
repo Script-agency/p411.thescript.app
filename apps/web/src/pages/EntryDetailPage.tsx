@@ -5,8 +5,11 @@ import {
   ApiError,
   deleteEntry,
   fetchEntry,
+  hideEntry,
   publishEntry,
   restoreEntry,
+  unhideEntry,
+  unpublishEntry,
   type EntryRecord,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
@@ -16,11 +19,180 @@ import { CopyTextButton } from '../entries/CopyTextButton';
 import { EntryAuthor } from '../entries/EntryAuthor';
 import { MarkdownPreview } from '../entries/MarkdownPreview';
 import {
+  canHideEntry,
+  canManageEntry,
+  canPublishEntry,
   canRestoreEntry,
+  canUnhideEntry,
+  canUnpublishEntry,
   ENTRY_STATUS_LABELS,
   ENTRY_TYPE_LABELS,
+  entryActionErrorMessage,
+  entryLoadErrorMessage,
   formatDateTime,
+  type EntryActionActor,
 } from '../entries/entry-ui';
+
+export type EntryLifecycleAction =
+  'publish' | 'unpublish' | 'hide' | 'unhide' | 'delete' | 'restore';
+
+export type EntryDetailActionEntry = Pick<
+  EntryRecord,
+  'id' | 'title' | 'authorId' | 'status' | 'deletedAt' | 'roomId' | 'restoreUntil'
+>;
+
+const ENTRY_ACTION_REQUESTS: Record<EntryLifecycleAction, (id: string) => Promise<unknown>> = {
+  publish: publishEntry,
+  unpublish: unpublishEntry,
+  hide: hideEntry,
+  unhide: unhideEntry,
+  delete: deleteEntry,
+  restore: restoreEntry,
+};
+
+const ENTRY_ACTION_SUCCESS_MESSAGES: Record<EntryLifecycleAction, string> = {
+  publish: 'Запись опубликована.',
+  unpublish: 'Запись снята с публикации.',
+  hide: 'Запись скрыта.',
+  unhide: 'Запись возвращена в публикацию.',
+  delete: 'Запись удалена.',
+  restore: 'Запись восстановлена.',
+};
+
+const ENTRY_ACTION_ERROR_FALLBACKS: Record<EntryLifecycleAction, string> = {
+  publish: 'Не удалось опубликовать запись',
+  unpublish: 'Не удалось снять запись с публикации',
+  hide: 'Не удалось скрыть запись',
+  unhide: 'Не удалось вернуть запись в публикацию',
+  delete: 'Не удалось удалить запись',
+  restore: 'Не удалось восстановить запись',
+};
+
+export function entryActionConfirmation(
+  action: EntryLifecycleAction,
+  entry: Pick<EntryDetailActionEntry, 'title'>,
+): string | null {
+  switch (action) {
+    case 'unpublish':
+      return `Снять запись «${entry.title}» с публикации? Она станет черновиком и будет доступна только вам.`;
+    case 'hide':
+      return `Скрыть запись «${entry.title}»? Она исчезнет из публичной выдачи и поиска. Вернуть её в публикацию сможет администратор.`;
+    case 'unhide':
+      return `Вернуть запись «${entry.title}» в публикацию? Она снова станет доступна в публичной выдаче и поиске.`;
+    case 'delete':
+      return `Удалить запись «${entry.title}»?`;
+    default:
+      return null;
+  }
+}
+
+export interface EntryDetailActionsProps {
+  entry: EntryDetailActionEntry;
+  user: EntryActionActor | null;
+  busyAction: EntryLifecycleAction | null;
+  onAction: (action: EntryLifecycleAction) => void;
+}
+
+export function EntryDetailActions({ entry, user, busyAction, onAction }: EntryDetailActionsProps) {
+  const busy = busyAction !== null;
+  const canManage = canManageEntry(entry, user);
+  const canPublish = canPublishEntry(entry, user);
+  const canUnpublish = canUnpublishEntry(entry, user);
+  const canHide = canHideEntry(entry, user);
+  const canUnhide = canUnhideEntry(entry, user);
+  const canRestore = canManage && entry.status === 'deleted' && canRestoreEntry(entry);
+  const pendingLabel = (action: EntryLifecycleAction, idle: string, pending: string) =>
+    busyAction === action ? pending : idle;
+
+  return (
+    <div className="entry-actions entry-detail-actions" aria-busy={busy || undefined}>
+      {canPublish ? (
+        <button
+          className="button"
+          type="button"
+          disabled={busy}
+          onClick={() => onAction('publish')}
+        >
+          {pendingLabel('publish', 'Опубликовать', 'Публикуем…')}
+        </button>
+      ) : null}
+
+      {canUnpublish ? (
+        <button
+          className="button button--secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => onAction('unpublish')}
+        >
+          {pendingLabel('unpublish', 'Снять с публикации', 'Снимаем с публикации…')}
+        </button>
+      ) : null}
+
+      {canHide ? (
+        <button
+          className="button button--secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => onAction('hide')}
+        >
+          {pendingLabel('hide', 'Скрыть', 'Скрываем…')}
+        </button>
+      ) : null}
+
+      {canUnhide ? (
+        <button
+          className="button button--secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => onAction('unhide')}
+        >
+          {pendingLabel('unhide', 'Вернуть в публикацию', 'Возвращаем в публикацию…')}
+        </button>
+      ) : null}
+
+      {canManage && entry.status !== 'deleted' ? (
+        <Link
+          className="button button--secondary"
+          to={`/entries/${entry.id}/edit`}
+          aria-disabled={busy || undefined}
+          onClick={(event) => {
+            if (busy) {
+              event.preventDefault();
+            }
+          }}
+        >
+          Редактировать
+        </Link>
+      ) : null}
+
+      {canManage && entry.status !== 'deleted' ? (
+        <button
+          className="button button--secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => onAction('delete')}
+        >
+          {pendingLabel('delete', 'Удалить', 'Удаляем…')}
+        </button>
+      ) : null}
+
+      {canRestore ? (
+        <button
+          className="button button--secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => onAction('restore')}
+        >
+          {pendingLabel('restore', 'Восстановить', 'Восстанавливаем…')}
+        </button>
+      ) : null}
+
+      {entry.status === 'deleted' && !canRestore && canManage ? (
+        <span className="muted">Срок восстановления истёк</span>
+      ) : null}
+    </div>
+  );
+}
 
 export function EntryDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -29,8 +201,9 @@ export function EntryDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<EntryLifecycleAction | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!id || authStatus === 'loading') {
@@ -56,13 +229,7 @@ export function EntryDetailPage() {
 
         setEntry(null);
         setErrorStatus(requestError instanceof ApiError ? requestError.status : null);
-        setError(
-          requestError instanceof ApiError && requestError.status === 404
-            ? 'Запись не найдена или недоступна'
-            : requestError instanceof ApiError
-              ? requestError.message
-              : 'Не удалось загрузить запись',
-        );
+        setError(entryLoadErrorMessage(requestError));
       });
 
     return () => {
@@ -70,66 +237,29 @@ export function EntryDetailPage() {
     };
   }, [authStatus, id, reloadToken]);
 
-  async function handlePublish(): Promise<void> {
-    if (!entry) {
+  async function handleAction(action: EntryLifecycleAction): Promise<void> {
+    if (!entry || busyAction !== null) {
       return;
     }
 
-    setBusy(true);
-    setMessage(null);
+    const confirmation = entryActionConfirmation(action, entry);
 
-    try {
-      await publishEntry(entry.id);
-      setMessage('Запись опубликована.');
-      setReloadToken((value) => value + 1);
-    } catch (requestError) {
-      setMessage(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось опубликовать запись',
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleDelete(): Promise<void> {
-    if (!entry || !window.confirm(`Удалить запись «${entry.title}»?`)) {
+    if (confirmation && !window.confirm(confirmation)) {
       return;
     }
 
-    setBusy(true);
+    setBusyAction(action);
     setMessage(null);
+    setActionError(null);
 
     try {
-      await deleteEntry(entry.id);
-      setMessage('Запись удалена.');
+      await ENTRY_ACTION_REQUESTS[action](entry.id);
+      setMessage(ENTRY_ACTION_SUCCESS_MESSAGES[action]);
       setReloadToken((value) => value + 1);
     } catch (requestError) {
-      setMessage(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось удалить запись',
-      );
+      setActionError(entryActionErrorMessage(requestError, ENTRY_ACTION_ERROR_FALLBACKS[action]));
     } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRestore(): Promise<void> {
-    if (!entry) {
-      return;
-    }
-
-    setBusy(true);
-    setMessage(null);
-
-    try {
-      await restoreEntry(entry.id);
-      setMessage('Запись восстановлена.');
-      setReloadToken((value) => value + 1);
-    } catch (requestError) {
-      setMessage(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось восстановить запись',
-      );
-    } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -159,17 +289,8 @@ export function EntryDetailPage() {
     );
   }
 
-  const isAuthor = user?.id === entry.authorId;
-  const canManage = Boolean(
-    user &&
-    (isAuthor ||
-      (user.globalRole === 'admin' && entry.roomId === null && entry.status !== 'draft')),
-  );
-  const canUploadAttachments = Boolean(
-    canManage && entry.status !== 'deleted' && entry.deletedAt === null,
-  );
-  const canPublish = Boolean(isAuthor && entry.status === 'draft' && entry.deletedAt === null);
-  const canRestore = canManage && entry.status === 'deleted' && canRestoreEntry(entry);
+  const canManage = canManageEntry(entry, user);
+  const canUploadAttachments = canManage && entry.status !== 'deleted' && entry.deletedAt === null;
   const canModerateComments = Boolean(
     user?.globalRole === 'admin' && entry.roomId === null && entry.status !== 'draft',
   );
@@ -201,52 +322,23 @@ export function EntryDetailPage() {
 
         <p className="lead">{entry.description || 'Описание не заполнено'}</p>
 
-        {message ? <p className="alert alert--success">{message}</p> : null}
+        {message ? (
+          <p className="alert alert--success" role="status">
+            {message}
+          </p>
+        ) : null}
+        {actionError ? (
+          <p className="alert alert--error" role="alert">
+            {actionError}
+          </p>
+        ) : null}
 
-        <div className="entry-actions">
-          {canPublish ? (
-            <button
-              className="button"
-              type="button"
-              disabled={busy}
-              onClick={() => void handlePublish()}
-            >
-              {busy ? 'Публикуем…' : 'Опубликовать'}
-            </button>
-          ) : null}
-
-          {canManage && entry.status !== 'deleted' ? (
-            <Link className="button button--secondary" to={`/entries/${entry.id}/edit`}>
-              Редактировать
-            </Link>
-          ) : null}
-
-          {canManage && entry.status !== 'deleted' ? (
-            <button
-              className="button button--secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => void handleDelete()}
-            >
-              {busy ? 'Удаляем…' : 'Удалить'}
-            </button>
-          ) : null}
-
-          {canRestore ? (
-            <button
-              className="button button--secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => void handleRestore()}
-            >
-              {busy ? 'Восстанавливаем…' : 'Восстановить'}
-            </button>
-          ) : null}
-
-          {entry.status === 'deleted' && !canRestore && canManage ? (
-            <span className="muted">Срок восстановления истёк</span>
-          ) : null}
-        </div>
+        <EntryDetailActions
+          entry={entry}
+          user={user}
+          busyAction={busyAction}
+          onAction={(action) => void handleAction(action)}
+        />
 
         <div className="entry-detail-layout">
           <div className="entry-detail-main">

@@ -75,6 +75,24 @@ describe('validateEnv', () => {
     ).toThrow(/WEB_ORIGIN/);
   });
 
+  it('defaults and bounds ENTRY_PURGE_POLL_INTERVAL_MS', () => {
+    expect(validateEnv(validEnv()).ENTRY_PURGE_POLL_INTERVAL_MS).toBe(60_000);
+    expect(
+      validateEnv({ ...validEnv(), ENTRY_PURGE_POLL_INTERVAL_MS: '0' })
+        .ENTRY_PURGE_POLL_INTERVAL_MS,
+    ).toBe(0);
+    expect(
+      validateEnv({ ...validEnv(), ENTRY_PURGE_POLL_INTERVAL_MS: '3600000' })
+        .ENTRY_PURGE_POLL_INTERVAL_MS,
+    ).toBe(3_600_000);
+    expect(() => validateEnv({ ...validEnv(), ENTRY_PURGE_POLL_INTERVAL_MS: '-1' })).toThrow(
+      /ENTRY_PURGE_POLL_INTERVAL_MS/,
+    );
+    expect(() => validateEnv({ ...validEnv(), ENTRY_PURGE_POLL_INTERVAL_MS: '3600001' })).toThrow(
+      /ENTRY_PURGE_POLL_INTERVAL_MS/,
+    );
+  });
+
   it('treats an empty SENTRY_DSN as disabled', () => {
     const env = validateEnv({
       ...validEnv(),

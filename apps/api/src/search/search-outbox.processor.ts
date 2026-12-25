@@ -23,7 +23,17 @@ const MAX_ATTEMPTS = 5;
 const RETRY_BASE_MS = 1000;
 const RETRY_MAX_MS = 60_000;
 
-const TAXONOMY_EVENT_TYPES = new Set([
+// Suggestion cache is versioned in Redis; these events change which entries
+// and tags can appear in suggestions, so the version must be bumped after
+// processing. `entry.updated` only changes content of existing entries and is
+// intentionally not included.
+const SUGGESTION_CACHE_EVENT_TYPES = new Set([
+  'entry.published',
+  'entry.unpublished',
+  'entry.hidden',
+  'entry.unhidden',
+  'entry.deleted',
+  'entry.restored',
   'tag.renamed',
   'tag.merged',
   'tag.deleted',
@@ -166,6 +176,9 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
         case 'entry.created':
         case 'entry.updated':
         case 'entry.published':
+        case 'entry.unpublished':
+        case 'entry.hidden':
+        case 'entry.unhidden':
         case 'entry.restored':
         case 'entry.deleted': {
           const entryId = this.stringPayload(payload.entryId) ?? event.aggregateId;
@@ -203,7 +216,7 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
 
       await this.markProcessed(event.id);
 
-      if (TAXONOMY_EVENT_TYPES.has(event.eventType)) {
+      if (SUGGESTION_CACHE_EVENT_TYPES.has(event.eventType)) {
         await this.bumpSuggestionCacheVersion(event.eventType);
       }
     } catch (error) {

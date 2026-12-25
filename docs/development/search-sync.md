@@ -1,12 +1,12 @@
 # Синхронизация поискового индекса через outbox
 
-Актуально на **25.12.2026**. Реализована задача `SRCH-02`; события таксономии расширены в `ADM-03`.
+Актуально на **26.12.2026**. Реализована задача `SRCH-02`; события таксономии расширены в `ADM-03`, события видимости записей — в `KB-07`.
 
 ## 1. События
 
 Запись в `outbox_events` выполняется в той же транзакции, что и изменение данных, через `OutboxService.publish`:
 
-- записи: `entry.created`, `entry.updated`, `entry.published`, `entry.restored`, `entry.deleted`;
+- записи: `entry.created`, `entry.updated`, `entry.published`, `entry.unpublished`, `entry.hidden`, `entry.unhidden`, `entry.restored`, `entry.deleted`;
 - теги: `tag.renamed`, `tag.merged`, `tag.deleted` с `affectedEntryIds`;
 - категории: `category.created`, `category.updated`, `category.deleted`; для `updated` — записи категории и её потомков;
 - вложения: `attachment.scanned` после завершения проверки ClamAV.
@@ -21,7 +21,7 @@
 - забирает до 20 событий `pending` с `available_at <= now()` через `SELECT ... FOR UPDATE SKIP LOCKED`;
 - переводит их в `processing` и увеличивает `attempts`;
 - после успеха ставит `processed`;
-- для `tag.*` и `category.*` инкрементирует версию кеша поисковых подсказок (см. [Автодополнение поиска](search-suggest.md)); ошибка Redis логируется и не отменяет обработку;
+- для `tag.*`, `category.*` и событий видимости записей (`entry.published`, `entry.unpublished`, `entry.hidden`, `entry.unhidden`, `entry.deleted`, `entry.restored`) инкрементирует версию кеша поисковых подсказок (см. [Автодополнение поиска](search-suggest.md)); ошибка Redis логируется и не отменяет обработку;
 - при ошибке возвращает в `pending` с экспоненциальным backoff (1, 2, 4, 8… секунд, максимум 60 секунд);
 - после 5 попыток переводит событие в `failed` и добавляет job в DLQ.
 
@@ -49,8 +49,8 @@ pnpm test:search
 
 Интеграционный тест `search-sync` проверяет:
 
-- создание, публикацию, обновление и удаление записи;
-- попадание изменений в Elasticsearch;
+- создание, публикацию, обновление, снятие с публикации, скрытие, возврат и удаление записи;
+- попадание изменений в Elasticsearch и исчезновение из него неопубликованных/скрытых/удалённых документов;
 - переименование тега и обновление документа;
 - обработку `category.created`/`category.updated`/`category.deleted`, включая записи потомков;
 - инкремент версии кеша подсказок после taxonomy-события;

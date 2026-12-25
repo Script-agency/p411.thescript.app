@@ -657,6 +657,9 @@ paths:
     get:
       tags: [Entries]
       summary: Запись по идентификатору
+      description: |
+        Недоступная запись (чужая draft/hidden/deleted, запись с `roomId` для
+        администратора) возвращает `404`.
       operationId: getEntry
       x-authority-implementation-status: implemented
       security: []
@@ -672,6 +675,11 @@ paths:
     patch:
       tags: [Entries]
       summary: Редактирование записи
+      description: |
+        Сначала проверяется видимость записи (`canViewEntry`, иначе `404`), затем
+        право управления (`403`). Администратор управляет только public
+        knowledge-записями (`roomId = null`, не чужие черновики). Удалённая запись
+        возвращает `409`.
       operationId: updateEntry
       x-authority-implementation-status: implemented
       security:
@@ -702,6 +710,13 @@ paths:
     delete:
       tags: [Entries]
       summary: Мягкое удаление записи
+      description: |
+        Недоступная запись возвращает `404`; доступная, но чужая — `403`.
+        Повторное удаление уже удалённой записи — идемпотентный no-op.
+        Авторская запись фиксирует аудит `entry.deleted`, административная
+        модерация — `entry.admin_deleted`; в outbox публикуется `entry.deleted`
+        в той же транзакции. Восстановление доступно в течение окна
+        `restoreWindowDays`.
       operationId: deleteEntry
       x-authority-implementation-status: implemented
       security:
@@ -720,6 +735,12 @@ paths:
     post:
       tags: [Entries]
       summary: Публикация записи
+      description: |
+        Доступная запись проверяется первой (недоступная → `404`), затем
+        авторство (`403`). Уже опубликованная запись — идемпотентный no-op без
+        событий. Скрытая запись → `409 ENTRY_NOT_PUBLISHABLE`, удалённая →
+        `409 ENTRY_DELETED`. При переходе draft → published пишутся outbox
+        `entry.published` и аудит `entry.published` в одной транзакции.
       operationId: publishEntry
       x-authority-implementation-status: implemented
       security:
@@ -728,7 +749,110 @@ paths:
         - $ref: '#/components/parameters/EntryId'
       responses:
         '200':
-          description: Запись опубликована.
+          description: Запись опубликована (или уже была опубликована).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/entries/{id}/unpublish:
+    post:
+      tags: [Entries]
+      summary: Снятие записи с публикации автором
+      description: |
+        Доступно только автору. Недоступная запись → `404`, доступная чужая →
+        `403`. Черновик — идемпотентный no-op без событий; published → draft,
+        `publishedAt` очищается, пишутся outbox `entry.unpublished` и аудит
+        `entry.unpublished`. Скрытая запись → `409 ENTRY_NOT_PUBLISHED`,
+        удалённая → `409 ENTRY_DELETED`.
+      operationId: unpublishEntry
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Запись снята с публикации (или уже была черновиком).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/entries/{id}/hide:
+    post:
+      tags: [Entries]
+      summary: Скрытие записи администратором
+      description: |
+        Только администратор (`@Roles('admin')`) и только для public
+        knowledge-записей (`roomId = null`). Чужая недоступная запись (draft,
+        deleted-from-draft, запись с `roomId`) → `404`. Скрытая запись —
+        идемпотентный no-op; published → hidden с outbox `entry.hidden` и аудитом
+        `entry.admin_hidden`. Черновик, удалённая запись или собственная запись с
+        `roomId != null` → `409 ENTRY_NOT_HIDEABLE`.
+      operationId: hideEntry
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Запись скрыта (или уже была скрыта).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/entries/{id}/unhide:
+    post:
+      tags: [Entries]
+      summary: Возврат скрытой записи в публикацию
+      description: |
+        Только администратор (`@Roles('admin')`) и только для public
+        knowledge-записей (`roomId = null`). Недоступная запись → `404`; запись
+        не в статусе hidden или запись с `roomId != null` → `409
+        ENTRY_NOT_HIDDEN`. Переход hidden → published сопровождается outbox
+        `entry.unhidden` и аудитом `entry.admin_unhidden`.
+      operationId: unhideEntry
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Запись возвращена в публикацию.
           content:
             application/json:
               schema:
@@ -748,6 +872,15 @@ paths:
     post:
       tags: [Entries]
       summary: Восстановление мягко удалённой записи
+      description: |
+        Недоступная запись → `404`, доступная без права управления → `403`.
+        Запись не удалена → `409 ENTRY_NOT_DELETED`. Авторское восстановление
+        фиксирует аудит `entry.restored`, административная модерация —
+        `entry.admin_restored`; outbox `entry.restored` пишется в той же
+        транзакции. Если окно восстановления истекло, запись окончательно
+        удаляется (outbox `entry.deleted`, аудит `entry.purged`, best-effort
+        очистка S3-объектов вложений) и возвращается `410
+        ENTRY_RESTORE_WINDOW_EXPIRED`.
       operationId: restoreEntry
       x-authority-implementation-status: implemented
       security:
@@ -803,6 +936,11 @@ paths:
     post:
       tags: [Entries]
       summary: Загрузка вложения
+      description: |
+        Сначала проверяется видимость записи: чужие draft/hidden/deleted и
+        записи с `roomId` возвращают `404` (существование не раскрывается).
+        Доступная, но чужая запись (например, чужой published) → `403
+        ENTRY_FORBIDDEN`. Удалённая собственная запись → `409 ENTRY_DELETED`.
       operationId: uploadEntryAttachment
       x-authority-implementation-status: implemented
       security:
@@ -832,8 +970,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '415':
@@ -845,6 +987,11 @@ paths:
     get:
       tags: [Entries]
       summary: Получение подписанной ссылки на вложение в JSON
+      description: |
+        Ссылка привязана к получателю: `viewer=guest` для гостя или
+        `viewer=user:<uuid>` для текущего пользователя. Подпись HMAC покрывает
+        `attachmentId:expires:viewer`; при открытии содержимого доступ
+        перепроверяется.
       operationId: getAttachmentLink
       x-authority-implementation-status: implemented
       security:
@@ -872,6 +1019,10 @@ paths:
     get:
       tags: [Entries]
       summary: Получение подписанной ссылки на вложение
+      description: |
+        Перенаправляет на подписанную ссылку, привязанную к получателю
+        (`guest` или `user:<uuid>`). Ссылка перепроверяет доступ при каждом
+        скачивании.
       operationId: downloadAttachment
       x-authority-implementation-status: implemented
       security:
@@ -893,6 +1044,15 @@ paths:
     get:
       tags: [Entries]
       summary: Получение содержимого вложения по подписанной ссылке
+      description: |
+        Проверяет подпись `HMAC(attachmentId:expires:viewer)`. `viewer`
+        обязателен: `guest` или `user:<uuid>`. Для пользователя заново
+        загружаются данные учётной записи (active + подтверждённый email) и
+        запись, после чего повторно проверяется доступ: автор может скачивать
+        вложения своего draft/hidden/deleted, администратор — public
+        knowledge-записи (только `roomId = null`), гость — только public.
+        Старые ссылки без `viewer` и ссылки с изменённым `viewer` отклоняются с
+        `ATTACHMENT_LINK_INVALID`.
       operationId: downloadAttachmentContent
       x-authority-implementation-status: implemented
       security: []
@@ -903,6 +1063,13 @@ paths:
           required: true
           schema:
             type: integer
+        - name: viewer
+          in: query
+          required: true
+          description: Получатель ссылки — `guest` или `user:<uuid>`.
+          schema:
+            type: string
+            pattern: '^(guest|user:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'
         - name: signature
           in: query
           required: true

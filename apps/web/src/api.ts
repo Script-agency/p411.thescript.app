@@ -1008,6 +1008,18 @@ export async function publishEntry(id: string): Promise<EntryRecord> {
   return apiRequest<EntryRecord>(`/entries/${id}/publish`, { method: 'POST' });
 }
 
+export async function unpublishEntry(id: string): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>(`/entries/${id}/unpublish`, { method: 'POST' });
+}
+
+export async function hideEntry(id: string): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>(`/entries/${id}/hide`, { method: 'POST' });
+}
+
+export async function unhideEntry(id: string): Promise<EntryRecord> {
+  return apiRequest<EntryRecord>(`/entries/${id}/unhide`, { method: 'POST' });
+}
+
 export async function restoreEntry(id: string): Promise<EntryRecord> {
   return apiRequest<EntryRecord>(`/entries/${id}/restore`, { method: 'POST' });
 }

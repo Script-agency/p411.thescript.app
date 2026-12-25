@@ -98,7 +98,7 @@ function createEvent(
   };
 }
 
-describe('SearchOutboxProcessor taxonomy handling', () => {
+describe('SearchOutboxProcessor taxonomy and entry lifecycle handling', () => {
   let harness: Harness;
 
   beforeEach(() => {
@@ -163,7 +163,29 @@ describe('SearchOutboxProcessor taxonomy handling', () => {
     expect(harness.logger.warn).toHaveBeenCalled();
   });
 
-  it('does not bump the suggestion cache version for non-taxonomy events', async () => {
+  it.each([
+    'entry.published',
+    'entry.unpublished',
+    'entry.hidden',
+    'entry.unhidden',
+    'entry.deleted',
+    'entry.restored',
+  ])('reindexes the entry and bumps the cache version for %s', async (eventType) => {
+    const event = createEvent({
+      eventType,
+      aggregateType: 'entry',
+      aggregateId: 'entry-1',
+      payload: { entryId: 'entry-1', version: 5 },
+    });
+
+    await harness.internals.processEvent(event);
+
+    expect(harness.indexer.indexEntry).toHaveBeenCalledWith('entry-1', 5);
+    expect(harness.updates).toEqual([expect.objectContaining({ status: 'processed' })]);
+    expect(harness.redis.incr).toHaveBeenCalledWith(SEARCH_SUGGEST_VERSION_KEY);
+  });
+
+  it('does not bump the suggestion cache version for entry.updated', async () => {
     const event = createEvent({
       eventType: 'entry.updated',
       aggregateType: 'entry',

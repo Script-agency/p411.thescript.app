@@ -19,7 +19,7 @@ import type { Readable } from 'node:stream';
 
 import type { Database } from '../auth/auth.types';
 import type { Env } from '../config/env.schema';
-import { attachments, entries } from '../database/schema';
+import { attachments, entries, users } from '../database/schema';
 import { canManageEntry, canViewEntry } from '../entries/entry.policy';
 import type { EntryActor } from '../entries/entries.types';
 import { DRIZZLE, S3_CLIENT } from '../infrastructure/infrastructure.tokens';
@@ -29,6 +29,31 @@ import { FilePolicyService } from './file-policy.service';
 import { validateUploadedFile } from './file-policy';
 
 const ATTACHMENT_URL_PATH = '/api/v1/attachments';
+const GUEST_VIEWER = 'guest';
+const USER_VIEWER_PREFIX = 'user:';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type ParsedViewer = { kind: 'guest' } | { kind: 'user'; userId: string };
+
+function viewerForActor(actor: EntryActor | null): string {
+  return actor ? `${USER_VIEWER_PREFIX}${actor.id}` : GUEST_VIEWER;
+}
+
+function parseViewer(raw: string): ParsedViewer | null {
+  if (raw === GUEST_VIEWER) {
+    return { kind: 'guest' };
+  }
+
+  if (raw.startsWith(USER_VIEWER_PREFIX)) {
+    const userId = raw.slice(USER_VIEWER_PREFIX.length);
+
+    if (UUID_PATTERN.test(userId)) {
+      return { kind: 'user', userId };
+    }
+  }
+
+  return null;
+}
 
 export type AttachmentRow = typeof attachments.$inferSelect;
 
@@ -93,6 +118,15 @@ export class AttachmentsService {
     const entry = await this.findEntry(entryId);
 
     if (!entry) {
+      throw new NotFoundException({
+        code: 'ENTRY_NOT_FOUND',
+        detail: 'Entry not found',
+      });
+    }
+
+    // Check viewability first so inaccessible drafts/hidden/deleted entries do
+    // not leak their existence through a 403 response.
+    if (!canViewEntry(entry, actor)) {
       throw new NotFoundException({
         code: 'ENTRY_NOT_FOUND',
         detail: 'Entry not found',
@@ -236,19 +270,36 @@ export class AttachmentsService {
       throw this.attachmentNotFound();
     }
 
-    return this.signDownloadUrl(attachment.id);
+    return this.signDownloadUrl(attachment.id, viewerForActor(actor));
   }
 
   async getContent(
     attachmentId: string,
     expiresRaw: string | undefined,
+    viewerRaw: string | undefined,
     signature: string | undefined,
   ): Promise<{ body: Readable; fileName: string; sizeBytes: number }> {
-    this.verifySignedUrl(attachmentId, expiresRaw, signature);
+    const viewer = this.verifySignedUrl(attachmentId, expiresRaw, viewerRaw, signature);
 
     const attachment = await this.findAttachment(attachmentId);
 
     if (!attachment || attachment.scanStatus !== 'clean') {
+      throw this.attachmentNotFound();
+    }
+
+    let actor: EntryActor | null = null;
+
+    if (viewer.kind === 'user') {
+      actor = await this.loadActiveViewer(viewer.userId);
+
+      if (!actor) {
+        throw this.attachmentNotFound();
+      }
+    }
+
+    const entry = await this.findEntry(attachment.entryId);
+
+    if (!entry || !canViewEntry(entry, actor)) {
       throw this.attachmentNotFound();
     }
 
@@ -354,25 +405,33 @@ export class AttachmentsService {
       .digest('hex');
   }
 
-  private signDownloadUrl(attachmentId: string): string {
+  private signDownloadUrl(attachmentId: string, viewer: string): string {
     const expires = Math.floor(Date.now() / 1000) + this.getUrlTtlSeconds();
-    const signature = this.sign(attachmentId, expires);
+    const signature = this.sign(attachmentId, expires, viewer);
 
-    return `${ATTACHMENT_URL_PATH}/${attachmentId}/content?expires=${expires}&signature=${signature}`;
+    return `${ATTACHMENT_URL_PATH}/${attachmentId}/content?expires=${expires}&viewer=${encodeURIComponent(viewer)}&signature=${signature}`;
   }
 
   private verifySignedUrl(
     attachmentId: string,
     expiresRaw: string | undefined,
+    viewerRaw: string | undefined,
     signature: string | undefined,
-  ): void {
+  ): ParsedViewer {
     const expires = Number(expiresRaw);
 
     if (!Number.isSafeInteger(expires) || expires < Math.floor(Date.now() / 1000)) {
       throw this.invalidLink();
     }
 
-    const expected = this.sign(attachmentId, expires);
+    const normalizedViewer = viewerRaw ?? '';
+    const viewer = parseViewer(normalizedViewer);
+
+    if (!viewer) {
+      throw this.invalidLink();
+    }
+
+    const expected = this.sign(attachmentId, expires, normalizedViewer);
 
     if (
       !signature ||
@@ -381,12 +440,36 @@ export class AttachmentsService {
     ) {
       throw this.invalidLink();
     }
+
+    return viewer;
   }
 
-  private sign(attachmentId: string, expires: number): string {
+  private sign(attachmentId: string, expires: number, viewer: string): string {
     return createHmac('sha256', this.config.get('JWT_ACCESS_SECRET', { infer: true }))
-      .update(`${attachmentId}:${expires}`)
+      .update(`${attachmentId}:${expires}:${viewer}`)
       .digest('base64url');
+  }
+
+  private async loadActiveViewer(userId: string): Promise<EntryActor | null> {
+    const [user] = await this.db
+      .select({
+        id: users.id,
+        globalRole: users.globalRole,
+        status: users.status,
+        emailVerifiedAt: users.emailVerifiedAt,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (!user || user.status !== 'active' || !user.emailVerifiedAt) {
+      return null;
+    }
+
+    return {
+      id: user.id,
+      globalRole: user.globalRole,
+    };
   }
 
   private getUrlTtlSeconds(): number {

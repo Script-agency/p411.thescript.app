@@ -3,19 +3,29 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { AUDIT_ACTIONS } from '../src/audit/audit.actions';
 import type { Env } from '../src/config/env.schema';
-import { categories, entries, tags, users, type DatabaseSchema } from '../src/database/schema';
+import {
+  auditLogs,
+  categories,
+  entries,
+  outboxEvents,
+  tags,
+  users,
+  type DatabaseSchema,
+} from '../src/database/schema';
 import { DRIZZLE } from '../src/infrastructure/infrastructure.tokens';
 import { MailService, type VerificationEmailPayload } from '../src/mail/mail.service';
 
 const PASSWORD = 'StrongPass123!';
+const TEST_USER_AGENT = 'entries-e2e-agent';
 
 const verificationMessages: VerificationEmailPayload[] = [];
 
@@ -45,6 +55,7 @@ describe('Entries CRUD (e2e)', () => {
   const createdUserIds: string[] = [];
   const createdCategoryIds: string[] = [];
   const createdTagIds = new Set<string>();
+  const createdEntryIds = new Set<string>();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -65,6 +76,31 @@ describe('Entries CRUD (e2e)', () => {
   });
 
   afterAll(async () => {
+    const entryIds = [...createdEntryIds];
+    const targetIds = [...entryIds];
+
+    if (createdUserIds.length > 0 || targetIds.length > 0) {
+      const conditions: SQL[] = [];
+
+      if (createdUserIds.length > 0) {
+        conditions.push(inArray(auditLogs.actorId, createdUserIds));
+      }
+
+      if (targetIds.length > 0) {
+        conditions.push(inArray(auditLogs.targetId, targetIds));
+      }
+
+      const auditWhere = conditions.length > 1 ? or(...conditions) : conditions[0];
+
+      if (auditWhere) {
+        await db.delete(auditLogs).where(auditWhere);
+      }
+    }
+
+    if (entryIds.length > 0) {
+      await db.delete(outboxEvents).where(inArray(outboxEvents.aggregateId, entryIds));
+    }
+
     if (createdUserIds.length > 0) {
       await db.delete(entries).where(inArray(entries.authorId, createdUserIds));
       await db.delete(users).where(inArray(users.id, createdUserIds));
@@ -163,8 +199,30 @@ describe('Entries CRUD (e2e)', () => {
 
     expect(response.status).toBe(201);
     collectTags(response);
+    const created = response.body as EntryBody;
+    createdEntryIds.add(created.id);
 
-    return response.body as EntryBody;
+    return created;
+  }
+
+  async function auditEventsFor(
+    targetId: string,
+    action: string,
+  ): Promise<Array<typeof auditLogs.$inferSelect>> {
+    return db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.targetId, targetId), eq(auditLogs.action, action)));
+  }
+
+  async function outboxEventsFor(
+    entryId: string,
+    eventType: string,
+  ): Promise<Array<typeof outboxEvents.$inferSelect>> {
+    return db
+      .select()
+      .from(outboxEvents)
+      .where(and(eq(outboxEvents.aggregateId, entryId), eq(outboxEvents.eventType, eventType)));
   }
 
   async function publishEntry(user: TestUser, entryId: string): Promise<void> {
@@ -277,17 +335,28 @@ describe('Entries CRUD (e2e)', () => {
       .patch(`/api/v1/entries/${entry.id}`)
       .set('Authorization', `Bearer ${other.accessToken}`)
       .send({ title: 'Hacked title' });
-    expect(otherPatch.status).toBe(403);
+    expect(otherPatch.status).toBe(404);
+    expect(otherPatch.body.code).toBe('ENTRY_NOT_FOUND');
 
     const otherDelete = await request(app.getHttpServer())
       .delete(`/api/v1/entries/${entry.id}`)
       .set('Authorization', `Bearer ${other.accessToken}`);
-    expect(otherDelete.status).toBe(403);
+    expect(otherDelete.status).toBe(404);
 
     const otherPublish = await request(app.getHttpServer())
       .post(`/api/v1/entries/${entry.id}/publish`)
       .set('Authorization', `Bearer ${other.accessToken}`);
-    expect(otherPublish.status).toBe(403);
+    expect(otherPublish.status).toBe(404);
+
+    const otherUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unpublish`)
+      .set('Authorization', `Bearer ${other.accessToken}`);
+    expect(otherUnpublish.status).toBe(404);
+
+    const otherRestore = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/restore`)
+      .set('Authorization', `Bearer ${other.accessToken}`);
+    expect(otherRestore.status).toBe(404);
 
     const directStatus = await request(app.getHttpServer())
       .patch(`/api/v1/entries/${entry.id}`)
@@ -343,11 +412,29 @@ describe('Entries CRUD (e2e)', () => {
     expect(published.body.status).toBe('published');
     expect(published.body.publishedAt).toEqual(expect.any(String));
 
+    const publishedAudit = await auditEventsFor(first.id, AUDIT_ACTIONS.ENTRY_PUBLISHED);
+    expect(publishedAudit).toHaveLength(1);
+    expect(publishedAudit[0]).toMatchObject({
+      actorId: author.id,
+      targetType: 'entry',
+      targetId: first.id,
+      metadata: {
+        authorId: author.id,
+        previousStatus: 'draft',
+        status: 'published',
+      },
+    });
+    expect(await outboxEventsFor(first.id, 'entry.published')).toHaveLength(1);
+
     const repeatedPublish = await request(app.getHttpServer())
       .post(`/api/v1/entries/${first.id}/publish`)
       .set('Authorization', `Bearer ${author.accessToken}`);
     expect(repeatedPublish.status).toBe(200);
     expect(repeatedPublish.body.id).toBe(first.id);
+
+    // Publishing an already published entry is an idempotent no-op.
+    expect(await auditEventsFor(first.id, AUDIT_ACTIONS.ENTRY_PUBLISHED)).toHaveLength(1);
+    expect(await outboxEventsFor(first.id, 'entry.published')).toHaveLength(1);
 
     const tagSlug = published.body.tags[0]?.slug as string;
     const page = await request(app.getHttpServer()).get('/api/v1/entries').query({
@@ -450,12 +537,28 @@ describe('Entries CRUD (e2e)', () => {
       .patch(`/api/v1/entries/${draft.id}`)
       .set('Authorization', `Bearer ${admin.accessToken}`)
       .send({ title: 'Admin draft edit' });
-    expect(adminDraftPatch.status).toBe(403);
+    expect(adminDraftPatch.status).toBe(404);
+    expect(adminDraftPatch.body.code).toBe('ENTRY_NOT_FOUND');
 
     const adminDraftPublish = await request(app.getHttpServer())
       .post(`/api/v1/entries/${draft.id}/publish`)
       .set('Authorization', `Bearer ${admin.accessToken}`);
-    expect(adminDraftPublish.status).toBe(403);
+    expect(adminDraftPublish.status).toBe(404);
+
+    const adminDraftUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${draft.id}/unpublish`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminDraftUnpublish.status).toBe(404);
+
+    const adminDraftHide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${draft.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminDraftHide.status).toBe(404);
+
+    const adminDraftDelete = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${draft.id}`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminDraftDelete.status).toBe(404);
 
     await publishEntry(author, draft.id);
 
@@ -476,11 +579,396 @@ describe('Entries CRUD (e2e)', () => {
       .set('Authorization', `Bearer ${admin.accessToken}`);
     expect(adminDelete.status).toBe(204);
 
+    const adminDeletedAudit = await auditEventsFor(draft.id, AUDIT_ACTIONS.ENTRY_ADMIN_DELETED);
+    expect(adminDeletedAudit).toHaveLength(1);
+    expect(adminDeletedAudit[0]).toMatchObject({
+      actorId: admin.id,
+      targetType: 'entry',
+      metadata: { authorId: author.id, previousStatus: 'published' },
+    });
+    expect(await auditEventsFor(draft.id, AUDIT_ACTIONS.ENTRY_DELETED)).toHaveLength(0);
+
     const adminRestore = await request(app.getHttpServer())
       .post(`/api/v1/entries/${draft.id}/restore`)
       .set('Authorization', `Bearer ${admin.accessToken}`);
     expect(adminRestore.status).toBe(200);
     expect(adminRestore.body.status).toBe('published');
+
+    const adminRestoredAudit = await auditEventsFor(draft.id, AUDIT_ACTIONS.ENTRY_ADMIN_RESTORED);
+    expect(adminRestoredAudit).toHaveLength(1);
+    expect(adminRestoredAudit[0]).toMatchObject({
+      actorId: admin.id,
+      targetType: 'entry',
+      metadata: { authorId: author.id, restoredStatus: 'published' },
+    });
+    expect(await auditEventsFor(draft.id, AUDIT_ACTIONS.ENTRY_RESTORED)).toHaveLength(0);
+  });
+
+  it('unpublishes and republishes entries with author-only access, audit and outbox', async () => {
+    const author = await createUser('unpublish-author');
+    const other = await createUser('unpublish-other');
+    const admin = await createUser('unpublish-admin');
+    await db.update(users).set({ globalRole: 'admin' }).where(eq(users.id, admin.id));
+    const entry = await createEntry(author, { title: `Unpublish ${randomUUID()}` });
+
+    const draftUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unpublish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(draftUnpublish.status).toBe(200);
+    expect(draftUnpublish.body.status).toBe('draft');
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_UNPUBLISHED)).toHaveLength(0);
+    expect(await outboxEventsFor(entry.id, 'entry.unpublished')).toHaveLength(0);
+
+    const anonymous = await request(app.getHttpServer()).post(
+      `/api/v1/entries/${entry.id}/unpublish`,
+    );
+    expect(anonymous.status).toBe(401);
+
+    await publishEntry(author, entry.id);
+
+    const otherUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unpublish`)
+      .set('Authorization', `Bearer ${other.accessToken}`);
+    expect(otherUnpublish.status).toBe(403);
+    expect(otherUnpublish.body.code).toBe('FORBIDDEN');
+
+    const adminUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unpublish`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminUnpublish.status).toBe(403);
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_UNPUBLISHED)).toHaveLength(0);
+
+    const unpublished = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unpublish`)
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .set('User-Agent', TEST_USER_AGENT);
+    expect(unpublished.status).toBe(200);
+    expect(unpublished.body).toMatchObject({ status: 'draft', publishedAt: null });
+
+    const unpublishAudit = await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_UNPUBLISHED);
+    expect(unpublishAudit).toHaveLength(1);
+    expect(unpublishAudit[0]).toMatchObject({
+      actorId: author.id,
+      targetType: 'entry',
+      targetId: entry.id,
+      userAgent: TEST_USER_AGENT,
+      metadata: {
+        authorId: author.id,
+        previousStatus: 'published',
+        status: 'draft',
+      },
+    });
+    const unpublishedOutbox = await outboxEventsFor(entry.id, 'entry.unpublished');
+    expect(unpublishedOutbox).toHaveLength(1);
+    expect(unpublishedOutbox[0]?.payload).toMatchObject({ entryId: entry.id });
+
+    const guestGet = await request(app.getHttpServer()).get(`/api/v1/entries/${entry.id}`);
+    expect(guestGet.status).toBe(404);
+
+    await publishEntry(author, entry.id);
+    const hidden = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.status).toBe('hidden');
+
+    const hiddenUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unpublish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(hiddenUnpublish.status).toBe(409);
+    expect(hiddenUnpublish.body.code).toBe('ENTRY_NOT_PUBLISHED');
+
+    const hiddenPublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/publish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(hiddenPublish.status).toBe(409);
+    expect(hiddenPublish.body.code).toBe('ENTRY_NOT_PUBLISHABLE');
+
+    const unhidden = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unhide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(unhidden.status).toBe(200);
+    expect(unhidden.body.status).toBe('published');
+
+    const deleted = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${entry.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleted.status).toBe(204);
+
+    const deletedUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unpublish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deletedUnpublish.status).toBe(409);
+    expect(deletedUnpublish.body.code).toBe('ENTRY_DELETED');
+
+    const deletedPublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/publish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deletedPublish.status).toBe(409);
+    expect(deletedPublish.body.code).toBe('ENTRY_DELETED');
+
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_UNPUBLISHED)).toHaveLength(1);
+    expect(await outboxEventsFor(entry.id, 'entry.unpublished')).toHaveLength(1);
+  });
+
+  it('hides and unhides public entries as administrator with audit and outbox', async () => {
+    const author = await createUser('hide-author');
+    const admin = await createUser('hide-admin');
+    await db.update(users).set({ globalRole: 'admin' }).where(eq(users.id, admin.id));
+    const entry = await createEntry(author, { title: `Hide ${randomUUID()}` });
+    await publishEntry(author, entry.id);
+
+    const anonymousHide = await request(app.getHttpServer()).post(
+      `/api/v1/entries/${entry.id}/hide`,
+    );
+    expect(anonymousHide.status).toBe(401);
+
+    const authorHide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/hide`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorHide.status).toBe(403);
+
+    const authorUnhide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unhide`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorUnhide.status).toBe(403);
+
+    const hidden = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .set('User-Agent', TEST_USER_AGENT);
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.status).toBe('hidden');
+    expect(hidden.body.publishedAt).toEqual(expect.any(String));
+
+    const hideAudit = await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_ADMIN_HIDDEN);
+    expect(hideAudit).toHaveLength(1);
+    expect(hideAudit[0]).toMatchObject({
+      actorId: admin.id,
+      targetType: 'entry',
+      targetId: entry.id,
+      userAgent: TEST_USER_AGENT,
+      metadata: {
+        authorId: author.id,
+        previousStatus: 'published',
+        status: 'hidden',
+      },
+    });
+    expect(await outboxEventsFor(entry.id, 'entry.hidden')).toHaveLength(1);
+
+    const guestHidden = await request(app.getHttpServer()).get(`/api/v1/entries/${entry.id}`);
+    expect(guestHidden.status).toBe(404);
+
+    const authorHidden = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${entry.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorHidden.status).toBe(200);
+    expect(authorHidden.body.status).toBe('hidden');
+
+    const adminHidden = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${entry.id}`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminHidden.status).toBe(200);
+
+    const repeatedHide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(repeatedHide.status).toBe(200);
+    expect(repeatedHide.body.status).toBe('hidden');
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_ADMIN_HIDDEN)).toHaveLength(1);
+    expect(await outboxEventsFor(entry.id, 'entry.hidden')).toHaveLength(1);
+
+    const unhidden = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unhide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .set('User-Agent', TEST_USER_AGENT);
+    expect(unhidden.status).toBe(200);
+    expect(unhidden.body.status).toBe('published');
+    expect(unhidden.body.publishedAt).toBe(hidden.body.publishedAt);
+
+    const unhideAudit = await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_ADMIN_UNHIDDEN);
+    expect(unhideAudit).toHaveLength(1);
+    expect(unhideAudit[0]).toMatchObject({
+      actorId: admin.id,
+      targetType: 'entry',
+      targetId: entry.id,
+      userAgent: TEST_USER_AGENT,
+      metadata: {
+        authorId: author.id,
+        previousStatus: 'hidden',
+        status: 'published',
+      },
+    });
+    expect(await outboxEventsFor(entry.id, 'entry.unhidden')).toHaveLength(1);
+
+    const repeatedUnhide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entry.id}/unhide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(repeatedUnhide.status).toBe(409);
+    expect(repeatedUnhide.body.code).toBe('ENTRY_NOT_HIDDEN');
+
+    const adminDraft = await createEntry(admin, { title: `Admin draft ${randomUUID()}` });
+    const hideOwnDraft = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${adminDraft.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(hideOwnDraft.status).toBe(409);
+    expect(hideOwnDraft.body.code).toBe('ENTRY_NOT_HIDEABLE');
+
+    const deletedPublic = await createEntry(author, { title: `Deleted public ${randomUUID()}` });
+    await publishEntry(author, deletedPublic.id);
+    const deletePublic = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${deletedPublic.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deletePublic.status).toBe(204);
+
+    const hideDeleted = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${deletedPublic.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(hideDeleted.status).toBe(409);
+    expect(hideDeleted.body.code).toBe('ENTRY_NOT_HIDEABLE');
+
+    const unhideDeleted = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${deletedPublic.id}/unhide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(unhideDeleted.status).toBe(409);
+    expect(unhideDeleted.body.code).toBe('ENTRY_NOT_HIDDEN');
+
+    const deletedDraft = await createEntry(author, { title: `Deleted draft ${randomUUID()}` });
+    const deleteDraft = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${deletedDraft.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleteDraft.status).toBe(204);
+    const hideDeletedDraft = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${deletedDraft.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(hideDeletedDraft.status).toBe(404);
+  });
+
+  it('returns 404 for inaccessible entries and 403 for viewable ones it cannot manage', async () => {
+    const author = await createUser('idor-author');
+    const other = await createUser('idor-other');
+    const admin = await createUser('idor-admin');
+    await db.update(users).set({ globalRole: 'admin' }).where(eq(users.id, admin.id));
+
+    const draft = await createEntry(author, { title: `IDOR draft ${randomUUID()}` });
+    const published = await createEntry(author, { title: `IDOR public ${randomUUID()}` });
+    await publishEntry(author, published.id);
+    const deletedDraft = await createEntry(author, { title: `IDOR deleted draft ${randomUUID()}` });
+    const deleteDeletedDraft = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${deletedDraft.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleteDeletedDraft.status).toBe(204);
+    const roomEntry = await createEntry(author, { title: `IDOR room ${randomUUID()}` });
+    await publishEntry(author, roomEntry.id);
+    await db.update(entries).set({ roomId: randomUUID() }).where(eq(entries.id, roomEntry.id));
+
+    // Viewable-but-not-manageable public entry keeps returning 403.
+    const otherPatch = await request(app.getHttpServer())
+      .patch(`/api/v1/entries/${published.id}`)
+      .set('Authorization', `Bearer ${other.accessToken}`)
+      .send({ title: 'Hacked public title' });
+    expect(otherPatch.status).toBe(403);
+    const otherDelete = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${published.id}`)
+      .set('Authorization', `Bearer ${other.accessToken}`);
+    expect(otherDelete.status).toBe(403);
+    const otherPublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${published.id}/publish`)
+      .set('Authorization', `Bearer ${other.accessToken}`);
+    expect(otherPublish.status).toBe(403);
+    const otherUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${published.id}/unpublish`)
+      .set('Authorization', `Bearer ${other.accessToken}`);
+    expect(otherUnpublish.status).toBe(403);
+    const otherRestore = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${published.id}/restore`)
+      .set('Authorization', `Bearer ${other.accessToken}`);
+    expect(otherRestore.status).toBe(403);
+    const adminPublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${published.id}/publish`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminPublish.status).toBe(403);
+    const adminUnpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${published.id}/unpublish`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminUnpublish.status).toBe(403);
+
+    // Inaccessible entries must look like they do not exist.
+    for (const entry of [draft, deletedDraft, roomEntry]) {
+      for (const user of [other, admin]) {
+        const get = await request(app.getHttpServer())
+          .get(`/api/v1/entries/${entry.id}`)
+          .set('Authorization', `Bearer ${user.accessToken}`);
+        expect(get.status).toBe(404);
+        expect(get.body.code).toBe('ENTRY_NOT_FOUND');
+
+        const patch = await request(app.getHttpServer())
+          .patch(`/api/v1/entries/${entry.id}`)
+          .set('Authorization', `Bearer ${user.accessToken}`)
+          .send({ title: 'Unauthorized edit' });
+        expect(patch.status).toBe(404);
+
+        const remove = await request(app.getHttpServer())
+          .delete(`/api/v1/entries/${entry.id}`)
+          .set('Authorization', `Bearer ${user.accessToken}`);
+        expect(remove.status).toBe(404);
+
+        const publish = await request(app.getHttpServer())
+          .post(`/api/v1/entries/${entry.id}/publish`)
+          .set('Authorization', `Bearer ${user.accessToken}`);
+        expect(publish.status).toBe(404);
+
+        const unpublish = await request(app.getHttpServer())
+          .post(`/api/v1/entries/${entry.id}/unpublish`)
+          .set('Authorization', `Bearer ${user.accessToken}`);
+        expect(unpublish.status).toBe(404);
+
+        const restore = await request(app.getHttpServer())
+          .post(`/api/v1/entries/${entry.id}/restore`)
+          .set('Authorization', `Bearer ${user.accessToken}`);
+        expect(restore.status).toBe(404);
+
+        const hide = await request(app.getHttpServer())
+          .post(`/api/v1/entries/${entry.id}/hide`)
+          .set('Authorization', `Bearer ${user.accessToken}`);
+        expect(hide.status).toBe(user.id === admin.id ? 404 : 403);
+
+        const unhide = await request(app.getHttpServer())
+          .post(`/api/v1/entries/${entry.id}/unhide`)
+          .set('Authorization', `Bearer ${user.accessToken}`);
+        expect(unhide.status).toBe(user.id === admin.id ? 404 : 403);
+      }
+    }
+
+    // The author still owns the room-scoped entry.
+    const authorRoom = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${roomEntry.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorRoom.status).toBe(200);
+    expect(authorRoom.body.roomId).toEqual(expect.any(String));
+
+    // An administrator's own room-scoped entry is visible as an author, but
+    // hide/unhide moderation remains restricted to public knowledge entries.
+    const adminRoomEntry = await createEntry(admin, { title: `Admin room ${randomUUID()}` });
+    await publishEntry(admin, adminRoomEntry.id);
+    await db.update(entries).set({ roomId: randomUUID() }).where(eq(entries.id, adminRoomEntry.id));
+
+    const adminOwnRoom = await request(app.getHttpServer())
+      .get(`/api/v1/entries/${adminRoomEntry.id}`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminOwnRoom.status).toBe(200);
+
+    const adminOwnRoomHide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${adminRoomEntry.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminOwnRoomHide.status).toBe(409);
+    expect(adminOwnRoomHide.body.code).toBe('ENTRY_NOT_HIDEABLE');
+
+    const adminOwnRoomUnhide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${adminRoomEntry.id}/unhide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminOwnRoomUnhide.status).toBe(409);
+    expect(adminOwnRoomUnhide.body.code).toBe('ENTRY_NOT_HIDDEN');
   });
 
   it('lists only the current user entries with status and type filters', async () => {
@@ -574,8 +1062,25 @@ describe('Entries CRUD (e2e)', () => {
 
     const deleted = await request(app.getHttpServer())
       .delete(`/api/v1/entries/${entry.id}`)
-      .set('Authorization', `Bearer ${author.accessToken}`);
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .set('User-Agent', TEST_USER_AGENT);
     expect(deleted.status).toBe(204);
+
+    const deletedAudit = await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_DELETED);
+    expect(deletedAudit).toHaveLength(1);
+    expect(deletedAudit[0]).toMatchObject({
+      actorId: author.id,
+      targetType: 'entry',
+      targetId: entry.id,
+      userAgent: TEST_USER_AGENT,
+      metadata: {
+        authorId: author.id,
+        previousStatus: 'published',
+        status: 'deleted',
+      },
+    });
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_ADMIN_DELETED)).toHaveLength(0);
+    expect(await outboxEventsFor(entry.id, 'entry.deleted')).toHaveLength(1);
 
     const publicAfterDelete = await request(app.getHttpServer()).get(`/api/v1/entries/${entry.id}`);
     expect(publicAfterDelete.status).toBe(404);
@@ -590,14 +1095,31 @@ describe('Entries CRUD (e2e)', () => {
     const otherRestore = await request(app.getHttpServer())
       .post(`/api/v1/entries/${entry.id}/restore`)
       .set('Authorization', `Bearer ${other.accessToken}`);
-    expect(otherRestore.status).toBe(403);
+    expect(otherRestore.status).toBe(404);
 
     const restored = await request(app.getHttpServer())
       .post(`/api/v1/entries/${entry.id}/restore`)
-      .set('Authorization', `Bearer ${author.accessToken}`);
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .set('User-Agent', TEST_USER_AGENT);
     expect(restored.status).toBe(200);
     expect(restored.body.status).toBe('published');
     expect(restored.body.deletedAt).toBeNull();
+
+    const restoredAudit = await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_RESTORED);
+    expect(restoredAudit).toHaveLength(1);
+    expect(restoredAudit[0]).toMatchObject({
+      actorId: author.id,
+      targetType: 'entry',
+      targetId: entry.id,
+      metadata: {
+        authorId: author.id,
+        previousStatus: 'deleted',
+        restoredStatus: 'published',
+        status: 'published',
+      },
+    });
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_ADMIN_RESTORED)).toHaveLength(0);
+    expect(await outboxEventsFor(entry.id, 'entry.restored')).toHaveLength(1);
 
     const publicAfterRestore = await request(app.getHttpServer()).get(
       `/api/v1/entries/${entry.id}`,
@@ -608,6 +1130,16 @@ describe('Entries CRUD (e2e)', () => {
       .delete(`/api/v1/entries/${entry.id}`)
       .set('Authorization', `Bearer ${author.accessToken}`);
     expect(deleteAgain.status).toBe(204);
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_DELETED)).toHaveLength(2);
+    expect(await outboxEventsFor(entry.id, 'entry.deleted')).toHaveLength(2);
+
+    // Deleting an already deleted entry is an idempotent no-op.
+    const deleteRepeated = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${entry.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleteRepeated.status).toBe(204);
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_DELETED)).toHaveLength(2);
+    expect(await outboxEventsFor(entry.id, 'entry.deleted')).toHaveLength(2);
 
     await db
       .update(entries)
@@ -616,9 +1148,28 @@ describe('Entries CRUD (e2e)', () => {
 
     const expired = await request(app.getHttpServer())
       .post(`/api/v1/entries/${entry.id}/restore`)
-      .set('Authorization', `Bearer ${author.accessToken}`);
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .set('User-Agent', TEST_USER_AGENT);
     expect(expired.status).toBe(410);
     expect(expired.body.code).toBe('ENTRY_RESTORE_WINDOW_EXPIRED');
+
+    const purgedAudit = await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_PURGED);
+    expect(purgedAudit).toHaveLength(1);
+    expect(purgedAudit[0]).toMatchObject({
+      actorId: author.id,
+      targetType: 'entry',
+      targetId: entry.id,
+      userAgent: TEST_USER_AGENT,
+      metadata: {
+        authorId: author.id,
+        title,
+        previousStatus: 'deleted',
+        deletedFromStatus: 'published',
+        attachmentCount: 0,
+      },
+    });
+    // The final `entry.deleted` outbox event is written by the purge.
+    expect(await outboxEventsFor(entry.id, 'entry.deleted')).toHaveLength(3);
 
     const purged = await request(app.getHttpServer())
       .get(`/api/v1/entries/${entry.id}`)

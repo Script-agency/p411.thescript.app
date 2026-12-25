@@ -6,6 +6,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { createLoggerParams } from '../common/logging/logger.config';
 import { appConfigOptions } from '../config/config.options';
 import type { Env } from '../config/env.schema';
+import { EntryPurgeModule } from '../entries/entry-purge.module';
 import { ClamAvModule } from '../files/clamav.module';
 import { InfrastructureModule } from '../infrastructure/infrastructure.module';
 import { OutboxModule } from '../outbox/outbox.module';
@@ -19,6 +20,7 @@ import {
   SYSTEM_QUEUE,
 } from '../queue/queue.constants';
 import { DeadLetterService } from './dead-letter.service';
+import { ExpiredEntriesCleanupService } from './expired-entries-cleanup.service';
 import { QueueMetricsService } from './queue-metrics.service';
 import { SystemJobsProcessor } from './system-jobs.processor';
 
@@ -37,6 +39,7 @@ import { SystemJobsProcessor } from './system-jobs.processor';
     }),
     InfrastructureModule,
     ClamAvModule,
+    EntryPurgeModule,
     OutboxModule,
     SearchModule,
     BullModule.registerQueue({
@@ -48,6 +51,12 @@ import { SystemJobsProcessor } from './system-jobs.processor';
       defaultJobOptions: DEAD_LETTER_JOB_OPTIONS,
     }),
   ],
-  providers: [DeadLetterService, SystemJobsProcessor, QueueMetricsService, SearchOutboxProcessor],
+  providers: [
+    DeadLetterService,
+    SystemJobsProcessor,
+    QueueMetricsService,
+    SearchOutboxProcessor,
+    ExpiredEntriesCleanupService,
+  ],
 })
 export class WorkerModule {}

@@ -16,7 +16,7 @@ import {
 import { createHash } from 'node:crypto';
 import type { AuditRequestContext } from '../audit/audit.service';
 import type { AuthenticatedRequest } from '../auth/auth.types';
-import { OptionalAuth, Public } from '../auth/access.decorators';
+import { OptionalAuth, Public, Roles } from '../auth/access.decorators';
 import { CreateEntryDto } from './dto/create-entry.dto';
 import { ListEntriesQueryDto } from './dto/list-entries.query';
 import { UpdateEntryDto } from './dto/update-entry.dto';
@@ -82,7 +82,36 @@ export class EntriesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<EntryResponse> {
-    return this.entries.publish(this.requireActor(request), id);
+    return this.entries.publish(this.requireActor(request), id, this.getAuditContext(request));
+  }
+
+  @Post(':id/unpublish')
+  @HttpCode(200)
+  unpublish(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<EntryResponse> {
+    return this.entries.unpublish(this.requireActor(request), id, this.getAuditContext(request));
+  }
+
+  @Roles('admin')
+  @Post(':id/hide')
+  @HttpCode(200)
+  hide(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<EntryResponse> {
+    return this.entries.hide(this.requireActor(request), id, this.getAuditContext(request));
+  }
+
+  @Roles('admin')
+  @Post(':id/unhide')
+  @HttpCode(200)
+  unhide(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<EntryResponse> {
+    return this.entries.unhide(this.requireActor(request), id, this.getAuditContext(request));
   }
 
   @Post(':id/restore')

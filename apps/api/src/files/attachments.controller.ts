@@ -108,10 +108,11 @@ export class AttachmentsController {
   async content(
     @Param('id', new ParseUUIDPipe()) attachmentId: string,
     @Query('expires') expires: string | undefined,
+    @Query('viewer') viewer: string | undefined,
     @Query('signature') signature: string | undefined,
     @Res() response: Response,
   ): Promise<void> {
-    const file = await this.attachments.getContent(attachmentId, expires, signature);
+    const file = await this.attachments.getContent(attachmentId, expires, viewer, signature);
 
     response.setHeader('Content-Type', 'application/octet-stream');
     response.setHeader('Content-Disposition', contentDisposition(file.fileName));

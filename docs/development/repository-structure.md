@@ -56,11 +56,11 @@ apps/api/
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
 │  ├─ mail/                 SMTP-отправка писем подтверждения
 │  ├─ profile/              профиль, тема, аватар и смена пароля
-│  ├─ entries/              записи, статусы, права, Markdown-безопасность и идемпотентность
+│  ├─ entries/              записи, жизненный цикл, права, Markdown, идемпотентность и purge
 │  ├─ admin/                пользователи, роли, блокировка и защита администраторов
 │  ├─ audit/                запись аудита, API и UI журнала
 │  ├─ settings/             типизированные настройки, кеш и API/UI
-│  ├─ files/                вложения, filePolicy из настроек, ClamAV и подписанные ссылки
+│  ├─ files/                вложения, filePolicy, ClamAV и viewer-привязанные подписи
 │  ├─ comments/             комментарии, права и мягкое удаление
 │  ├─ search/               шаблон/маппинг, анализаторы, indexer, outbox, API поиска и автодополнение
 │  ├─ outbox/               сервис публикации транзакционных событий
@@ -69,7 +69,7 @@ apps/api/
 │  ├─ database/             Drizzle-схема данных
 │  ├─ openapi/              загрузка спецификации и Swagger UI
 │  ├─ queue/                BullMQ producer и очереди
-│  ├─ worker/               worker module, processor, DLQ и метрики
+│  ├─ worker/               worker, processor, DLQ, метрики и очистка истёкших записей
 │  ├─ worker.ts             отдельный процесс worker
 │  └─ sentry/               sanitizer событий и breadcrumbs
 ├─ openapi/                 OpenAPI 3.1 YAML-контракт
@@ -106,6 +106,9 @@ apps/api/
 - `GET/POST /api/v1/entries`;
 - `GET/PATCH/DELETE /api/v1/entries/{id}`;
 - `POST /api/v1/entries/{id}/publish`;
+- `POST /api/v1/entries/{id}/unpublish`;
+- `POST /api/v1/entries/{id}/hide`;
+- `POST /api/v1/entries/{id}/unhide`;
 - `POST /api/v1/entries/{id}/restore`;
 - `GET/POST /api/v1/entries/{id}/attachments`;
 - `GET /api/v1/attachments/{id}`;
@@ -238,7 +241,8 @@ docs/
 │  ├─ 0036-admin-users-and-audit.md
 │  ├─ 0037-audit-log-api-and-ui.md
 │  ├─ 0038-platform-settings.md
-│  └─ 0039-taxonomy-admin-and-sync.md
+│  ├─ 0039-taxonomy-admin-and-sync.md
+│  └─ 0040-entry-lifecycle-and-final-cleanup.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/

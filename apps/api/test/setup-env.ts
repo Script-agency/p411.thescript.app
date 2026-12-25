@@ -19,6 +19,7 @@ process.env.DATABASE_URL ??=
 process.env.REDIS_URL ??= 'redis://localhost:6379';
 process.env.ELASTICSEARCH_URL ??= 'http://localhost:9200';
 process.env.SEARCH_OUTBOX_POLL_INTERVAL_MS ??= '0';
+process.env.ENTRY_PURGE_POLL_INTERVAL_MS = '0';
 process.env.S3_ENDPOINT ??= 'http://localhost:9000';
 process.env.S3_REGION ??= 'us-east-1';
 process.env.S3_BUCKET ??= 'authority';

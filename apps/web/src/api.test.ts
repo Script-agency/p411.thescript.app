@@ -8,10 +8,13 @@ import {
   deleteCategory,
   deleteTag,
   fetchAdminTags,
+  hideEntry,
   mergeTags,
   refreshSession,
   renameTag,
   subscribeToSessionExpired,
+  unhideEntry,
+  unpublishEntry,
   updateCategory,
   type AuthResponse,
   type AuthUser,
@@ -185,5 +188,33 @@ describe('taxonomy admin endpoints', () => {
     });
     expect(fetchMock.mock.calls[2]?.[0]).toBe(`${apiBaseUrl}/admin/tags/tag-1`);
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: 'DELETE' });
+  });
+});
+
+describe('entry lifecycle endpoints', () => {
+  it('posts unpublish, hide and unhide requests and returns the entry', async () => {
+    const entry = { id: 'entry-1', title: 'Запись', status: 'published' };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ ...entry, status: 'draft' }))
+      .mockResolvedValueOnce(jsonResponse({ ...entry, status: 'hidden' }))
+      .mockResolvedValueOnce(jsonResponse({ ...entry, status: 'published' }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: '' });
+
+    const unpublished = await unpublishEntry('entry-1');
+    const hidden = await hideEntry('entry-1');
+    const unhidden = await unhideEntry('entry-1');
+
+    expect(unpublished.status).toBe('draft');
+    expect(hidden.status).toBe('hidden');
+    expect(unhidden.status).toBe('published');
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${apiBaseUrl}/entries/entry-1/unpublish`);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'POST' });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`${apiBaseUrl}/entries/entry-1/hide`);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'POST' });
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(`${apiBaseUrl}/entries/entry-1/unhide`);
+    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: 'POST' });
   });
 });

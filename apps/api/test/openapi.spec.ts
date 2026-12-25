@@ -36,6 +36,9 @@ describe('OpenAPI contract', () => {
         '/api/v1/entries',
         '/api/v1/entries/{id}',
         '/api/v1/entries/{id}/publish',
+        '/api/v1/entries/{id}/unpublish',
+        '/api/v1/entries/{id}/hide',
+        '/api/v1/entries/{id}/unhide',
         '/api/v1/entries/{id}/restore',
         '/api/v1/categories',
         '/api/v1/tags',
@@ -107,6 +110,9 @@ describe('OpenAPI contract', () => {
       ['/api/v1/entries/{id}', 'patch'],
       ['/api/v1/entries/{id}', 'delete'],
       ['/api/v1/entries/{id}/publish', 'post'],
+      ['/api/v1/entries/{id}/unpublish', 'post'],
+      ['/api/v1/entries/{id}/hide', 'post'],
+      ['/api/v1/entries/{id}/unhide', 'post'],
       ['/api/v1/entries/{id}/restore', 'post'],
     ] as const) {
       expect(
@@ -141,6 +147,9 @@ describe('OpenAPI contract', () => {
     );
     expect(JSON.stringify(document.paths['/api/v1/entries/{id}/attachments']?.post)).toContain(
       '#/components/parameters/IdempotencyKey',
+    );
+    expect(JSON.stringify(document.paths['/api/v1/attachments/{id}/content']?.get)).toContain(
+      '"viewer"',
     );
   });
 });

@@ -10,7 +10,14 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module';
-import { entries, outboxEvents, tags, users, type DatabaseSchema } from '../src/database/schema';
+import {
+  auditLogs,
+  entries,
+  outboxEvents,
+  tags,
+  users,
+  type DatabaseSchema,
+} from '../src/database/schema';
 import type { CreateEntryDto } from '../src/entries/dto/create-entry.dto';
 import { EntriesService } from '../src/entries/entries.service';
 import { ELASTICSEARCH_CLIENT, DRIZZLE } from '../src/infrastructure/infrastructure.tokens';
@@ -125,6 +132,7 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
     }
 
     if (createdUserId) {
+      await db.delete(auditLogs).where(inArray(auditLogs.actorId, [createdUserId]));
       await db.delete(users).where(eq(users.id, createdUserId));
     }
 
@@ -144,7 +152,7 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
     }
   }
 
-  it('indexes published entries, applies updates/tag changes and removes deleted entries', async () => {
+  it('indexes published entries, applies lifecycle/tag changes and removes deleted entries', async () => {
     const [user] = await db
       .insert(users)
       .values({
@@ -152,6 +160,7 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
         passwordHash: 'not-used',
         displayName: 'Search Sync',
         status: 'active',
+        globalRole: 'admin',
         emailVerifiedAt: new Date(),
       })
       .returning();
@@ -162,6 +171,7 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
 
     createdUserId = user.id;
     const actor = { id: user.id, globalRole: 'user' as const };
+    const admin = { id: user.id, globalRole: 'admin' as const };
     const title = `Search Sync ${randomUUID()}`;
     const tagName = `sync-tag-${randomUUID().slice(0, 8)}`;
     const entry = await entriesService.create(
@@ -209,6 +219,30 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
       (document) => String(document?.tagsText ?? '').includes(renamedTag),
     );
 
+    // Unpublishing removes the document from the index; republishing restores it.
+    await entriesService.unpublish(actor, entry.id);
+    await waitFor(
+      () => getIndexedDocument(entry.id),
+      (document) => document === null,
+    );
+    await entriesService.publish(actor, entry.id);
+    await waitFor(
+      () => getIndexedDocument(entry.id),
+      (document) => document?.title === updatedTitle,
+    );
+
+    // Hiding removes the document; unhiding brings it back.
+    await entriesService.hide(admin, entry.id);
+    await waitFor(
+      () => getIndexedDocument(entry.id),
+      (document) => document === null,
+    );
+    await entriesService.unhide(admin, entry.id);
+    await waitFor(
+      () => getIndexedDocument(entry.id),
+      (document) => document?.title === updatedTitle,
+    );
+
     await client.indices.refresh({ index: 'entries' });
     const searchResult = await client.search({
       index: 'entries',
@@ -221,6 +255,22 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
     await waitFor(
       () => getIndexedDocument(entry.id),
       (document) => document === null,
+    );
+
+    const allEvents = await db
+      .select({ eventType: outboxEvents.eventType })
+      .from(outboxEvents)
+      .where(eq(outboxEvents.aggregateId, entry.id));
+    expect(allEvents.map((event) => event.eventType)).toEqual(
+      expect.arrayContaining([
+        'entry.created',
+        'entry.published',
+        'entry.updated',
+        'entry.unpublished',
+        'entry.hidden',
+        'entry.unhidden',
+        'entry.deleted',
+      ]),
     );
   });
 

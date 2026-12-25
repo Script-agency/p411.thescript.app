@@ -5,15 +5,23 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from '@aws-sd
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { AUDIT_ACTIONS } from '../src/audit/audit.actions';
 import type { Env } from '../src/config/env.schema';
-import { attachments, entries, users, type DatabaseSchema } from '../src/database/schema';
+import {
+  attachments,
+  auditLogs,
+  entries,
+  outboxEvents,
+  users,
+  type DatabaseSchema,
+} from '../src/database/schema';
 import { DRIZZLE, S3_CLIENT } from '../src/infrastructure/infrastructure.tokens';
 import { MailService, type VerificationEmailPayload } from '../src/mail/mail.service';
 import { QueueProducerService } from '../src/queue/queue-producer.service';
@@ -120,7 +128,26 @@ describe('Attachments security (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (createdUserIds.length > 0 || createdEntryIds.length > 0) {
+      const conditions: SQL[] = [];
+
+      if (createdUserIds.length > 0) {
+        conditions.push(inArray(auditLogs.actorId, createdUserIds));
+      }
+
+      if (createdEntryIds.length > 0) {
+        conditions.push(inArray(auditLogs.targetId, createdEntryIds));
+      }
+
+      const auditWhere = conditions.length > 1 ? or(...conditions) : conditions[0];
+
+      if (auditWhere) {
+        await db.delete(auditLogs).where(auditWhere);
+      }
+    }
+
     if (createdEntryIds.length > 0) {
+      await db.delete(outboxEvents).where(inArray(outboxEvents.aggregateId, createdEntryIds));
       await db.delete(entries).where(inArray(entries.id, createdEntryIds));
     }
 
@@ -131,7 +158,7 @@ describe('Attachments security (e2e)', () => {
     await app?.close();
   });
 
-  async function createUser(label: string): Promise<TestUser> {
+  async function createUser(label: string, admin = false): Promise<TestUser> {
     verificationMessages.length = 0;
     const email = `${label}-${randomUUID()}@example.com`;
 
@@ -162,6 +189,11 @@ describe('Attachments security (e2e)', () => {
     };
 
     createdUserIds.push(user.id);
+
+    if (admin) {
+      await db.update(users).set({ globalRole: 'admin' }).where(eq(users.id, user.id));
+    }
+
     return user;
   }
 
@@ -194,6 +226,26 @@ describe('Attachments security (e2e)', () => {
       .set('Authorization', `Bearer ${user.accessToken}`)
       .set('Idempotency-Key', idempotencyKey)
       .attach('file', buffer, { filename, contentType });
+  }
+
+  function fetchContent(location: string) {
+    return request(app.getHttpServer())
+      .get(location)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+  }
+
+  function storedKeyForEntry(entryId: string): string | undefined {
+    return [...storedObjects.keys()].find((key) => key.includes(`attachments/${entryId}/`));
+  }
+
+  async function contentStatus(location: string): Promise<number> {
+    const response = await request(app.getHttpServer()).get(location);
+    return response.status;
   }
 
   it('validates uploads, strips paths and enforces idempotency', async () => {
@@ -281,8 +333,25 @@ describe('Attachments security (e2e)', () => {
       .attach('file', PNG_BODY, { filename: 'photo.png', contentType: 'image/png' });
     expect(guest.status).toBe(401);
 
+    // Foreign drafts are hidden behind 404 so their existence is not leaked.
     const foreign = await upload(other, entryId, PNG_BODY, 'photo.png', 'image/png');
-    expect(foreign.status).toBe(403);
+    expect(foreign.status).toBe(404);
+    expect(foreign.body.code).toBe('ENTRY_NOT_FOUND');
+
+    const admin = await createUser('attachment-admin', true);
+    const adminForeignDraft = await upload(admin, entryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(adminForeignDraft.status).toBe(404);
+
+    // A published entry is viewable but still not manageable for another user.
+    const publicEntryId = await createEntry(author);
+    const published = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${publicEntryId}/publish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(published.status).toBe(200);
+
+    const foreignPublished = await upload(other, publicEntryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(foreignPublished.status).toBe(403);
+    expect(foreignPublished.body.code).toBe('ENTRY_FORBIDDEN');
   });
 
   it('lists attachments according to entry visibility and scan status', async () => {
@@ -463,5 +532,235 @@ describe('Attachments security (e2e)', () => {
         author.id,
       );
     }
+  });
+
+  it('binds signed links to the viewer and rechecks access on every download', async () => {
+    const author = await createUser('viewer-author');
+    const admin = await createUser('viewer-admin', true);
+    const reader = await createUser('viewer-reader');
+    const entryId = await createEntry(author);
+    const uploaded = await upload(author, entryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(uploaded.status).toBe(201);
+    const attachmentId = uploaded.body.id as string;
+    await db
+      .update(attachments)
+      .set({ scanStatus: 'clean' })
+      .where(eq(attachments.id, attachmentId));
+
+    // Author link works for an own draft.
+    const authorDraftLink = await request(app.getHttpServer())
+      .get(`/api/v1/attachments/${attachmentId}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorDraftLink.status).toBe(302);
+    const authorDraftUrl = authorDraftLink.headers.location as string;
+    expect(authorDraftUrl).toContain(`viewer=${encodeURIComponent(`user:${author.id}`)}`);
+    expect(await contentStatus(authorDraftUrl)).toBe(200);
+
+    const draftGuestLink = await request(app.getHttpServer()).get(
+      `/api/v1/attachments/${attachmentId}/link`,
+    );
+    expect(draftGuestLink.status).toBe(404);
+
+    const published = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entryId}/publish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(published.status).toBe(200);
+
+    const guestLink = await request(app.getHttpServer()).get(
+      `/api/v1/attachments/${attachmentId}/link`,
+    );
+    expect(guestLink.status).toBe(200);
+    const guestUrl = guestLink.body.url as string;
+    expect(guestUrl).toContain('viewer=guest');
+
+    const guestContent = await fetchContent(guestUrl);
+    expect(guestContent.status).toBe(200);
+    expect(guestContent.body).toEqual(PNG_BODY);
+
+    const readerLink = await request(app.getHttpServer())
+      .get(`/api/v1/attachments/${attachmentId}`)
+      .set('Authorization', `Bearer ${reader.accessToken}`);
+    expect(readerLink.status).toBe(302);
+    const readerUrl = readerLink.headers.location as string;
+    expect(readerUrl).toContain(`viewer=${encodeURIComponent(`user:${reader.id}`)}`);
+    expect(await contentStatus(readerUrl)).toBe(200);
+
+    const readerUploadPublished = await upload(reader, entryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(readerUploadPublished.status).toBe(403);
+    expect(readerUploadPublished.body.code).toBe('ENTRY_FORBIDDEN');
+
+    // A tampered viewer or a legacy link without a viewer is rejected.
+    const tampered = guestUrl.replace(
+      'viewer=guest',
+      `viewer=${encodeURIComponent(`user:${author.id}`)}`,
+    );
+    const tamperedResponse = await request(app.getHttpServer()).get(tampered);
+    expect(tamperedResponse.status).toBe(404);
+    expect(tamperedResponse.body.code).toBe('ATTACHMENT_LINK_INVALID');
+
+    const legacy = guestUrl.replace('&viewer=guest', '');
+    const legacyResponse = await request(app.getHttpServer()).get(legacy);
+    expect(legacyResponse.status).toBe(404);
+    expect(legacyResponse.body.code).toBe('ATTACHMENT_LINK_INVALID');
+
+    // Blocked and unverified viewers lose access even with a valid signature.
+    const blockedReaderLink = await request(app.getHttpServer())
+      .get(`/api/v1/attachments/${attachmentId}`)
+      .set('Authorization', `Bearer ${reader.accessToken}`);
+    expect(blockedReaderLink.status).toBe(302);
+    const readerContentUrl = blockedReaderLink.headers.location as string;
+
+    await db.update(users).set({ status: 'blocked' }).where(eq(users.id, reader.id));
+    expect(await contentStatus(readerContentUrl)).toBe(404);
+
+    await db
+      .update(users)
+      .set({ status: 'active', emailVerifiedAt: null })
+      .where(eq(users.id, reader.id));
+    expect(await contentStatus(readerContentUrl)).toBe(404);
+
+    await db
+      .update(users)
+      .set({ status: 'active', emailVerifiedAt: new Date() })
+      .where(eq(users.id, reader.id));
+    expect(await contentStatus(readerContentUrl)).toBe(200);
+
+    // Unpublish: guest and reader links stop working; the author link does not.
+    const unpublish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entryId}/unpublish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(unpublish.status).toBe(200);
+    expect(await contentStatus(guestUrl)).toBe(404);
+    expect(await contentStatus(readerUrl)).toBe(404);
+    expect(await contentStatus(authorDraftUrl)).toBe(200);
+
+    const republish = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entryId}/publish`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(republish.status).toBe(200);
+    expect(await contentStatus(guestUrl)).toBe(200);
+
+    // Hide: guest/reader links stop working, author and admin links keep working.
+    const hidden = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entryId}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(hidden.status).toBe(200);
+    expect(await contentStatus(guestUrl)).toBe(404);
+    expect(await contentStatus(readerUrl)).toBe(404);
+
+    const authorHiddenLink = await request(app.getHttpServer())
+      .get(`/api/v1/attachments/${attachmentId}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorHiddenLink.status).toBe(302);
+    expect(await contentStatus(authorHiddenLink.headers.location as string)).toBe(200);
+
+    const adminHiddenLink = await request(app.getHttpServer())
+      .get(`/api/v1/attachments/${attachmentId}`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminHiddenLink.status).toBe(302);
+    expect(await contentStatus(adminHiddenLink.headers.location as string)).toBe(200);
+
+    const readerUploadHidden = await upload(reader, entryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(readerUploadHidden.status).toBe(404);
+
+    const unhidden = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entryId}/unhide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(unhidden.status).toBe(200);
+    expect(await contentStatus(guestUrl)).toBe(200);
+
+    // Delete: guest/reader links stop working; author and admin links keep working.
+    const deleted = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${entryId}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleted.status).toBe(204);
+    expect(await contentStatus(guestUrl)).toBe(404);
+    expect(await contentStatus(readerUrl)).toBe(404);
+
+    const authorDeletedLink = await request(app.getHttpServer())
+      .get(`/api/v1/attachments/${attachmentId}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(authorDeletedLink.status).toBe(302);
+    expect(await contentStatus(authorDeletedLink.headers.location as string)).toBe(200);
+
+    const adminDeletedLink = await request(app.getHttpServer())
+      .get(`/api/v1/attachments/${attachmentId}`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminDeletedLink.status).toBe(302);
+    expect(await contentStatus(adminDeletedLink.headers.location as string)).toBe(200);
+
+    const readerUploadDeleted = await upload(reader, entryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(readerUploadDeleted.status).toBe(404);
+  });
+
+  it('purges expired entries with their attachment objects and records audit/outbox', async () => {
+    const author = await createUser('purge-author');
+    const entryId = await createEntry(author);
+    const uploaded = await upload(author, entryId, PNG_BODY, 'photo.png', 'image/png');
+    expect(uploaded.status).toBe(201);
+    const attachmentId = uploaded.body.id as string;
+    await db
+      .update(attachments)
+      .set({ scanStatus: 'clean' })
+      .where(eq(attachments.id, attachmentId));
+
+    const storedKey = storedKeyForEntry(entryId);
+    expect(storedKey).toBeDefined();
+
+    const deleted = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${entryId}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleted.status).toBe(204);
+
+    await db
+      .update(entries)
+      .set({ deletedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) })
+      .where(eq(entries.id, entryId));
+
+    const expired = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${entryId}/restore`)
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .set('User-Agent', 'attachments-e2e-agent');
+    expect(expired.status).toBe(410);
+    expect(expired.body.code).toBe('ENTRY_RESTORE_WINDOW_EXPIRED');
+
+    expect(
+      await db.select({ id: entries.id }).from(entries).where(eq(entries.id, entryId)),
+    ).toEqual([]);
+    expect(
+      await db
+        .select({ id: attachments.id })
+        .from(attachments)
+        .where(eq(attachments.entryId, entryId)),
+    ).toEqual([]);
+    expect(storedKey ? storedObjects.has(storedKey) : false).toBe(false);
+
+    const purgedAudit = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(eq(auditLogs.targetId, entryId), eq(auditLogs.action, AUDIT_ACTIONS.ENTRY_PURGED)),
+      );
+    expect(purgedAudit).toHaveLength(1);
+    expect(purgedAudit[0]).toMatchObject({
+      actorId: author.id,
+      targetType: 'entry',
+      targetId: entryId,
+      userAgent: 'attachments-e2e-agent',
+      metadata: {
+        authorId: author.id,
+        previousStatus: 'deleted',
+        deletedFromStatus: 'draft',
+        attachmentCount: 1,
+      },
+    });
+
+    const outbox = await db
+      .select()
+      .from(outboxEvents)
+      .where(
+        and(eq(outboxEvents.aggregateId, entryId), eq(outboxEvents.eventType, 'entry.deleted')),
+      );
+    expect(outbox).toHaveLength(2);
   });
 });
