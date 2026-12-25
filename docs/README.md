@@ -126,20 +126,20 @@ docs/
     search-suggest.md        автодополнение, популярные запросы и кеш
     search-ui.md             страница поиска, шапка и клавиатурная навигация
     attachments-ui.md        загрузка, список и скачивание вложений
+    repository-structure.md  назначение каталогов и пакетов
+    conventions.md           правила кода, веток и коммитов
   database/
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/
     docker.md                 образы, Compose-профиль app и CI registry
-    repository-structure.md  назначение каталогов и пакетов
-    conventions.md           правила кода, веток и коммитов
   project/
     status.md                статус этапа 0 и известные ограничения
     development-plan.md      план дальнейшей разработки и порядок реализации
   security/
     security-baseline.md     реализованные и запланированные меры
-   markdown-and-xss.md      серверная и клиентская защита Markdown
-   file-uploads.md          загрузка, антивирус и выдача вложений
-  vulnerability-management.md  проверки CI и процесс устранения уязвимостей
+    markdown-and-xss.md      серверная и клиентская защита Markdown
+    file-uploads.md          загрузка, антивирус и выдача вложений
+    vulnerability-management.md  проверки CI и процесс устранения уязвимостей
 ```
 
 ## Порядок чтения для нового разработчика
