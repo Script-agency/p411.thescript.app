@@ -16,6 +16,8 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import { RateLimitExceededException } from '../common/rate-limit/rate-limit.exception';
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
+import { AUDIT_ACTIONS } from '../audit/audit.actions';
+import { AuditService, type AuditRequestContext } from '../audit/audit.service';
 import type { Env } from '../config/env.schema';
 import {
   emailVerificationTokens,
@@ -120,6 +122,7 @@ export class AuthService {
     private readonly rateLimit: RateLimitService,
     private readonly loginAttempts: LoginAttemptService,
     private readonly mail: MailService,
+    private readonly audit: AuditService,
     private readonly jwt: JwtService,
     @InjectPinoLogger(AuthService.name) private readonly logger: PinoLogger,
   ) {}
@@ -495,10 +498,32 @@ export class AuthService {
     const limit = await this.rateLimit.consume(`login-ip:${ip}`, loginLimit, 60 * 60);
 
     if (!limit.allowed) {
+      await this.audit.record({
+        actorId: null,
+        action: AUDIT_ACTIONS.AUTH_LOGIN_FAILED,
+        targetType: 'user',
+        targetId: null,
+        metadata: { email, reason: 'rate_limited' },
+        ip,
+        userAgent,
+      });
       throw new RateLimitExceededException(limit.retryAfterSeconds);
     }
 
-    await this.loginAttempts.assertNotBlocked(emailHash, ip, captchaToken);
+    try {
+      await this.loginAttempts.assertNotBlocked(emailHash, ip, captchaToken);
+    } catch (error) {
+      await this.audit.record({
+        actorId: null,
+        action: AUDIT_ACTIONS.AUTH_LOGIN_FAILED,
+        targetType: 'user',
+        targetId: null,
+        metadata: { email, reason: 'login_blocked' },
+        ip,
+        userAgent,
+      });
+      throw error;
+    }
 
     const [record] = await this.db
       .select()
@@ -508,12 +533,30 @@ export class AuthService {
 
     if (!record || !(await this.passwords.verify(record.passwordHash, dto.password))) {
       await this.loginAttempts.recordFailure(emailHash);
+      await this.audit.record({
+        actorId: record?.id ?? null,
+        action: AUDIT_ACTIONS.AUTH_LOGIN_FAILED,
+        targetType: 'user',
+        targetId: record?.id ?? null,
+        metadata: { email, reason: 'invalid_credentials' },
+        ip,
+        userAgent,
+      });
       throw invalidCredentials();
     }
 
     await this.loginAttempts.reset(emailHash);
 
     if (record.status !== 'active') {
+      await this.audit.record({
+        actorId: record.id,
+        action: AUDIT_ACTIONS.AUTH_LOGIN_FAILED,
+        targetType: 'user',
+        targetId: record.id,
+        metadata: { email, reason: 'account_blocked' },
+        ip,
+        userAgent,
+      });
       throw new ForbiddenException({
         code: 'ACCOUNT_BLOCKED',
         detail: 'Account is blocked',
@@ -521,6 +564,15 @@ export class AuthService {
     }
 
     if (!record.emailVerifiedAt) {
+      await this.audit.record({
+        actorId: record.id,
+        action: AUDIT_ACTIONS.AUTH_LOGIN_FAILED,
+        targetType: 'user',
+        targetId: record.id,
+        metadata: { email, reason: 'email_not_verified' },
+        ip,
+        userAgent,
+      });
       throw new ForbiddenException({
         code: 'EMAIL_NOT_VERIFIED',
         detail: 'Email is not verified',
@@ -544,6 +596,19 @@ export class AuthService {
       });
 
       await transaction.update(users).set({ lastLoginAt: now }).where(eq(users.id, record.id));
+
+      await this.audit.record(
+        {
+          actorId: record.id,
+          action: AUDIT_ACTIONS.AUTH_LOGIN_SUCCEEDED,
+          targetType: 'user',
+          targetId: record.id,
+          metadata: {},
+          ip,
+          userAgent,
+        },
+        transaction,
+      );
     });
 
     const user: PublicUser = {
@@ -688,18 +753,56 @@ export class AuthService {
     };
   }
 
-  async logout(sessionId: string): Promise<void> {
-    await this.db
-      .update(refreshSessions)
-      .set({ revokedAt: new Date() })
-      .where(and(eq(refreshSessions.id, sessionId), isNull(refreshSessions.revokedAt)));
+  async logout(
+    userId: string,
+    sessionId: string,
+    context: AuditRequestContext = {},
+  ): Promise<void> {
+    const now = new Date();
+
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(refreshSessions)
+        .set({ revokedAt: now })
+        .where(and(eq(refreshSessions.id, sessionId), isNull(refreshSessions.revokedAt)));
+
+      await this.audit.record(
+        {
+          actorId: userId,
+          action: AUDIT_ACTIONS.AUTH_LOGOUT,
+          targetType: 'session',
+          targetId: sessionId,
+          metadata: {},
+          ip: context.ip,
+          userAgent: context.userAgent,
+        },
+        transaction,
+      );
+    });
   }
 
-  async logoutAll(userId: string): Promise<void> {
-    await this.db
-      .update(refreshSessions)
-      .set({ revokedAt: new Date() })
-      .where(and(eq(refreshSessions.userId, userId), isNull(refreshSessions.revokedAt)));
+  async logoutAll(userId: string, context: AuditRequestContext = {}): Promise<void> {
+    const now = new Date();
+
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(refreshSessions)
+        .set({ revokedAt: now })
+        .where(and(eq(refreshSessions.userId, userId), isNull(refreshSessions.revokedAt)));
+
+      await this.audit.record(
+        {
+          actorId: userId,
+          action: AUDIT_ACTIONS.AUTH_LOGOUT_ALL,
+          targetType: 'user',
+          targetId: userId,
+          metadata: {},
+          ip: context.ip,
+          userAgent: context.userAgent,
+        },
+        transaction,
+      );
+    });
   }
 
   private async signAccessToken(userId: string, sessionId: string): Promise<string> {

@@ -1930,6 +1930,47 @@ textarea:focus {
   color: #b42318;
 }
 
+.audit-action-code {
+  display: block;
+  margin-top: 2px;
+  color: #9da8bd;
+  font-size: 0.75rem;
+}
+
+.audit-details summary {
+  color: #9eaeff;
+  cursor: pointer;
+}
+
+.audit-details pre {
+  max-width: 420px;
+  max-height: 220px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.24);
+  color: #c6cee0;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme='light'] .audit-action-code {
+  color: #5b6478;
+}
+
+:root[data-theme='light'] .audit-details summary {
+  color: #3f5bd9;
+}
+
+:root[data-theme='light'] .audit-details pre {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: rgba(15, 23, 42, 0.04);
+  color: #334155;
+}
+
 @media (max-width: 900px) {
   .markdown-editor-layout--split,
   .entry-detail-layout {

@@ -29,6 +29,8 @@ import {
   type SQL,
 } from 'drizzle-orm';
 
+import { AUDIT_ACTIONS } from '../audit/audit.actions';
+import { AuditService, type AuditRequestContext } from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
 import type { Env } from '../config/env.schema';
 import { assertSafeMarkdown } from './markdown-safety';
@@ -150,6 +152,7 @@ export class EntriesService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     private readonly config: ConfigService<Env, true>,
     private readonly outbox: OutboxService,
+    private readonly audit: AuditService,
   ) {}
 
   async list(query: ListEntriesQueryDto): Promise<EntryListResponse> {
@@ -446,7 +449,12 @@ export class EntriesService {
     }
   }
 
-  async update(actor: EntryActor, id: string, dto: UpdateEntryDto): Promise<EntryResponse> {
+  async update(
+    actor: EntryActor,
+    id: string,
+    dto: UpdateEntryDto,
+    context: AuditRequestContext = {},
+  ): Promise<EntryResponse> {
     const entry = await this.findEntry(id);
 
     if (!entry) {
@@ -460,6 +468,8 @@ export class EntriesService {
     if (entry.status === 'deleted' || entry.deletedAt) {
       throw entryDeleted();
     }
+
+    const isAdminModeration = actor.globalRole === 'admin' && actor.id !== entry.authorId;
 
     const hasUpdate =
       dto.type !== undefined ||
@@ -536,13 +546,31 @@ export class EntriesService {
         payload: { entryId: row.id },
       });
 
+      if (isAdminModeration) {
+        await this.audit.record(
+          {
+            actorId: actor.id,
+            action: AUDIT_ACTIONS.ENTRY_ADMIN_UPDATED,
+            targetType: 'entry',
+            targetId: entry.id,
+            metadata: {
+              authorId: entry.authorId,
+              previousStatus: entry.status,
+            },
+            ip: context.ip,
+            userAgent: context.userAgent,
+          },
+          transaction,
+        );
+      }
+
       return row;
     });
 
     return this.serializeEntry(updated);
   }
 
-  async remove(actor: EntryActor, id: string): Promise<void> {
+  async remove(actor: EntryActor, id: string, context: AuditRequestContext = {}): Promise<void> {
     const entry = await this.findEntry(id);
 
     if (!entry) {
@@ -557,6 +585,7 @@ export class EntriesService {
       return;
     }
 
+    const isAdminModeration = actor.globalRole === 'admin' && actor.id !== entry.authorId;
     const now = new Date();
 
     await this.db.transaction(async (transaction) => {
@@ -576,6 +605,24 @@ export class EntriesService {
         aggregateId: id,
         payload: { entryId: id },
       });
+
+      if (isAdminModeration) {
+        await this.audit.record(
+          {
+            actorId: actor.id,
+            action: AUDIT_ACTIONS.ENTRY_ADMIN_DELETED,
+            targetType: 'entry',
+            targetId: entry.id,
+            metadata: {
+              authorId: entry.authorId,
+              previousStatus: entry.status,
+            },
+            ip: context.ip,
+            userAgent: context.userAgent,
+          },
+          transaction,
+        );
+      }
     });
   }
 
@@ -634,7 +681,11 @@ export class EntriesService {
     return this.serializeEntry(updated);
   }
 
-  async restore(actor: EntryActor, id: string): Promise<EntryResponse> {
+  async restore(
+    actor: EntryActor,
+    id: string,
+    context: AuditRequestContext = {},
+  ): Promise<EntryResponse> {
     const entry = await this.findEntry(id);
 
     if (!entry) {
@@ -674,6 +725,7 @@ export class EntriesService {
       });
     }
 
+    const isAdminModeration = actor.globalRole === 'admin' && actor.id !== entry.authorId;
     const now = new Date();
     const restoredStatus =
       entry.deletedFromStatus && entry.deletedFromStatus !== 'deleted'
@@ -701,6 +753,24 @@ export class EntriesService {
         aggregateId: row.id,
         payload: { entryId: row.id },
       });
+
+      if (isAdminModeration) {
+        await this.audit.record(
+          {
+            actorId: actor.id,
+            action: AUDIT_ACTIONS.ENTRY_ADMIN_RESTORED,
+            targetType: 'entry',
+            targetId: entry.id,
+            metadata: {
+              authorId: entry.authorId,
+              restoredStatus,
+            },
+            ip: context.ip,
+            userAgent: context.userAgent,
+          },
+          transaction,
+        );
+      }
 
       return row;
     });

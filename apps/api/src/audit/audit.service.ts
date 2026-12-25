@@ -23,6 +23,11 @@ export interface AuditEventInput {
   userAgent?: string | null;
 }
 
+export interface AuditRequestContext {
+  ip?: string | null;
+  userAgent?: string | null;
+}
+
 const SENSITIVE_KEY_PATTERN =
   /(password|passwd|token|secret|authorization|cookie|api[-_]?key|credential)/i;
 

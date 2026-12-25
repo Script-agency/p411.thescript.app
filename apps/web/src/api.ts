@@ -40,6 +40,35 @@ export interface AdminUserUpdateInput {
   initiatePasswordReset?: boolean;
 }
 
+export interface AuditActor {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  actorId: string | null;
+  actor: AuditActor | null;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}
+
+export interface AuditListResponse {
+  items: AuditEvent[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export type EntryStatus = 'draft' | 'published' | 'hidden' | 'deleted';
 export type EntryType = 'article' | 'snippet';
 
@@ -679,6 +708,59 @@ export async function updateAdminUser(id: string, input: AdminUserUpdateInput): 
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+export async function fetchAuditEvents(params: {
+  page?: number;
+  pageSize?: number;
+  actorId?: string;
+  actor?: string;
+  action?: string;
+  targetType?: string;
+  targetId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}): Promise<AuditListResponse> {
+  const search = new URLSearchParams();
+
+  if (params.page) {
+    search.set('page', String(params.page));
+  }
+
+  if (params.pageSize) {
+    search.set('pageSize', String(params.pageSize));
+  }
+
+  if (params.actorId) {
+    search.set('actorId', params.actorId);
+  }
+
+  if (params.actor?.trim()) {
+    search.set('actor', params.actor.trim());
+  }
+
+  if (params.action?.trim()) {
+    search.set('action', params.action.trim());
+  }
+
+  if (params.targetType?.trim()) {
+    search.set('targetType', params.targetType.trim());
+  }
+
+  if (params.targetId?.trim()) {
+    search.set('targetId', params.targetId.trim());
+  }
+
+  if (params.dateFrom) {
+    search.set('dateFrom', params.dateFrom);
+  }
+
+  if (params.dateTo) {
+    search.set('dateTo', params.dateTo);
+  }
+
+  const query = search.toString();
+  return apiRequest<AuditListResponse>(`/admin/audit${query ? `?${query}` : ''}`);
 }
 
 export async function fetchEntry(id: string): Promise<EntryRecord> {

@@ -1467,6 +1467,71 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/v1/admin/audit:
+    get:
+      tags: [Admin]
+      summary: Журнал аудита действий
+      operationId: listAdminAudit
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: actorId
+          in: query
+          description: Точный идентификатор актора (пользователя).
+          schema:
+            type: string
+            format: uuid
+        - name: actor
+          in: query
+          description: Поиск по email или имени актора.
+          schema:
+            type: string
+            maxLength: 320
+        - name: action
+          in: query
+          description: Точное имя действия, например `user.blocked` или `auth.login.succeeded`.
+          schema:
+            type: string
+            maxLength: 120
+        - name: targetType
+          in: query
+          description: Тип объекта действия.
+          schema:
+            type: string
+            maxLength: 80
+        - name: targetId
+          in: query
+          description: Идентификатор объекта действия.
+          schema:
+            type: string
+            maxLength: 120
+        - name: dateFrom
+          in: query
+          description: Нижняя граница даты события в ISO 8601.
+          schema:
+            type: string
+        - name: dateTo
+          in: query
+          description: Верхняя граница даты события в ISO 8601.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: События аудита.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2429,6 +2494,59 @@ components:
           description: |
             Создать одноразовый токен сброса пароля и отправить пользователю письмо.
             Существующие токены сброса становятся недействительными.
+    AuditActor:
+      type: object
+      required: [id, email, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+    AuditEvent:
+      type: object
+      required:
+        [id, actorId, actor, action, targetType, targetId, metadata, ip, userAgent, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: [string, 'null']
+          format: uuid
+        actor:
+          anyOf:
+            - $ref: '#/components/schemas/AuditActor'
+            - type: 'null'
+        action:
+          type: string
+        targetType:
+          type: [string, 'null']
+        targetId:
+          type: [string, 'null']
+        metadata:
+          type: object
+          additionalProperties: true
+        ip:
+          type: [string, 'null']
+        userAgent:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+    AuditListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
     SseEvent:
       type: object
       description: Одно событие в потоке Server-Sent Events.

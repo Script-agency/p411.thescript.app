@@ -70,7 +70,10 @@ export function Layout() {
             Записи
           </NavLink>
           {authStatus === 'authenticated' && user?.globalRole === 'admin' ? (
-            <NavLink to="/admin/users">Админка</NavLink>
+            <>
+              <NavLink to="/admin/users">Админка</NavLink>
+              <NavLink to="/admin/audit">Аудит</NavLink>
+            </>
           ) : null}
           {authStatus === 'authenticated' && user ? (
             <>

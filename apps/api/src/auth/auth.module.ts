@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 
+import { AuditModule } from '../audit/audit.module';
 import { CaptchaService } from '../common/captcha/captcha.service';
 import type { Env } from '../config/env.schema';
 import { MailModule } from '../mail/mail.module';
@@ -25,6 +26,7 @@ import { RolesGuard } from './roles.guard';
       }),
     }),
     MailModule,
+    AuditModule,
   ],
   controllers: [AuthController],
   providers: [

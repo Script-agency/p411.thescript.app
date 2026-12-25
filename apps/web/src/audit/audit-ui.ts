@@ -1,0 +1,21 @@
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'auth.login.succeeded': 'Вход',
+  'auth.login.failed': 'Неудачный вход',
+  'auth.logout': 'Выход',
+  'auth.logout_all': 'Выход со всех устройств',
+  'user.blocked': 'Блокировка пользователя',
+  'user.unblocked': 'Разблокировка пользователя',
+  'user.role_changed': 'Изменение роли',
+  'user.sessions_revoked': 'Отзыв сессий',
+  'user.password_reset_requested': 'Запрос сброса пароля',
+  'entry.admin_updated': 'Изменение записи администратором',
+  'entry.admin_deleted': 'Удаление записи администратором',
+  'entry.admin_restored': 'Восстановление записи администратором',
+  'comment.admin_deleted': 'Удаление комментария администратором',
+};
+
+export const KNOWN_AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS);
+
+export function formatAuditAction(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action;
+}

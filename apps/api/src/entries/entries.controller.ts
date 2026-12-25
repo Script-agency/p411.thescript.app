@@ -14,6 +14,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import type { AuditRequestContext } from '../audit/audit.service';
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { OptionalAuth, Public } from '../auth/access.decorators';
 import { CreateEntryDto } from './dto/create-entry.dto';
@@ -63,7 +64,7 @@ export class EntriesController {
     @Body() dto: UpdateEntryDto,
     @Req() request: AuthenticatedRequest,
   ): Promise<EntryResponse> {
-    return this.entries.update(this.requireActor(request), id, dto);
+    return this.entries.update(this.requireActor(request), id, dto, this.getAuditContext(request));
   }
 
   @Delete(':id')
@@ -72,7 +73,7 @@ export class EntriesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<void> {
-    return this.entries.remove(this.requireActor(request), id);
+    return this.entries.remove(this.requireActor(request), id, this.getAuditContext(request));
   }
 
   @Post(':id/publish')
@@ -90,7 +91,14 @@ export class EntriesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<EntryResponse> {
-    return this.entries.restore(this.requireActor(request), id);
+    return this.entries.restore(this.requireActor(request), id, this.getAuditContext(request));
+  }
+
+  private getAuditContext(request: AuthenticatedRequest): AuditRequestContext {
+    return {
+      ip: request.ip ?? null,
+      userAgent: request.get('user-agent') ?? null,
+    };
   }
 
   private getViewerKey(request: AuthenticatedRequest): string {

@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
 
+import { AUDIT_ACTIONS } from '../audit/audit.actions';
+import { AuditService, type AuditRequestContext } from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
 import { comments, entries, users, type Entry, type User } from '../database/schema';
 import { canViewEntry, isPublicKnowledgeEntry } from '../entries/entry.policy';
@@ -64,7 +66,10 @@ function forbidden(): ForbiddenException {
 
 @Injectable()
 export class CommentsService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly audit: AuditService,
+  ) {}
 
   async list(
     entryId: string,
@@ -179,7 +184,11 @@ export class CommentsService {
     return this.serializeComment(updated, author);
   }
 
-  async remove(actor: EntryActor, commentId: string): Promise<void> {
+  async remove(
+    actor: EntryActor,
+    commentId: string,
+    context: AuditRequestContext = {},
+  ): Promise<void> {
     const comment = await this.findComment(commentId);
 
     if (!comment || comment.status !== 'visible' || comment.deletedAt) {
@@ -198,15 +207,37 @@ export class CommentsService {
       }
     }
 
+    const isAdminModeration = comment.authorId !== actor.id && actor.globalRole === 'admin';
     const now = new Date();
-    await this.db
-      .update(comments)
-      .set({
-        status: 'deleted',
-        deletedAt: now,
-        updatedAt: now,
-      })
-      .where(eq(comments.id, comment.id));
+
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(comments)
+        .set({
+          status: 'deleted',
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(comments.id, comment.id));
+
+      if (isAdminModeration) {
+        await this.audit.record(
+          {
+            actorId: actor.id,
+            action: AUDIT_ACTIONS.COMMENT_ADMIN_DELETED,
+            targetType: 'comment',
+            targetId: comment.id,
+            metadata: {
+              entryId: comment.entryId,
+              authorId: comment.authorId,
+            },
+            ip: context.ip,
+            userAgent: context.userAgent,
+          },
+          transaction,
+        );
+      }
+    });
   }
 
   private async findEntry(entryId: string): Promise<Entry | undefined> {
