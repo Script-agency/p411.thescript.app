@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * UX-01 viewport and navigation audit.
+ * UX-01/UX-02 viewport, navigation and theme audit.
  *
  * Runs real-browser checks against the running SPA using Playwright:
  * - no horizontal page overflow at 1280 / 768 / 430 / 390 / 360 px;
  * - mobile menu open/close, Escape focus return and route-change closing;
  * - skip-link visibility and focus transfer to #main-content;
- * - active navigation state.
+ * - active navigation state;
+ * - dark default, light/system switching, localStorage persistence, live OS
+ *   preference changes, profile save/rollback and pre-paint before React.
  *
  * Playwright is not a package dependency in this offline workspace. Provide
  * `playwright-core` through PLAYWRIGHT_CORE_PATH or install it as a dev
@@ -25,6 +27,7 @@
  *   UX_ADMIN_PATHS=1   include admin pages when authenticated
  *   UX_SCREENSHOT_DIR  directory for screenshots (default .tools/ux-audit)
  *   UX_SCREENSHOTS=0   disable screenshots
+ *   UX_THEME_AUDIT=0   disable dark/light/system and pre-paint checks
  */
 
 import { createRequire } from 'node:module';
@@ -64,6 +67,8 @@ const adminPaths = authenticated
   : [];
 const allPaths = [...new Set([...publicPaths, ...adminPaths])];
 const screenshotEnabled = process.env.UX_SCREENSHOTS !== '0';
+const themeAuditEnabled = process.env.UX_THEME_AUDIT !== '0';
+const THEME_STORAGE_KEY = 'authority.theme';
 
 function loadPlaywright() {
   const candidates = [process.env.PLAYWRIGHT_CORE_PATH, 'playwright-core', 'playwright'].filter(
@@ -306,6 +311,291 @@ async function auditSkipLink(page, browserName) {
   );
 }
 
+const THEME_META_COLORS = {
+  dark: '#090b10',
+  light: '#f3f5f9',
+};
+
+function expectedResolvedTheme(preference, systemPrefersLight = false) {
+  return preference === 'system' ? (systemPrefersLight ? 'light' : 'dark') : preference;
+}
+
+async function readThemeState(page) {
+  return page.evaluate(
+    (key) => ({
+      theme: document.documentElement.dataset.theme ?? null,
+      meta: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null,
+      stored: window.localStorage.getItem(key),
+      select: document.querySelector('#theme-select')?.value ?? null,
+    }),
+    THEME_STORAGE_KEY,
+  );
+}
+
+async function auditGuestThemes(browser, browserName) {
+  const context = await browser.newContext({
+    colorScheme: 'light',
+    viewport: { width: 1280, height: 900 },
+  });
+
+  try {
+    const page = await context.newPage();
+    let patchRequests = 0;
+
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/me')) {
+        patchRequests += 1;
+      }
+    });
+
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await waitForApp(page);
+
+    let state = await readThemeState(page);
+    check(
+      state.theme === 'dark' && state.meta === THEME_META_COLORS.dark && state.select === 'dark',
+      `${browserName} guest defaults to dark even when OS prefers light`,
+    );
+
+    await page.selectOption('#theme-select', 'light');
+    await page.waitForTimeout(300);
+    state = await readThemeState(page);
+    check(
+      state.theme === 'light' &&
+        state.meta === THEME_META_COLORS.light &&
+        state.stored === 'light' &&
+        state.select === 'light',
+      `${browserName} guest light theme is applied and persisted in localStorage`,
+    );
+
+    if (screenshotEnabled && browserName === 'chromium') {
+      mkdirSync(screenshotDir, { recursive: true });
+      await page.screenshot({
+        path: resolve(screenshotDir, 'theme-home-1280-light.png'),
+        fullPage: false,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(200);
+      await page.screenshot({
+        path: resolve(screenshotDir, 'theme-home-390-light.png'),
+        fullPage: false,
+      });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.waitForTimeout(200);
+    }
+
+    await page.selectOption('#theme-select', 'system');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForTimeout(300);
+    state = await readThemeState(page);
+    check(
+      state.theme === 'light' && state.stored === 'system' && state.select === 'system',
+      `${browserName} system theme follows a light OS preference`,
+    );
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForTimeout(300);
+    state = await readThemeState(page);
+    check(
+      state.theme === 'dark',
+      `${browserName} system theme follows a dark OS preference at runtime`,
+    );
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForApp(page);
+    state = await readThemeState(page);
+    check(
+      state.theme === 'dark' && state.stored === 'system' && state.select === 'system',
+      `${browserName} system preference survives reload`,
+    );
+
+    await page.selectOption('#theme-select', 'dark');
+    await page.waitForTimeout(250);
+    check(patchRequests === 0, `${browserName} guest theme switching does not PATCH /me`);
+  } finally {
+    await context.close();
+  }
+}
+
+async function auditThemePrepaint(browser, browserName) {
+  const cases = [
+    { name: 'default-dark-os-light', colorScheme: 'light', stored: null, expected: 'dark' },
+    { name: 'stored-light-os-dark', colorScheme: 'dark', stored: 'light', expected: 'light' },
+    { name: 'stored-system-os-light', colorScheme: 'light', stored: 'system', expected: 'light' },
+    { name: 'stored-system-os-dark', colorScheme: 'dark', stored: 'system', expected: 'dark' },
+    { name: 'invalid-stored-os-light', colorScheme: 'light', stored: 'sepia', expected: 'dark' },
+  ];
+
+  for (const testCase of cases) {
+    const context = await browser.newContext({
+      colorScheme: testCase.colorScheme,
+      viewport: { width: 1280, height: 900 },
+    });
+
+    try {
+      if (testCase.stored !== null) {
+        await context.addInitScript(
+          ({ key, value }) => {
+            window.localStorage.setItem(key, value);
+          },
+          { key: THEME_STORAGE_KEY, value: testCase.stored },
+        );
+      }
+
+      const page = await context.newPage();
+
+      // Block the app entry module so only the external pre-paint script runs.
+      await page.route(/\/src\/main\.tsx(\?.*)?$/, (route) => route.abort());
+      await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(700);
+
+      const state = await page.evaluate(
+        (key) => ({
+          theme: document.documentElement.dataset.theme ?? null,
+          meta: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null,
+          stored: window.localStorage.getItem(key),
+          rootChildren: document.getElementById('root')?.childElementCount ?? -1,
+        }),
+        THEME_STORAGE_KEY,
+      );
+
+      check(
+        state.rootChildren === 0,
+        `${browserName} pre-paint ${testCase.name}: app entry was blocked before React mounted`,
+      );
+      check(
+        state.theme === testCase.expected,
+        `${browserName} pre-paint ${testCase.name}: expected data-theme=${testCase.expected}, got ${state.theme}`,
+      );
+      check(
+        state.meta === THEME_META_COLORS[testCase.expected],
+        `${browserName} pre-paint ${testCase.name}: theme-color mismatch`,
+      );
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+async function auditAuthenticatedThemes(browser) {
+  const context = await browser.newContext({
+    colorScheme: 'dark',
+    viewport: { width: 1280, height: 900 },
+  });
+
+  try {
+    await login(context);
+    const page = await context.newPage();
+    const patchBodies = [];
+
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/me')) {
+        patchBodies.push(request.postData() ?? '');
+      }
+    });
+
+    const waitForThemePatch = () =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' && response.url().includes('/api/v1/me'),
+        { timeout: 15000 },
+      );
+
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await waitForApp(page);
+    await page.waitForSelector('#theme-select');
+
+    const initial = await page.locator('#theme-select').inputValue();
+    const initialResolved = expectedResolvedTheme(initial, false);
+    const target = initial === 'light' ? 'dark' : 'light';
+
+    const targetResponsePromise = waitForThemePatch();
+    await page.selectOption('#theme-select', target);
+    const targetResponse = await targetResponsePromise;
+    await page.waitForTimeout(400);
+
+    check(
+      targetResponse.status() === 200,
+      `chromium authenticated theme switch PATCHes /me (${targetResponse.status()})`,
+    );
+    check(
+      patchBodies.at(-1)?.includes(`"theme":"${target}"`) ?? false,
+      'chromium authenticated theme switch sends only the selected theme',
+    );
+
+    let state = await readThemeState(page);
+    check(
+      state.theme === target && state.stored === target && state.select === target,
+      'chromium authenticated theme switch applies the selected theme',
+    );
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForApp(page);
+    await page.waitForSelector('#theme-select');
+    state = await readThemeState(page);
+    check(
+      state.theme === target && state.stored === target && state.select === target,
+      'chromium profile theme survives reload',
+    );
+
+    await page.goto(`${baseUrl}/me`, { waitUntil: 'domcontentloaded' });
+    await waitForApp(page);
+    await page.waitForSelector('select[name="theme"]');
+
+    const profileTheme = await page.locator('select[name="theme"]').inputValue();
+    check(profileTheme === target, 'chromium header theme switch synchronizes the profile form');
+
+    const restoreResponsePromise = waitForThemePatch();
+    await page.selectOption('#theme-select', initial);
+    await restoreResponsePromise;
+    await page.waitForTimeout(400);
+    state = await readThemeState(page);
+    check(
+      state.theme === initialResolved && state.stored === initial && state.select === initial,
+      'chromium theme restored to the account preference',
+    );
+
+    await page.route('**/api/v1/me', (route) => {
+      if (route.request().method() === 'PATCH') {
+        return route.fulfill({
+          status: 500,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({ code: 'INTERNAL_ERROR', detail: 'Theme save failed' }),
+        });
+      }
+
+      return route.continue();
+    });
+
+    const errorTarget = initial === 'light' ? 'dark' : 'light';
+    const errorResponsePromise = waitForThemePatch();
+    await page.selectOption('#theme-select', errorTarget);
+    const errorResponse = await errorResponsePromise;
+    await page.waitForTimeout(400);
+
+    check(errorResponse.status() === 500, 'chromium failed theme save was intercepted');
+    state = await readThemeState(page);
+    const errorElement = page.locator('#theme-select-error');
+    const errorText = (await errorElement.count()) > 0 ? await errorElement.textContent() : null;
+
+    check(
+      state.theme === initialResolved && state.stored === initial && state.select === initial,
+      'chromium failed theme save rolls back preference and localStorage',
+    );
+    check(
+      errorText?.includes('Не удалось сохранить тему') ?? false,
+      'chromium failed theme save shows an explanatory error',
+    );
+    check(
+      (await page.locator('#theme-select').getAttribute('aria-describedby')) ===
+        'theme-select-error',
+      'chromium theme select references its error via aria-describedby',
+    );
+  } finally {
+    await context.close();
+  }
+}
+
 async function runBrowser(name) {
   const definition = browserDefinitions[name];
   const browser = await playwright[definition.kind].launch({
@@ -372,7 +662,16 @@ async function runBrowser(name) {
       await menuPage.close();
     }
 
-    pass(`${name} viewport/navigation audit completed`);
+    if (themeAuditEnabled) {
+      await auditGuestThemes(browser, name);
+      await auditThemePrepaint(browser, name);
+
+      if (name === 'chromium' && authenticated) {
+        await auditAuthenticatedThemes(browser);
+      }
+    }
+
+    pass(`${name} viewport/navigation${themeAuditEnabled ? '/theme' : ''} audit completed`);
   } finally {
     await context.close();
     await browser.close();

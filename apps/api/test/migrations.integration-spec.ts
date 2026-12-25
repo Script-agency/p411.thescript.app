@@ -163,6 +163,24 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
     ).rejects.toMatchObject({ code: '23505' });
   });
 
+  it('defaults new users to the dark theme and preserves explicit system', async () => {
+    const inserted = await testClient.query<{ theme: string }>(
+      `INSERT INTO users (email, password_hash, display_name)
+       VALUES ($1, $2, $3)
+       RETURNING theme`,
+      ['theme-default@test.example', 'hash', 'Theme Default'],
+    );
+    expect(inserted.rows[0]?.theme).toBe('dark');
+
+    const explicit = await testClient.query<{ theme: string }>(
+      `INSERT INTO users (email, password_hash, display_name, theme)
+       VALUES ($1, $2, $3, 'system')
+       RETURNING theme`,
+      ['theme-system@test.example', 'hash', 'Theme System'],
+    );
+    expect(explicit.rows[0]?.theme).toBe('system');
+  });
+
   it('enforces entry checks and category restrict', async () => {
     const user = await testClient.query<{ id: string }>(
       `INSERT INTO users (email, password_hash, display_name)

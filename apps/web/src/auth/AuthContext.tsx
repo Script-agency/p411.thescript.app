@@ -60,25 +60,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  useEffect(() => {
-    const preference = user?.theme ?? 'system';
-    const media = window.matchMedia('(prefers-color-scheme: light)');
-
-    const applyTheme = (): void => {
-      const resolved = preference === 'system' ? (media.matches ? 'light' : 'dark') : preference;
-      document.documentElement.dataset.theme = resolved;
-    };
-
-    applyTheme();
-
-    if (preference === 'system') {
-      media.addEventListener('change', applyTheme);
-      return () => media.removeEventListener('change', applyTheme);
-    }
-
-    return undefined;
-  }, [user?.theme]);
-
   async function login(email: string, password: string): Promise<void> {
     const response = await loginRequest(email, password);
     setUser(response.user);

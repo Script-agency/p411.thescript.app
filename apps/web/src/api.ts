@@ -511,6 +511,21 @@ export async function logoutAll(): Promise<void> {
   await logoutRequest('/auth/logout-all');
 }
 
+export interface ProfileUpdateInput {
+  displayName?: string;
+  avatarUrl?: string;
+  jobTitle?: string | null;
+  stack?: string | null;
+  theme?: AuthUser['theme'];
+}
+
+export async function updateProfile(input: ProfileUpdateInput): Promise<AuthUser> {
+  return apiRequest<AuthUser>('/me', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
 export async function uploadAvatar(file: File): Promise<AuthUser> {
   const formData = new FormData();
   formData.append('avatar', file);

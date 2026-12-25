@@ -20,6 +20,16 @@ vi.mock('../auth/AuthContext', () => ({
   }),
 }));
 
+vi.mock('../theme/ThemeProvider', () => ({
+  useTheme: () => ({
+    preference: 'dark',
+    resolvedTheme: 'dark',
+    setPreference: vi.fn(),
+    saving: false,
+    error: null,
+  }),
+}));
+
 function renderLayout(path = '/'): string {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
@@ -65,6 +75,16 @@ describe('Layout', () => {
     expect(html).toContain('<footer class="footer">');
     expect(html).toContain('id="primary-navigation"');
     expect(html).toContain('aria-label="Основная навигация"');
+    expect(html).toContain('class="theme-control"');
+    expect(html).toContain('id="theme-select"');
+    expect(html).toContain('aria-label="Тема оформления"');
+
+    const searchIndex = html.indexOf('class="global-search"');
+    const themeIndex = html.indexOf('class="theme-control"');
+    const navIndex = html.indexOf('id="primary-navigation"');
+    expect(searchIndex).toBeGreaterThanOrEqual(0);
+    expect(searchIndex).toBeLessThan(themeIndex);
+    expect(themeIndex).toBeLessThan(navIndex);
 
     const skipIndex = html.indexOf('class="skip-link"');
     const headerIndex = html.indexOf('<header class="topbar"');

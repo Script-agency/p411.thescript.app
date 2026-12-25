@@ -55,7 +55,7 @@ erDiagram
 
 | Таблица | Ключевые поля | Ключевые ограничения и индексы |
 | --- | --- | --- |
-| `users` | `id`, `email`, `password_hash`, `display_name`, `avatar_url`, `job_title`, `stack`, `theme`, `global_role`, `status`, `email_verified_at`, `last_login_at` | Уникальный индекс по `lower(email)`, индекс по `status`, check длины `display_name`, check темы `system/light/dark` |
+| `users` | `id`, `email`, `password_hash`, `display_name`, `avatar_url`, `job_title`, `stack`, `theme`, `global_role`, `status`, `email_verified_at`, `last_login_at` | Уникальный индекс по `lower(email)`, индекс по `status`, check длины `display_name`, check темы `system/light/dark`; `DEFAULT` темы — `'dark'` (миграция `0007`) |
 | `refresh_sessions` | `user_id`, `token_hash`, `expires_at`, `revoked_at`, `user_agent`, `ip` | Уникальный `token_hash`, FK на `users` с каскадным удалением, индексы по пользователю и сроку |
 | `email_verification_tokens` | `user_id`, `token_hash`, `expires_at`, `used_at` | Уникальный `token_hash`, FK на `users` с каскадом |
 | `password_reset_tokens` | `user_id`, `token_hash`, `expires_at`, `used_at` | Уникальный `token_hash`, FK на `users` с каскадом |
@@ -87,6 +87,7 @@ pnpm --filter @authority/api test:db
 - миграция `0004` добавляет идемпотентность загрузки вложений (`idempotency_key`, `idempotency_request_hash`) и частичный уникальный индекс по записи и ключу;
 - миграция `0005` добавляет индекс `entries_views_count_idx` для сортировки по популярности;
 - миграция `0006` добавляет таблицу `mail_deliveries` и индексы журнала доставки писем;
+- миграция `0007` меняет `DEFAULT` колонки `users.theme` на `'dark'`; существующие значения, включая явный `system`, не переписываются;
 - `db:migrate` применяет миграции к базе из `DATABASE_URL`.
 - `test:db` создаёт временную базу, применяет миграции с нуля и проверяет схему.
 

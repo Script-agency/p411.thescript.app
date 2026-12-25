@@ -138,14 +138,17 @@ apps/web/
 │  ├─ App.tsx               маршруты SPA
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
-│  ├─ components/           Layout с skip-link/мобильной навигацией и форма повторной отправки
+│  ├─ components/           Layout с skip-link/мобильной навигацией, ThemeSelect и форма повторной отправки
+│  ├─ theme/                тема: storage, resolve, ThemeProvider и тесты
 │  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, запись, админ-страницы и настройки
 │  ├─ entries/              статусы, карточка, автор, фильтры, вложения, экспорт Markdown, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
 │  ├─ search/               глобальный поиск, подсказки, debounce, карточка результата и URL-состояние
 │  ├─ taxonomy/             дерево категорий, использование тегов, маппинг ошибок и тесты
-│  ├─ index.css             стили каркаса, auth-страниц и админ-панели
+│  ├─ index.css             дизайн-токены, тёмная/светлая темы, layout, auth-страницы, админка и состояния
 │  └─ vite-env.d.ts         типы Vite
-├─ index.html
+├─ public/
+│  └─ theme-init.js         pre-paint темы до загрузки приложения (CSP script-src 'self')
+├─ index.html               подключает /theme-init.js до модуля приложения
 ├─ vite.config.ts           dev-сервер и proxy /api
 ├─ tsconfig.json
 └─ package.json
@@ -245,7 +248,8 @@ docs/
 │  ├─ 0039-taxonomy-admin-and-sync.md
 │  ├─ 0040-entry-lifecycle-and-final-cleanup.md
 │  ├─ 0041-entry-markdown-export.md
-│  └─ 0042-email-queue-templates-and-delivery-log.md
+│  ├─ 0042-email-queue-templates-and-delivery-log.md
+│  └─ 0043-theme-tokens-and-prepaint.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/

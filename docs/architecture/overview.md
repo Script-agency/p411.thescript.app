@@ -41,7 +41,8 @@ Authority — веб-платформа обмена знаниями для к�
 
 | Компонент | Расположение | Ответственность |
 | --- | --- | --- |
-| SPA-клиент | `apps/web` | Интерфейс пользователя, статус API, auth-страницы, профиль, публичный каталог, поиск, мои записи, форма создания, страница/карточка, Markdown-редактор, вложения, комментарии и админ-панель пользователей |
+| SPA-клиент | `apps/web` | Интерфейс пользователя, статус API, тёмная/светлая/системная темы, auth-страницы, профиль, публичный каталог, поиск, мои записи, форма создания, страница/карточка, Markdown-редактор, вложения, комментарии и админ-панель пользователей |
+| UI-каркас, темы и доступность | `apps/web/src/components/Layout.tsx`, `apps/web/src/theme`, `apps/web/src/components/ThemeSelect.tsx`, `apps/web/src/index.css`, `apps/web/public/theme-init.js` | Skip-link, landmarks, мобильное меню, дизайн-токены, pre-paint темы без inline-скриптов, переключатель темы, сохранение в профиле и localStorage; состояния экранов и axe-аудит — в `UX-03` |
 | API-сервер | `apps/api` | REST API, health endpoints, конфигурация, ошибки, логи, Sentry, auth, профиль, записи, таксономия, комментарии, вложения, поиск, администрирование и аудит |
 | Администрирование, настройки и аудит | `apps/api/src/admin`, `apps/api/src/audit`, `apps/api/src/settings`, `apps/web/src/pages/AdminUsersPage.tsx`, `apps/web/src/pages/AdminAuditPage.tsx`, `apps/web/src/pages/AdminSettingsPage.tsx` | Управление пользователями, ролями и сессиями, защита последнего администратора, запись и просмотр журнала аудита с фильтрами, типизированные настройки платформы с Redis-кешем, UI `/admin/users`, `/admin/audit` и `/admin/settings` |
 | Общие контракты | `packages/shared` | Константы, типы и функции, используемые обоими приложениями |
@@ -52,7 +53,7 @@ Authority — веб-платформа обмена знаниями для к�
 | Docker-стек | `docker/`, `docker-compose.yml` | Образы API/worker/web, миграции, профиль `app` и HTTPS-профиль `stage` |
 | Security-контур | `apps/api/src/app.setup.ts`, `apps/api/src/common/security`, `docker/caddy`, `.github/workflows/security.yml` | Helmet, CSP, CORS, CSRF, безопасные cookie, HTTPS и HSTS, SAST, аудит зависимостей, secret scanning, Trivy и ZAP |
 | Аутентификация | `apps/api/src/auth`, `apps/api/src/mail`, `apps/web/src/auth`, `apps/web/src/pages` | Регистрация, Argon2id, подтверждение email, JWT/refresh-сессии, reset/logout и SPA-страницы |
-| Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема, аватар в S3, смена пароля и настройки |
+| Профиль | `apps/api/src/profile`, `apps/web/src/pages/ProfilePage.tsx` | Профиль, тема (по умолчанию `dark`), аватар в S3, смена пароля и настройки |
 | Записи | `apps/api/src/entries`, `apps/web/src/pages`, `apps/web/src/entries` | CRUD статей/сниппетов, статусы, публикация, снятие с публикации, скрытие/возврат, мягкое удаление, восстановление, окончательная очистка, IDOR-политика, экспорт Markdown, теги, идемпотентность, серверные фильтры и UI панели фильтров с состоянием в URL, форма создания/редактирования, публичный каталог, карточка, счётчик уникальных просмотров, MarkdownEditor, безопасный предпросмотр и блоки кода |
 | Категории и теги | `apps/api/src/categories`, `apps/api/src/tags`, `apps/web/src/pages/AdminCategoriesPage.tsx`, `apps/web/src/pages/AdminTagsPage.tsx` | Дерево категорий и seed, автодополнение тегов, административное управление таксономией через API и UI, аудит, outbox-события и переиндексация |
 | Вложения | `apps/api/src/files`, `apps/api/src/worker`, `apps/web/src/entries` | Белый список, приватный S3, ClamAV-сканирование, карантин, список, drag-and-drop, прогресс и viewer-привязанное подписанное скачивание с повторной проверкой доступа |

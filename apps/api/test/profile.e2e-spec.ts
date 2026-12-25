@@ -183,7 +183,7 @@ describe('Profile settings (e2e)', () => {
       .set('Authorization', `Bearer ${session.accessToken}`);
 
     expect(initial.status).toBe(200);
-    expect(initial.body.theme).toBe('system');
+    expect(initial.body.theme).toBe('dark');
     expect(initial.body.jobTitle).toBeNull();
     expect(initial.body.stack).toBeNull();
 
@@ -224,6 +224,22 @@ describe('Profile settings (e2e)', () => {
     expect(cleared.status).toBe(200);
     expect(cleared.body.jobTitle).toBeNull();
     expect(cleared.body.stack).toBeNull();
+
+    const darkTheme = await request(app.getHttpServer())
+      .patch('/api/v1/me')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({ theme: 'dark' });
+
+    expect(darkTheme.status).toBe(200);
+    expect(darkTheme.body.theme).toBe('dark');
+
+    const systemTheme = await request(app.getHttpServer())
+      .patch('/api/v1/me')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({ theme: 'system' });
+
+    expect(systemTheme.status).toBe(200);
+    expect(systemTheme.body.theme).toBe('system');
 
     const invalidTheme = await request(app.getHttpServer())
       .patch('/api/v1/me')

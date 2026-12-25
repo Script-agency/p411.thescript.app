@@ -19,6 +19,8 @@
 | Security-заголовки API | Helmet: CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` |
 | Строгая CSP для скриптов | `script-src 'self'`, без `unsafe-inline`/`unsafe-eval`; inline-стили разрешены только для Swagger UI |
 | CSP для SPA | Nginx-конфигурация без `unsafe-inline`/`unsafe-eval` для скриптов |
+| Pre-paint темы без inline-скриптов | Внешний `/theme-init.js` из `public`, подключён до модуля приложения; CSP `script-src 'self'` не расширялся (UX-02) |
+| Тема в браузере | В `localStorage['authority.theme']` только предпочтение темы (`dark`/`light`/`system`), не секрет и не персональные данные; для авторизованного источник истины — профиль, сохраняется через `PATCH /me` |
 | CSRF для cookie-сессий | Double-submit cookie `csrf_token` + `X-CSRF-Token`; проверка для небезопасных методов при наличии refresh-cookie |
 | Атрибуты refresh-cookie | `HttpOnly`, `Secure`, `SameSite=Lax`, path `/api/v1/auth` |
 | Ограничение тела запроса | JSON/form limit 1 MB, ответ 413 в Problem Details |

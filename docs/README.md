@@ -114,6 +114,7 @@ docs/
     0040-entry-lifecycle-and-final-cleanup.md
     0041-entry-markdown-export.md
     0042-email-queue-templates-and-delivery-log.md
+0043-theme-tokens-and-prepaint.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости

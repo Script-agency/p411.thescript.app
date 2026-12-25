@@ -134,7 +134,7 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 | `pnpm --filter @authority/api db:generate` | Сгенерировать миграцию по схеме |
 | `pnpm --filter @authority/api test:db` | Проверить миграции на чистой БД |
 | `pnpm openapi:validate` | Проверить OpenAPI-спецификацию |
-| `pnpm ux:audit` | Проверить viewport, меню и skip-link в браузерах (Playwright) |
+| `pnpm ux:audit` | Проверить viewport, меню, skip-link и темы в браузерах (Playwright) |
 | `pnpm worker:dev` | Запустить worker в watch-режиме |
 | `pnpm worker:start` | Запустить собранный worker |
 | `pnpm test:queues` | Проверить очереди, retry, DLQ и рестарт worker |

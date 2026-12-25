@@ -45,7 +45,7 @@ export const users = pgTable(
     avatarUrl: text('avatar_url'),
     jobTitle: varchar('job_title', { length: 120 }),
     stack: varchar('stack', { length: 200 }),
-    theme: varchar('theme', { length: 16 }).notNull().default('system'),
+    theme: varchar('theme', { length: 16 }).notNull().default('dark'),
     globalRole: userRoleEnum('global_role').notNull().default('user'),
     status: userStatusEnum('status').notNull().default('active'),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),

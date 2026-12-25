@@ -6,6 +6,7 @@ import { APP_NAME } from '@authority/shared';
 import { apiBaseUrl } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { GlobalSearch } from '../search/GlobalSearch';
+import { ThemeSelect } from './ThemeSelect';
 
 type ApiState = 'checking' | 'online' | 'offline';
 
@@ -148,6 +149,8 @@ function Topbar({ apiState }: { apiState: ApiState }) {
       </button>
 
       <GlobalSearch key={location.pathname === '/search' ? location.search : 'global-search'} />
+
+      <ThemeSelect />
 
       <nav
         id="primary-navigation"

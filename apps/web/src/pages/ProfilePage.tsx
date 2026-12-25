@@ -1,13 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError, apiRequest, uploadAvatar, type AuthUser } from '../api';
+import { ApiError, apiRequest, updateProfile, uploadAvatar } from '../api';
 import { useAuth } from '../auth/AuthContext';
-
-type ProfileTheme = AuthUser['theme'];
+import { useTheme } from '../theme/ThemeProvider';
+import { THEME_OPTIONS, normalizeThemePreference } from '../theme/theme';
 
 export function ProfilePage() {
   const { user, status, updateUser } = useAuth();
+  const { preference } = useTheme();
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
@@ -29,15 +30,12 @@ export function ProfilePage() {
     const displayName = String(formData.get('displayName') ?? '').trim();
     const jobTitle = String(formData.get('jobTitle') ?? '').trim();
     const stack = String(formData.get('stack') ?? '').trim();
-    const theme = String(formData.get('theme') ?? 'system') as ProfileTheme;
+    const theme = normalizeThemePreference(formData.get('theme'));
 
     setSavingProfile(true);
 
     try {
-      const updated = await apiRequest<AuthUser>('/me', {
-        method: 'PATCH',
-        body: JSON.stringify({ displayName, jobTitle, stack, theme }),
-      });
+      const updated = await updateProfile({ displayName, jobTitle, stack, theme });
 
       updateUser(updated);
       setProfileMessage('Профиль сохранён.');
@@ -154,6 +152,8 @@ export function ProfilePage() {
     );
   }
 
+  const currentTheme = normalizeThemePreference(preference);
+
   return (
     <section className="auth-page">
       <div className="auth-card auth-card--wide">
@@ -221,10 +221,12 @@ export function ProfilePage() {
 
             <label>
               <span>Тема</span>
-              <select name="theme" defaultValue={user.theme}>
-                <option value="system">Системная</option>
-                <option value="light">Светлая</option>
-                <option value="dark">Тёмная</option>
+              <select name="theme" key={currentTheme} defaultValue={currentTheme}>
+                {THEME_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </label>
 
