@@ -1,5 +1,11 @@
 import { API_PREFIX } from '@authority/shared';
 
+import {
+  defaultMarkdownFileName,
+  parseContentDispositionFileName,
+  type EntryMarkdownDownload,
+} from './entries/entry-export';
+
 export const apiBaseUrl = import.meta.env.VITE_API_URL ?? `http://localhost:3000${API_PREFIX}`;
 
 export interface AuthUser {
@@ -351,6 +357,23 @@ function isUnsafeMethod(method: string): boolean {
   return !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
 }
 
+async function apiErrorFromResponse(response: Response): Promise<ApiError> {
+  let problem: ProblemDetails | undefined;
+
+  try {
+    problem = (await response.json()) as ProblemDetails;
+  } catch {
+    problem = undefined;
+  }
+
+  return new ApiError(
+    response.status,
+    problem?.code ?? 'REQUEST_FAILED',
+    problem?.detail ?? `Request failed with status ${response.status}`,
+    problem?.errors,
+  );
+}
+
 async function rawRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -382,20 +405,7 @@ async function rawRequest<T>(
   });
 
   if (!response.ok) {
-    let problem: ProblemDetails | undefined;
-
-    try {
-      problem = (await response.json()) as ProblemDetails;
-    } catch {
-      problem = undefined;
-    }
-
-    throw new ApiError(
-      response.status,
-      problem?.code ?? 'REQUEST_FAILED',
-      problem?.detail ?? `Request failed with status ${response.status}`,
-      problem?.errors,
-    );
+    throw await apiErrorFromResponse(response);
   }
 
   if (response.status === 204) {
@@ -901,6 +911,56 @@ export async function updatePlatformSettings(
 
 export async function fetchEntry(id: string): Promise<EntryRecord> {
   return apiRequest<EntryRecord>(`/entries/${id}`);
+}
+
+async function requestEntryMarkdown(id: string, token: string | null): Promise<Response> {
+  const headers = new Headers();
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${apiBaseUrl}/entries/${id}/export/markdown`, {
+    method: 'GET',
+    headers,
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response);
+  }
+
+  return response;
+}
+
+export async function downloadEntryMarkdown(id: string): Promise<EntryMarkdownDownload> {
+  let response: Response;
+
+  try {
+    response = await requestEntryMarkdown(id, getAccessToken());
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      throw error;
+    }
+
+    const refreshed = await refreshSession();
+
+    if (!refreshed) {
+      notifySessionExpired();
+      throw error;
+    }
+
+    response = await requestEntryMarkdown(id, refreshed.accessToken);
+  }
+
+  const blob = await response.blob();
+  const fallbackFileName = defaultMarkdownFileName(id);
+  const fileName = parseContentDispositionFileName(
+    response.headers.get('content-disposition'),
+    fallbackFileName,
+  );
+
+  return { blob, fileName };
 }
 
 export async function fetchAttachments(entryId: string): Promise<AttachmentListResponse> {

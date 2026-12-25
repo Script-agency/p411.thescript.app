@@ -35,6 +35,7 @@ import {
   type AuditRequestContext,
 } from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
+import { buildEntryMarkdownExport, type EntryMarkdownExport } from './entry-export';
 import { EntryPurgeService } from './entry-purge.service';
 import { assertSafeMarkdown } from './markdown-safety';
 import {
@@ -419,6 +420,13 @@ export class EntriesService {
     }
 
     return this.serializeEntry(entry);
+  }
+
+  async exportMarkdown(actor: EntryActor | null, id: string): Promise<EntryMarkdownExport> {
+    // getById without a viewerKey checks visibility but does not record a view.
+    const entry = await this.getById(id, actor);
+
+    return buildEntryMarkdownExport(entry);
   }
 
   async create(

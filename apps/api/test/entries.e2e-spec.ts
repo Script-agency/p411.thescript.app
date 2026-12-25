@@ -164,6 +164,13 @@ describe('Entries CRUD (e2e)', () => {
     return user;
   }
 
+  async function createAdmin(label: string): Promise<TestUser> {
+    const user = await createUser(label);
+    await db.update(users).set({ globalRole: 'admin' }).where(eq(users.id, user.id));
+
+    return user;
+  }
+
   async function createCategory(name: string): Promise<{ id: string; slug: string }> {
     const slug = `entries-test-${randomUUID()}`;
     const [category] = await db
@@ -231,6 +238,14 @@ describe('Entries CRUD (e2e)', () => {
       .set('Authorization', `Bearer ${user.accessToken}`);
 
     expect(response.status).toBe(200);
+  }
+
+  function requestExport(entryId: string, user: TestUser | null = null) {
+    const httpRequest = request(app.getHttpServer()).get(
+      `/api/v1/entries/${entryId}/export/markdown`,
+    );
+
+    return user ? httpRequest.set('Authorization', `Bearer ${user.accessToken}`) : httpRequest;
   }
 
   it('creates drafts idempotently and validates the header', async () => {
@@ -1430,6 +1445,197 @@ describe('Entries CRUD (e2e)', () => {
       .set('User-Agent', 'viewer-b');
     expect(secondViewer.status).toBe(200);
     expect(secondViewer.body.viewsCount).toBe(2);
+  });
+
+  it('exports public entries as Markdown with safe headers and without counting views', async () => {
+    const author = await createUser('export-author');
+    const other = await createUser('export-other');
+    const admin = await createAdmin('export-admin');
+    const category = await createCategory('Экспорт категория');
+    const suffix = randomUUID().slice(0, 8);
+    const title = `Экспорт записи ${suffix}`;
+    const description = 'Первая строка описания\nВторая строка описания';
+    const bodyMd = '## Раздел\n\nПривет, мир! 🌍\n\n```ts\nconst x = 1;\n```\n';
+    const tagA = `export-a-${suffix}`;
+    const tagB = `export-b-${suffix}`;
+    const entry = await createEntry(author, {
+      title,
+      description,
+      bodyMd,
+      categoryId: category.id,
+      language: 'typescript',
+      tags: [tagB, tagA],
+    });
+    await publishEntry(author, entry.id);
+
+    const [before] = await db
+      .select({
+        viewsCount: entries.viewsCount,
+        createdAt: entries.createdAt,
+        updatedAt: entries.updatedAt,
+        publishedAt: entries.publishedAt,
+      })
+      .from(entries)
+      .where(eq(entries.id, entry.id));
+
+    if (!before) {
+      throw new Error('Entry was not found');
+    }
+
+    expect(before.viewsCount).toBe(0);
+
+    const guest = await requestExport(entry.id).set('User-Agent', 'export-guest');
+    expect(guest.status).toBe(200);
+    expect(guest.headers['content-type']).toBe('text/markdown; charset=utf-8');
+    expect(guest.headers['x-content-type-options']).toBe('nosniff');
+    expect(guest.headers['cache-control']).toBe('private, no-store');
+    expect(guest.headers['x-injected']).toBeUndefined();
+
+    const contentDisposition = guest.headers['content-disposition'] as string;
+    expect(contentDisposition).toMatch(
+      /^attachment; filename="[a-z0-9-]+\.md"; filename\*=UTF-8''[A-Za-z0-9%._~-]+$/,
+    );
+    expect(contentDisposition).not.toMatch(/[\r\n]/);
+    expect(contentDisposition.match(/"/g)).toHaveLength(2);
+    const encodedName = /filename\*=UTF-8''(.+)$/.exec(contentDisposition)?.[1] ?? '';
+    expect(decodeURIComponent(encodedName)).toBe(`${title}.md`);
+
+    const text = guest.text;
+    expect(text).toContain(`# ${title}\n`);
+    expect(text).toContain('> Первая строка описания\n> Вторая строка описания\n');
+    expect(text).toContain('- **Тип:** Статья\n');
+    expect(text).toContain('- **Статус:** Опубликована\n');
+    expect(text).toContain('- **Автор:** Entries Test\n');
+    expect(text).toContain('- **Категория:** Экспорт категория\n');
+    expect(text).toContain(`- **Теги:** ${tagA}, ${tagB}\n`);
+    expect(text).toContain('- **Язык:** typescript\n');
+    expect(text).toContain(`- **Создано:** ${before.createdAt.toISOString()}\n`);
+    expect(text).toContain(`- **Обновлено:** ${before.updatedAt.toISOString()}\n`);
+    expect(text).toContain(`- **Опубликовано:** ${before.publishedAt?.toISOString()}\n`);
+    expect(text).not.toContain('**Удалено:**');
+    expect(text).not.toContain('**Восстановить до:**');
+    expect(text).not.toContain('**Официальный шаблон:**');
+    expect(text).toContain('\n---\n\n## Раздел\n');
+    expect(text.endsWith(bodyMd)).toBe(true);
+    expect(text.endsWith('\n')).toBe(true);
+
+    const [after] = await db
+      .select({ viewsCount: entries.viewsCount })
+      .from(entries)
+      .where(eq(entries.id, entry.id));
+    expect(after?.viewsCount).toBe(0);
+
+    const adminExport = await requestExport(entry.id, admin);
+    expect(adminExport.status).toBe(200);
+    expect(adminExport.text).toContain(`# ${title}\n`);
+
+    const otherExport = await requestExport(entry.id, other);
+    expect(otherExport.status).toBe(200);
+  });
+
+  it('enforces export visibility for drafts, hidden, deleted and room entries', async () => {
+    const author = await createUser('export-vis-author');
+    const other = await createUser('export-vis-other');
+    const admin = await createAdmin('export-vis-admin');
+
+    const draft = await createEntry(author, { title: `Экспорт черновика ${randomUUID()}` });
+
+    const draftAuthor = await requestExport(draft.id, author);
+    expect(draftAuthor.status).toBe(200);
+    expect(draftAuthor.text).toContain('- **Статус:** Черновик\n');
+
+    for (const user of [null, other, admin]) {
+      const response = await requestExport(draft.id, user);
+      expect(response.status).toBe(404);
+      expect(response.body?.code).toBe('ENTRY_NOT_FOUND');
+    }
+
+    const hiddenEntry = await createEntry(author, { title: `Экспорт скрытой ${randomUUID()}` });
+    await publishEntry(author, hiddenEntry.id);
+    const hide = await request(app.getHttpServer())
+      .post(`/api/v1/entries/${hiddenEntry.id}/hide`)
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(hide.status).toBe(200);
+
+    const hiddenAuthor = await requestExport(hiddenEntry.id, author);
+    expect(hiddenAuthor.status).toBe(200);
+    expect(hiddenAuthor.text).toContain('- **Статус:** Скрыта\n');
+    expect((await requestExport(hiddenEntry.id, admin)).status).toBe(200);
+
+    for (const user of [null, other]) {
+      const response = await requestExport(hiddenEntry.id, user);
+      expect(response.status).toBe(404);
+    }
+
+    const deletedPublic = await createEntry(author, { title: `Экспорт удалённой ${randomUUID()}` });
+    await publishEntry(author, deletedPublic.id);
+    const deletePublic = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${deletedPublic.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deletePublic.status).toBe(204);
+
+    const deletedAuthor = await requestExport(deletedPublic.id, author);
+    expect(deletedAuthor.status).toBe(200);
+    expect(deletedAuthor.text).toContain('- **Статус:** Удалена\n');
+    expect(deletedAuthor.text).toContain('- **Удалено:** ');
+    expect(deletedAuthor.text).toContain('- **Восстановить до:** ');
+    expect((await requestExport(deletedPublic.id, admin)).status).toBe(200);
+
+    for (const user of [null, other]) {
+      const response = await requestExport(deletedPublic.id, user);
+      expect(response.status).toBe(404);
+    }
+
+    const deletedDraft = await createEntry(author, {
+      title: `Экспорт удалённого черновика ${randomUUID()}`,
+    });
+    const deleteDraft = await request(app.getHttpServer())
+      .delete(`/api/v1/entries/${deletedDraft.id}`)
+      .set('Authorization', `Bearer ${author.accessToken}`);
+    expect(deleteDraft.status).toBe(204);
+
+    expect((await requestExport(deletedDraft.id, author)).status).toBe(200);
+    expect((await requestExport(deletedDraft.id, admin)).status).toBe(404);
+    expect((await requestExport(deletedDraft.id)).status).toBe(404);
+
+    const roomEntry = await createEntry(author, { title: `Экспорт комнаты ${randomUUID()}` });
+    await publishEntry(author, roomEntry.id);
+    await db.update(entries).set({ roomId: randomUUID() }).where(eq(entries.id, roomEntry.id));
+
+    expect((await requestExport(roomEntry.id, author)).status).toBe(200);
+
+    for (const user of [null, other, admin]) {
+      const response = await requestExport(roomEntry.id, user);
+      expect(response.status).toBe(404);
+    }
+  });
+
+  it('sanitizes hostile export titles and never injects response headers', async () => {
+    const author = await createUser('export-injection-author');
+    const title = 'Экспорт "кавычки" / слэш\r\nX-Injected: 1';
+    const description = 'Описание\r\nс переносом';
+    const entry = await createEntry(author, { title, description, bodyMd: 'Тело\n' });
+    await publishEntry(author, entry.id);
+
+    const response = await requestExport(entry.id);
+    expect(response.status).toBe(200);
+    expect(response.headers['x-injected']).toBeUndefined();
+
+    const contentDisposition = response.headers['content-disposition'] as string;
+    expect(contentDisposition).not.toMatch(/[\r\n]/);
+    expect(contentDisposition).toMatch(
+      /^attachment; filename="[a-z0-9-]+\.md"; filename\*=UTF-8''[A-Za-z0-9%._~-]+$/,
+    );
+    expect(contentDisposition.match(/"/g)).toHaveLength(2);
+
+    const encodedName = /filename\*=UTF-8''(.+)$/.exec(contentDisposition)?.[1] ?? '';
+    const decodedName = decodeURIComponent(encodedName);
+    expect(decodedName).toBe('Экспорт кавычки слэш X-Injected 1.md');
+    expect(decodedName).not.toMatch(/["/\\:\r\n]/);
+
+    expect(response.text.startsWith('# Экспорт "кавычки" / слэш X-Injected: 1\n')).toBe(true);
+    expect(response.text).toContain('> Описание\n> с переносом');
+    expect(response.text).not.toContain('\r\nX-Injected');
   });
 
   it('rejects unsafe Markdown and allows code examples', async () => {

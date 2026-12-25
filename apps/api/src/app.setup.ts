@@ -82,7 +82,7 @@ export function configureApp(app: INestApplication, config: ConfigService<Env, t
       'X-CSRF-Token',
       'X-Request-Id',
     ],
-    exposedHeaders: ['Retry-After', 'X-Request-Id'],
+    exposedHeaders: ['Content-Disposition', 'Retry-After', 'X-Request-Id'],
   });
 
   app.use(json({ limit: JSON_BODY_LIMIT }));

@@ -731,6 +731,52 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/entries/{id}/export/markdown:
+    get:
+      tags: [Entries]
+      summary: Экспорт записи в Markdown
+      description: |
+        Возвращает запись в виде Markdown-файла: H1 с заголовком, blockquote
+        описания (если есть), список метаданных, горизонтальная линия и исходный
+        `bodyMd` без изменений. Доступ проверяется так же, как у `GET
+        /api/v1/entries/{id}` (`canViewEntry`): недоступная или несуществующая
+        запись → `404 ENTRY_NOT_FOUND`. Экспорт не увеличивает `viewsCount`.
+        Аутентификация необязательна: гость получает только public-записи, автор —
+        свои, администратор — public knowledge-записи (`roomId = null`).
+        `Content-Disposition` содержит безопасный ASCII `filename` и RFC 5987
+        `filename*=UTF-8''...`; переводы строк и управляющие символы в
+        заголовке и метаданных санитизируются.
+      operationId: exportEntryMarkdown
+      x-authority-implementation-status: implemented
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Markdown-файл записи (UTF-8).
+          headers:
+            Content-Disposition:
+              description: |
+                `attachment` с безопасным ASCII `filename` и RFC 5987 UTF-8
+                `filename*`.
+              schema:
+                type: string
+                example: attachment; filename="kak-rabotaet-eksport.md"; filename*=UTF-8''%D0%9A%D0%B0%D0%BA%20%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%B0%D0%B5%D1%82%20%D1%8D%D0%BA%D1%81%D0%BF%D0%BE%D1%80%D1%82.md
+            X-Content-Type-Options:
+              schema:
+                type: string
+                enum: [nosniff]
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            'text/markdown; charset=utf-8':
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/entries/{id}/publish:
     post:
       tags: [Entries]

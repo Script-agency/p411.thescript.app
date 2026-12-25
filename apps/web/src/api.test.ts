@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  ApiError,
   apiBaseUrl,
   apiRequest,
   clearAccessToken,
   createCategory,
   deleteCategory,
   deleteTag,
+  downloadEntryMarkdown,
   fetchAdminTags,
   hideEntry,
+  login,
   mergeTags,
   refreshSession,
   renameTag,
@@ -42,6 +45,20 @@ function jsonResponse(body: unknown, status = 200): Response {
     headers: { 'content-type': 'application/json' },
   });
 }
+
+function markdownResponse(body: string, contentDisposition?: string): Response {
+  const headers: Record<string, string> = {
+    'content-type': 'text/markdown; charset=utf-8',
+  };
+
+  if (contentDisposition !== undefined) {
+    headers['content-disposition'] = contentDisposition;
+  }
+
+  return new Response(body, { status: 200, headers });
+}
+
+const exportEntryId = '123e4567-e89b-12d3-a456-426614174000';
 
 function unauthorizedResponse(): Response {
   return jsonResponse({ code: 'UNAUTHORIZED', detail: 'Access token is missing' }, 401);
@@ -216,5 +233,160 @@ describe('entry lifecycle endpoints', () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'POST' });
     expect(fetchMock.mock.calls[2]?.[0]).toBe(`${apiBaseUrl}/entries/entry-1/unhide`);
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: 'POST' });
+  });
+});
+
+describe('downloadEntryMarkdown', () => {
+  it('downloads markdown and prefers filename* from Content-Disposition', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        markdownResponse(
+          '# Заголовок',
+          `attachment; filename="fallback.md"; filename*=UTF-8''${encodeURIComponent('Запись — тест.md')}`,
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await downloadEntryMarkdown(exportEntryId);
+
+    expect(result.fileName).toBe('Запись — тест.md');
+    expect(await result.blob.text()).toBe('# Заголовок');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${apiBaseUrl}/entries/${exportEntryId}/export/markdown`,
+      expect.objectContaining({ method: 'GET', credentials: 'include' }),
+    );
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Headers;
+    expect(headers.get('Authorization')).toBeNull();
+  });
+
+  it('falls back to filename and then to entry-<id>.md', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(markdownResponse('# A', 'attachment; filename="plain.md"'))
+      .mockResolvedValueOnce(markdownResponse('# B'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(downloadEntryMarkdown(exportEntryId)).resolves.toMatchObject({
+      fileName: 'plain.md',
+    });
+    await expect(downloadEntryMarkdown(exportEntryId)).resolves.toMatchObject({
+      fileName: `entry-${exportEntryId}.md`,
+    });
+  });
+
+  it('sends the current access token on export', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ accessToken: 'token-1', user } satisfies AuthResponse))
+      .mockResolvedValueOnce(markdownResponse('# A', 'attachment; filename="a.md"'));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: '' });
+
+    await login('user@example.com', 'password');
+    await downloadEntryMarkdown(exportEntryId);
+
+    const headers = fetchMock.mock.calls[1]?.[1]?.headers as Headers;
+    expect(headers.get('Authorization')).toBe('Bearer token-1');
+  });
+
+  it('refreshes the session once and retries after 401', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ code: 'UNAUTHORIZED', detail: 'Access token is missing' }, 401),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ accessToken: 'fresh-token', user } satisfies AuthResponse),
+      )
+      .mockResolvedValueOnce(markdownResponse('# A', 'attachment; filename="retry.md"'));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: '' });
+
+    const result = await downloadEntryMarkdown(exportEntryId);
+
+    expect(result.fileName).toBe('retry.md');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      `${apiBaseUrl}/entries/${exportEntryId}/export/markdown`,
+    );
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`${apiBaseUrl}/auth/refresh`);
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(
+      `${apiBaseUrl}/entries/${exportEntryId}/export/markdown`,
+    );
+    const retryHeaders = fetchMock.mock.calls[2]?.[1]?.headers as Headers;
+    expect(retryHeaders.get('Authorization')).toBe('Bearer fresh-token');
+  });
+
+  it('notifies about an expired session when refresh fails', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ code: 'UNAUTHORIZED', detail: 'Access token is missing' }, 401),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ code: 'UNAUTHORIZED', detail: 'Invalid refresh token' }, 401),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: '' });
+    const listener = vi.fn();
+    const unsubscribe = subscribeToSessionExpired(listener);
+    let caught: unknown;
+
+    try {
+      await downloadEntryMarkdown(exportEntryId).catch((error: unknown) => {
+        caught = error;
+      });
+
+      expect(caught).toBeInstanceOf(ApiError);
+      expect((caught as ApiError).status).toBe(401);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('throws ApiError parsed from ProblemDetails and does not retry', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ code: 'ENTRY_NOT_FOUND', detail: 'Entry not found', errors: ['hidden'] }, 404),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    let caught: unknown;
+
+    try {
+      await downloadEntryMarkdown(exportEntryId);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect(caught).toMatchObject({
+      status: 404,
+      code: 'ENTRY_NOT_FOUND',
+      message: 'Entry not found',
+      errors: ['hidden'],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to a generic ApiError for non-JSON failures', async () => {
+    const fetchMock = vi.fn(async () => new Response('oops', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
+    let caught: unknown;
+
+    try {
+      await downloadEntryMarkdown(exportEntryId);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect(caught).toMatchObject({
+      status: 500,
+      code: 'REQUEST_FAILED',
+      message: 'Request failed with status 500',
+    });
   });
 });

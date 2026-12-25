@@ -35,6 +35,7 @@ describe('OpenAPI contract', () => {
         '/api/v1/avatars/{userId}',
         '/api/v1/entries',
         '/api/v1/entries/{id}',
+        '/api/v1/entries/{id}/export/markdown',
         '/api/v1/entries/{id}/publish',
         '/api/v1/entries/{id}/unpublish',
         '/api/v1/entries/{id}/hide',
@@ -109,6 +110,7 @@ describe('OpenAPI contract', () => {
       ['/api/v1/entries/{id}', 'get'],
       ['/api/v1/entries/{id}', 'patch'],
       ['/api/v1/entries/{id}', 'delete'],
+      ['/api/v1/entries/{id}/export/markdown', 'get'],
       ['/api/v1/entries/{id}/publish', 'post'],
       ['/api/v1/entries/{id}/unpublish', 'post'],
       ['/api/v1/entries/{id}/hide', 'post'],
@@ -151,5 +153,13 @@ describe('OpenAPI contract', () => {
     expect(JSON.stringify(document.paths['/api/v1/attachments/{id}/content']?.get)).toContain(
       '"viewer"',
     );
+    const markdownExport = document.paths['/api/v1/entries/{id}/export/markdown']?.get;
+    expect(JSON.stringify(markdownExport)).toContain('text/markdown; charset=utf-8');
+    expect(JSON.stringify(markdownExport)).toContain('Content-Disposition');
+    expect(
+      (markdownExport as Record<string, unknown> | undefined)?.[
+        'x-authority-implementation-status'
+      ],
+    ).toBe('implemented');
   });
 });

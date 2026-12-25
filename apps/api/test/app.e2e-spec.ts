@@ -177,6 +177,15 @@ describe('API foundation (e2e)', () => {
 
     expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5173');
     expect(denied.headers['access-control-allow-origin']).toBeUndefined();
+
+    // The browser must be able to read these headers cross-origin, including
+    // the export filename from Content-Disposition.
+    const exposedHeaders = String(allowed.headers['access-control-expose-headers']).split(',');
+    const normalizedExposedHeaders = exposedHeaders.map((header) => header.trim().toLowerCase());
+
+    expect(normalizedExposedHeaders).toEqual(
+      expect.arrayContaining(['content-disposition', 'retry-after', 'x-request-id']),
+    );
   });
 
   it('issues a readable CSRF cookie', async () => {

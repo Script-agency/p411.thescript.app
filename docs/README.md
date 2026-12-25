@@ -33,6 +33,7 @@
 | Создавать записи | [Форма записи](development/entry-editor.md) |
 | Работать с блоками кода | [Блоки кода](development/code-blocks.md) |
 | Открыть страницу записи | [Страница записи](development/entry-page.md) |
+| Скачать запись в Markdown | [Экспорт записи](development/export.md) |
 | Работать с комментариями | [Комментарии](development/comments.md) |
 | Фильтровать выдачу записей | [Фильтры](development/filters.md) |
 | Пользоваться панелью фильтров | [UI фильтров](development/filter-ui.md) |
@@ -108,6 +109,7 @@ docs/
     0038-platform-settings.md
 0039-taxonomy-admin-and-sync.md
 0040-entry-lifecycle-and-final-cleanup.md
+0041-entry-markdown-export.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -129,6 +131,7 @@ docs/
     entry-editor.md          форма записи и безопасный Markdown-предпросмотр
     code-blocks.md           подсветка синтаксиса и копирование кода
     entry-page.md            страница, карточка и просмотры записи
+export.md                экспорт записи в Markdown
     comments.md              комментарии, права и модерация
     filters.md               серверные фильтры выдачи записей
     filter-ui.md             панель фильтров и состояние в URL

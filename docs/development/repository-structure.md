@@ -139,7 +139,7 @@ apps/web/
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
 │  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, запись, админ-страницы и настройки
-│  ├─ entries/              статусы, карточка, автор, фильтры, вложения, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
+│  ├─ entries/              статусы, карточка, автор, фильтры, вложения, экспорт Markdown, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
 │  ├─ search/               глобальный поиск, подсказки, debounce, карточка результата и URL-состояние
 │  ├─ taxonomy/             дерево категорий, использование тегов, маппинг ошибок и тесты
 │  ├─ index.css             стили каркаса, auth-страниц и админ-панели
@@ -242,7 +242,8 @@ docs/
 │  ├─ 0037-audit-log-api-and-ui.md
 │  ├─ 0038-platform-settings.md
 │  ├─ 0039-taxonomy-admin-and-sync.md
-│  └─ 0040-entry-lifecycle-and-final-cleanup.md
+│  ├─ 0040-entry-lifecycle-and-final-cleanup.md
+│  └─ 0041-entry-markdown-export.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -263,6 +264,7 @@ docs/
 │  ├─ entry-editor.md
 │  ├─ code-blocks.md
 │  ├─ entry-page.md
+│  ├─ export.md
 │  ├─ comments.md
 │  ├─ filters.md
 │  ├─ filter-ui.md

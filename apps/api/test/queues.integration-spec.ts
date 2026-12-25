@@ -99,7 +99,25 @@ describe.skipIf(!runRedisTests)('BullMQ queues integration', () => {
 
     expect(job.id).toBeDefined();
 
-    const completed = await waitForJobState(systemQueue, String(job.id), 'completed');
+    const completed = await waitFor(
+      async () => {
+        const candidate = await systemQueue.getJob(String(job.id));
+
+        if (!candidate) {
+          return null;
+        }
+
+        const state = await candidate.getState();
+
+        // BullMQ can expose `completed` slightly before persisting returnvalue.
+        return state === 'completed' && candidate.returnvalue !== null ? candidate : null;
+      },
+      (candidate) => candidate !== null,
+    );
+
+    if (!completed) {
+      throw new Error('Completed job was not found');
+    }
 
     expect(completed.returnvalue).toMatchObject({
       message: 'hello worker',

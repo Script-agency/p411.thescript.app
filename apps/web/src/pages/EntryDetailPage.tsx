@@ -17,6 +17,7 @@ import { AttachmentsSection } from '../entries/AttachmentsSection';
 import { CommentsSection } from '../entries/CommentsSection';
 import { CopyTextButton } from '../entries/CopyTextButton';
 import { EntryAuthor } from '../entries/EntryAuthor';
+import { EntryDownloadButton } from '../entries/EntryDownloadButton';
 import { MarkdownPreview } from '../entries/MarkdownPreview';
 import {
   canHideEntry,
@@ -191,6 +192,35 @@ export function EntryDetailActions({ entry, user, busyAction, onAction }: EntryD
         <span className="muted">Срок восстановления истёк</span>
       ) : null}
     </div>
+  );
+}
+
+export interface EntryCopyExportPanelProps {
+  entryId: string;
+  title: string;
+  description: string;
+  bodyMd: string;
+  currentUrl: string;
+}
+
+export function EntryCopyExportPanel({
+  entryId,
+  title,
+  description,
+  bodyMd,
+  currentUrl,
+}: EntryCopyExportPanelProps) {
+  return (
+    <section className="entry-detail-panel">
+      <p className="eyebrow">Копирование и экспорт</p>
+      <div className="entry-actions">
+        <CopyTextButton text={title} label="Копировать заголовок" />
+        <CopyTextButton text={description} label="Копировать описание" disabled={!description} />
+        <CopyTextButton text={bodyMd} label="Копировать Markdown" />
+        <CopyTextButton text={currentUrl} label="Копировать ссылку" />
+        <EntryDownloadButton entryId={entryId} />
+      </div>
+    </section>
   );
 }
 
@@ -471,19 +501,13 @@ export function EntryDetailPage() {
               </section>
             ) : null}
 
-            <section className="entry-detail-panel">
-              <p className="eyebrow">Копирование</p>
-              <div className="entry-actions">
-                <CopyTextButton text={entry.title} label="Копировать заголовок" />
-                <CopyTextButton
-                  text={entry.description}
-                  label="Копировать описание"
-                  disabled={!entry.description}
-                />
-                <CopyTextButton text={entry.bodyMd} label="Копировать Markdown" />
-                <CopyTextButton text={currentUrl} label="Копировать ссылку" />
-              </div>
-            </section>
+            <EntryCopyExportPanel
+              entryId={entry.id}
+              title={entry.title}
+              description={entry.description}
+              bodyMd={entry.bodyMd}
+              currentUrl={currentUrl}
+            />
           </aside>
         </div>
 

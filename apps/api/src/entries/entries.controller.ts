@@ -11,9 +11,11 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import type { Response } from 'express';
 import type { AuditRequestContext } from '../audit/audit.service';
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { OptionalAuth, Public, Roles } from '../auth/access.decorators';
@@ -39,14 +41,23 @@ export class EntriesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<EntryResponse> {
-    const actor = request.auth
-      ? {
-          id: request.auth.user.id,
-          globalRole: request.auth.user.globalRole,
-        }
-      : null;
+    return this.entries.getById(id, this.getOptionalActor(request), this.getViewerKey(request));
+  }
 
-    return this.entries.getById(id, actor, this.getViewerKey(request));
+  @OptionalAuth()
+  @Get(':id/export/markdown')
+  async exportMarkdown(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+    @Res() response: Response,
+  ): Promise<void> {
+    const exported = await this.entries.exportMarkdown(this.getOptionalActor(request), id);
+
+    response.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    response.setHeader('Content-Disposition', exported.contentDisposition);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.send(exported.markdown);
   }
 
   @Post()
@@ -121,6 +132,15 @@ export class EntriesController {
     @Req() request: AuthenticatedRequest,
   ): Promise<EntryResponse> {
     return this.entries.restore(this.requireActor(request), id, this.getAuditContext(request));
+  }
+
+  private getOptionalActor(request: AuthenticatedRequest): EntryActor | null {
+    return request.auth
+      ? {
+          id: request.auth.user.id,
+          globalRole: request.auth.user.globalRole,
+        }
+      : null;
   }
 
   private getAuditContext(request: AuthenticatedRequest): AuditRequestContext {

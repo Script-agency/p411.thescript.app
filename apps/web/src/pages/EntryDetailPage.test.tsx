@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { EntryActionActor } from '../entries/entry-ui';
 import {
+  EntryCopyExportPanel,
   EntryDetailActions,
   entryActionConfirmation,
   type EntryDetailActionEntry,
@@ -191,6 +192,29 @@ describe('EntryDetailActions', () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('aria-disabled="true"');
     expect(html.match(/disabled=""/g)?.length).toBe(2);
+  });
+});
+
+describe('EntryCopyExportPanel', () => {
+  it('combines copy actions with the Markdown download button', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <EntryCopyExportPanel
+          entryId="entry-1"
+          title="Заголовок записи"
+          description="Описание записи"
+          bodyMd="# Текст записи"
+          currentUrl="http://localhost:5173/entries/entry-1"
+        />
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain('Копирование и экспорт');
+    expect(html).toContain('Копировать заголовок');
+    expect(html).toContain('Копировать описание');
+    expect(html).toContain('Копировать Markdown');
+    expect(html).toContain('Копировать ссылку');
+    expect(html).toContain('Скачать Markdown');
   });
 });
 
