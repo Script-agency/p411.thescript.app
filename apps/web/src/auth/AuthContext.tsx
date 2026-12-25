@@ -6,6 +6,7 @@ import {
   logout as logoutRequest,
   logoutAll as logoutAllRequest,
   refreshSession,
+  subscribeToSessionExpired,
   type AuthUser,
 } from '../api';
 
@@ -49,6 +50,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+
+  useEffect(
+    () =>
+      subscribeToSessionExpired(() => {
+        setUser(null);
+        setStatus('anonymous');
+      }),
+    [],
+  );
 
   useEffect(() => {
     const preference = user?.theme ?? 'system';

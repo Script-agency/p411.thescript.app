@@ -197,6 +197,24 @@ export class ApiError extends Error {
 }
 
 let accessToken: string | null = null;
+let refreshInFlight: Promise<AuthResponse | null> | null = null;
+
+type SessionExpiredListener = () => void;
+const sessionExpiredListeners = new Set<SessionExpiredListener>();
+
+export function subscribeToSessionExpired(listener: SessionExpiredListener): () => void {
+  sessionExpiredListeners.add(listener);
+
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function notifySessionExpired(): void {
+  for (const listener of sessionExpiredListeners) {
+    listener();
+  }
+}
 
 export function getAccessToken(): string | null {
   return accessToken;
@@ -320,7 +338,17 @@ export async function resetPassword(token: string, newPassword: string): Promise
   }
 }
 
-export async function refreshSession(): Promise<AuthResponse | null> {
+export function refreshSession(): Promise<AuthResponse | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = requestRefreshSession().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+
+  return refreshInFlight;
+}
+
+async function requestRefreshSession(): Promise<AuthResponse | null> {
   try {
     const response = await rawRequest<AuthResponse>('/auth/refresh', { method: 'POST' }, null);
 
@@ -756,12 +784,14 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   try {
     return await rawRequest<T>(path, options, token);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401 && token && !NO_REFRESH_PATHS.has(path)) {
+    if (error instanceof ApiError && error.status === 401 && !NO_REFRESH_PATHS.has(path)) {
       const refreshed = await refreshSession();
 
       if (refreshed) {
         return rawRequest<T>(path, options, refreshed.accessToken);
       }
+
+      notifySessionExpired();
     }
 
     throw error;
