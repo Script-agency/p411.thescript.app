@@ -203,7 +203,7 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
     );
 
     const renamedTag = `${tagName}-renamed`;
-    await tagsService.rename(createdTagIds[0]!, { name: renamedTag });
+    await tagsService.rename(createdTagIds[0]!, { name: renamedTag }, user.id);
     await waitFor(
       () => getIndexedDocument(entry.id),
       (document) => String(document?.tagsText ?? '').includes(renamedTag),

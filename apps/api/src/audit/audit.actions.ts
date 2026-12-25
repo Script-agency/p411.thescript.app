@@ -12,6 +12,12 @@ export const AUDIT_ACTIONS = {
   ENTRY_ADMIN_DELETED: 'entry.admin_deleted',
   ENTRY_ADMIN_RESTORED: 'entry.admin_restored',
   COMMENT_ADMIN_DELETED: 'comment.admin_deleted',
+  CATEGORY_CREATED: 'category.created',
+  CATEGORY_UPDATED: 'category.updated',
+  CATEGORY_DELETED: 'category.deleted',
+  TAG_RENAMED: 'tag.renamed',
+  TAG_MERGED: 'tag.merged',
+  TAG_DELETED: 'tag.deleted',
   SETTINGS_UPDATED: 'settings.updated',
 } as const;
 

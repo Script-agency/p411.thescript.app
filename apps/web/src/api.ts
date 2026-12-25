@@ -251,6 +251,45 @@ export interface CategoryNode {
   children: CategoryNode[];
 }
 
+export interface CategoryCreateInput {
+  name: string;
+  slug?: string;
+  description?: string;
+  parentId?: string;
+  sortOrder?: number;
+}
+
+export interface CategoryUpdateInput {
+  name?: string;
+  slug?: string;
+  description?: string | null;
+  parentId?: string | null;
+  sortOrder?: number;
+}
+
+export interface AdminTag {
+  id: string;
+  name: string;
+  slug: string;
+  entriesCount: number;
+}
+
+export type AdminTagSummary = Omit<AdminTag, 'entriesCount'>;
+
+export interface AdminTagListResponse {
+  items: AdminTag[];
+}
+
+export interface TagRenameInput {
+  name?: string;
+  slug?: string;
+}
+
+export interface TagMergeInput {
+  sourceTagId: string;
+  targetTagId: string;
+}
+
 interface ProblemDetails {
   code?: string;
   detail?: string;
@@ -480,6 +519,62 @@ export async function autocompleteTags(query: string): Promise<{ items: EntryTag
   const search = new URLSearchParams({ q: query });
 
   return apiRequest<{ items: EntryTag[] }>(`/tags/autocomplete?${search.toString()}`);
+}
+
+export async function createCategory(input: CategoryCreateInput): Promise<CategoryNode> {
+  return apiRequest<CategoryNode>('/admin/categories', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateCategory(
+  id: string,
+  input: CategoryUpdateInput,
+): Promise<CategoryNode> {
+  return apiRequest<CategoryNode>(`/admin/categories/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  await apiRequest<void>(`/admin/categories/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchAdminTags(
+  params: { q?: string; limit?: number } = {},
+): Promise<AdminTagListResponse> {
+  const search = new URLSearchParams();
+
+  if (params.q?.trim()) {
+    search.set('q', params.q.trim());
+  }
+
+  if (params.limit !== undefined) {
+    search.set('limit', String(params.limit));
+  }
+
+  const query = search.toString();
+  return apiRequest<AdminTagListResponse>(`/admin/tags${query ? `?${query}` : ''}`);
+}
+
+export async function renameTag(id: string, input: TagRenameInput): Promise<AdminTagSummary> {
+  return apiRequest<AdminTagSummary>(`/admin/tags/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function mergeTags(input: TagMergeInput): Promise<AdminTagSummary> {
+  return apiRequest<AdminTagSummary>('/admin/tags/merge', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteTag(id: string): Promise<void> {
+  await apiRequest<void>(`/admin/tags/${id}`, { method: 'DELETE' });
 }
 
 export async function createEntry(

@@ -5,14 +5,23 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, count, eq, ne } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne } from 'drizzle-orm';
 
+import { AUDIT_ACTIONS } from '../audit/audit.actions';
+import {
+  AuditService,
+  type AuditEventInput,
+  type AuditRequestContext,
+} from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
 import { slugify } from '../common/text/slugify';
 import { categories, entries, type Category } from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
+import { OutboxService } from '../outbox/outbox.service';
 import type { CreateCategoryDto } from './dto/create-category.dto';
 import type { UpdateCategoryDto } from './dto/update-category.dto';
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export type CategoryResponse = Pick<
   Category,
@@ -30,7 +39,11 @@ function categoryNotFound(): NotFoundException {
 
 @Injectable()
 export class CategoriesService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly outbox: OutboxService,
+    private readonly audit: AuditService,
+  ) {}
 
   async listTree(): Promise<{ items: CategoryResponse[] }> {
     const rows = await this.db
@@ -68,7 +81,11 @@ export class CategoriesService {
     return { items: roots };
   }
 
-  async create(actorId: string, dto: CreateCategoryDto): Promise<CategoryResponse> {
+  async create(
+    actorId: string,
+    dto: CreateCategoryDto,
+    context: AuditRequestContext = {},
+  ): Promise<CategoryResponse> {
     const slug = this.normalizeSlug(dto.slug ?? dto.name);
 
     if (dto.parentId) {
@@ -78,21 +95,37 @@ export class CategoriesService {
     await this.assertSlugAvailable(slug);
 
     try {
-      const [created] = await this.db
-        .insert(categories)
-        .values({
-          name: dto.name.trim(),
-          slug,
-          description: dto.description?.trim() || null,
-          parentId: dto.parentId ?? null,
-          sortOrder: dto.sortOrder ?? 0,
-          createdBy: actorId,
-        })
-        .returning();
+      const created = await this.db.transaction(async (transaction) => {
+        const [row] = await transaction
+          .insert(categories)
+          .values({
+            name: dto.name.trim(),
+            slug,
+            description: dto.description?.trim() || null,
+            parentId: dto.parentId ?? null,
+            sortOrder: dto.sortOrder ?? 0,
+            createdBy: actorId,
+          })
+          .returning();
 
-      if (!created) {
-        throw new Error('Category was not created');
-      }
+        if (!row) {
+          throw new Error('Category was not created');
+        }
+
+        const affectedEntryIds: string[] = [];
+
+        await this.publishTaxonomyEvent(transaction, {
+          eventType: 'category.created',
+          category: row,
+          affectedEntryIds,
+        });
+        await this.audit.record(
+          this.auditEvent(actorId, AUDIT_ACTIONS.CATEGORY_CREATED, row, affectedEntryIds, context),
+          transaction,
+        );
+
+        return row;
+      });
 
       return this.toResponse(created);
     } catch (error) {
@@ -101,7 +134,12 @@ export class CategoriesService {
     }
   }
 
-  async update(id: string, dto: UpdateCategoryDto): Promise<CategoryResponse> {
+  async update(
+    id: string,
+    dto: UpdateCategoryDto,
+    actorId: string,
+    context: AuditRequestContext = {},
+  ): Promise<CategoryResponse> {
     const category = await this.findCategory(id);
 
     if (!category) {
@@ -164,15 +202,33 @@ export class CategoriesService {
     }
 
     try {
-      const [updated] = await this.db
-        .update(categories)
-        .set(values)
-        .where(eq(categories.id, id))
-        .returning();
+      const updated = await this.db.transaction(async (transaction) => {
+        const [row] = await transaction
+          .update(categories)
+          .set(values)
+          .where(eq(categories.id, id))
+          .returning();
 
-      if (!updated) {
-        throw categoryNotFound();
-      }
+        if (!row) {
+          throw categoryNotFound();
+        }
+
+        // Refresh search documents for entries in this category and its
+        // descendants, including when only the hierarchy or name changes.
+        const affectedEntryIds = await this.findAffectedEntryIds(transaction, id);
+
+        await this.publishTaxonomyEvent(transaction, {
+          eventType: 'category.updated',
+          category: row,
+          affectedEntryIds,
+        });
+        await this.audit.record(
+          this.auditEvent(actorId, AUDIT_ACTIONS.CATEGORY_UPDATED, row, affectedEntryIds, context),
+          transaction,
+        );
+
+        return row;
+      });
 
       return this.toResponse(updated);
     } catch (error) {
@@ -181,38 +237,141 @@ export class CategoriesService {
     }
   }
 
-  async remove(id: string): Promise<void> {
-    const category = await this.findCategory(id);
+  async remove(id: string, actorId: string, context: AuditRequestContext = {}): Promise<void> {
+    await this.db.transaction(async (transaction) => {
+      const [category] = await transaction
+        .select()
+        .from(categories)
+        .where(eq(categories.id, id))
+        .limit(1);
 
-    if (!category) {
-      throw categoryNotFound();
-    }
+      if (!category) {
+        throw categoryNotFound();
+      }
 
-    const [childRow] = await this.db
-      .select({ total: count() })
-      .from(categories)
-      .where(eq(categories.parentId, id));
+      const [childRow] = await transaction
+        .select({ total: count() })
+        .from(categories)
+        .where(eq(categories.parentId, id));
 
-    if ((childRow?.total ?? 0) > 0) {
-      throw new ConflictException({
-        code: 'CATEGORY_HAS_CHILDREN',
-        detail: 'Category has child categories',
+      if ((childRow?.total ?? 0) > 0) {
+        throw new ConflictException({
+          code: 'CATEGORY_HAS_CHILDREN',
+          detail: 'Category has child categories',
+        });
+      }
+
+      const [entryRow] = await transaction
+        .select({ total: count() })
+        .from(entries)
+        .where(eq(entries.categoryId, id));
+
+      if ((entryRow?.total ?? 0) > 0) {
+        throw new ConflictException({
+          code: 'CATEGORY_HAS_ENTRIES',
+          detail: 'Category has entries',
+        });
+      }
+
+      await transaction.delete(categories).where(eq(categories.id, id));
+
+      // A category can only be deleted when it has no records, so nothing
+      // needs reindexing; the event still notifies the search cache.
+      const affectedEntryIds: string[] = [];
+
+      await this.publishTaxonomyEvent(transaction, {
+        eventType: 'category.deleted',
+        category,
+        affectedEntryIds,
       });
+      await this.audit.record(
+        this.auditEvent(
+          actorId,
+          AUDIT_ACTIONS.CATEGORY_DELETED,
+          category,
+          affectedEntryIds,
+          context,
+        ),
+        transaction,
+      );
+    });
+  }
+
+  private async findAffectedEntryIds(
+    transaction: Transaction,
+    categoryId: string,
+  ): Promise<string[]> {
+    const allCategories = await transaction
+      .select({ id: categories.id, parentId: categories.parentId })
+      .from(categories);
+    const affectedCategoryIds = new Set<string>([categoryId]);
+    let discovered = true;
+
+    while (discovered) {
+      discovered = false;
+
+      for (const row of allCategories) {
+        if (
+          row.parentId &&
+          affectedCategoryIds.has(row.parentId) &&
+          !affectedCategoryIds.has(row.id)
+        ) {
+          affectedCategoryIds.add(row.id);
+          discovered = true;
+        }
+      }
     }
 
-    const [entryRow] = await this.db
-      .select({ total: count() })
+    const rows = await transaction
+      .select({ id: entries.id })
       .from(entries)
-      .where(eq(entries.categoryId, id));
+      .where(inArray(entries.categoryId, [...affectedCategoryIds]))
+      .orderBy(asc(entries.id));
 
-    if ((entryRow?.total ?? 0) > 0) {
-      throw new ConflictException({
-        code: 'CATEGORY_HAS_ENTRIES',
-        detail: 'Category has entries',
-      });
-    }
+    return rows.map((row) => row.id);
+  }
 
-    await this.db.delete(categories).where(eq(categories.id, id));
+  private async publishTaxonomyEvent(
+    transaction: Transaction,
+    input: { eventType: string; category: Category; affectedEntryIds: string[] },
+  ): Promise<void> {
+    await this.outbox.publish(transaction, {
+      eventType: input.eventType,
+      aggregateType: 'category',
+      aggregateId: input.category.id,
+      payload: {
+        categoryId: input.category.id,
+        name: input.category.name,
+        slug: input.category.slug,
+        parentId: input.category.parentId,
+        sortOrder: input.category.sortOrder,
+        affectedEntryIds: input.affectedEntryIds,
+      },
+    });
+  }
+
+  private auditEvent(
+    actorId: string,
+    action: string,
+    category: Category,
+    affectedEntryIds: string[],
+    context: AuditRequestContext,
+  ): AuditEventInput {
+    return {
+      actorId,
+      action,
+      targetType: 'category',
+      targetId: category.id,
+      metadata: {
+        name: category.name,
+        slug: category.slug,
+        parentId: category.parentId,
+        sortOrder: category.sortOrder,
+        affectedEntryIds,
+      },
+      ip: context.ip,
+      userAgent: context.userAgent,
+    };
   }
 
   private async findCategory(id: string): Promise<Category | undefined> {

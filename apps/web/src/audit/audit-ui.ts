@@ -13,6 +13,12 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'entry.admin_restored': 'Восстановление записи администратором',
   'comment.admin_deleted': 'Удаление комментария администратором',
   'settings.updated': 'Изменение настроек платформы',
+  'category.created': 'Создание категории',
+  'category.updated': 'Изменение категории',
+  'category.deleted': 'Удаление категории',
+  'tag.renamed': 'Переименование тега',
+  'tag.merged': 'Объединение тегов',
+  'tag.deleted': 'Удаление тега',
 };
 
 export const KNOWN_AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS);

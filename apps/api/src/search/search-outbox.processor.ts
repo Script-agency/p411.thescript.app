@@ -4,22 +4,33 @@ import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Queue } from 'bullmq';
 import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
+import type Redis from 'ioredis';
 
 import type { Database } from '../auth/auth.types';
 import type { Env } from '../config/env.schema';
 import { entryTags, outboxEvents } from '../database/schema';
-import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
+import { DRIZZLE, REDIS_CLIENT } from '../infrastructure/infrastructure.tokens';
 import {
   DEAD_LETTER_QUEUE,
   createDeadLetterJobId,
   type DeadLetterJobData,
 } from '../queue/queue.constants';
 import { SearchIndexerService } from './search-indexer.service';
+import { SEARCH_SUGGEST_VERSION_KEY } from './search.service';
 
 const BATCH_SIZE = 20;
 const MAX_ATTEMPTS = 5;
 const RETRY_BASE_MS = 1000;
 const RETRY_MAX_MS = 60_000;
+
+const TAXONOMY_EVENT_TYPES = new Set([
+  'tag.renamed',
+  'tag.merged',
+  'tag.deleted',
+  'category.created',
+  'category.updated',
+  'category.deleted',
+]);
 
 type OutboxEvent = typeof outboxEvents.$inferSelect;
 type ClaimedOutboxEvent = OutboxEvent & { attempts: number };
@@ -37,6 +48,7 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
     private readonly indexer: SearchIndexerService,
     @InjectQueue(DEAD_LETTER_QUEUE)
     private readonly deadLetterQueue: Queue<DeadLetterJobData>,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
   onModuleInit(): void {
@@ -172,7 +184,10 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
         }
         case 'tag.renamed':
         case 'tag.merged':
-        case 'tag.deleted': {
+        case 'tag.deleted':
+        case 'category.created':
+        case 'category.updated':
+        case 'category.deleted': {
           const entryIds = await this.resolveAffectedEntryIds(event);
           const uniqueEntryIds = [...new Set(entryIds)];
 
@@ -187,8 +202,26 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
       }
 
       await this.markProcessed(event.id);
+
+      if (TAXONOMY_EVENT_TYPES.has(event.eventType)) {
+        await this.bumpSuggestionCacheVersion(event.eventType);
+      }
     } catch (error) {
       await this.markFailed(event, error);
+    }
+  }
+
+  private async bumpSuggestionCacheVersion(eventType: string): Promise<void> {
+    try {
+      await this.redis.incr(SEARCH_SUGGEST_VERSION_KEY);
+    } catch (error) {
+      this.logger.warn(
+        {
+          eventType,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Failed to bump search suggestion cache version',
+      );
     }
   }
 

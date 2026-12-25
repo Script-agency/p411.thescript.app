@@ -29,6 +29,7 @@
 | Настроить лимиты платформы | [Настройки платформы](development/settings.md) |
 | Управлять своими записями | [Мои записи](development/my-entries.md) |
 | Понять категории и теги | [Категории и теги](development/taxonomy.md) |
+| Управлять категориями и тегами в админ-панели | [Категории и теги](development/taxonomy.md) |
 | Создавать записи | [Форма записи](development/entry-editor.md) |
 | Работать с блоками кода | [Блоки кода](development/code-blocks.md) |
 | Открыть страницу записи | [Страница записи](development/entry-page.md) |
@@ -105,6 +106,7 @@ docs/
     0036-admin-users-and-audit.md
     0037-audit-log-api-and-ui.md
     0038-platform-settings.md
+0039-taxonomy-admin-and-sync.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости

@@ -29,6 +29,7 @@ const SEARCH_REDIS_NAMESPACE = process.env.NODE_ENV === 'test' ? 'authority-test
 
 export const POPULAR_QUERIES_KEY = `${SEARCH_REDIS_NAMESPACE}:search:popular-queries`;
 export const SEARCH_SUGGEST_CACHE_PREFIX = `${SEARCH_REDIS_NAMESPACE}:search:suggest:`;
+export const SEARCH_SUGGEST_VERSION_KEY = `${SEARCH_REDIS_NAMESPACE}:search:suggest-version`;
 
 export type SearchHighlight = Record<string, string[]>;
 

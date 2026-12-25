@@ -14,4 +14,15 @@ describe('formatAuditAction', () => {
   it('contains unique action identifiers', () => {
     expect(new Set(KNOWN_AUDIT_ACTIONS).size).toBe(KNOWN_AUDIT_ACTIONS.length);
   });
+
+  it.each([
+    ['category.created', 'Создание категории'],
+    ['category.updated', 'Изменение категории'],
+    ['category.deleted', 'Удаление категории'],
+    ['tag.renamed', 'Переименование тега'],
+    ['tag.merged', 'Объединение тегов'],
+    ['tag.deleted', 'Удаление тега'],
+  ])('labels taxonomy action %s', (action, expected) => {
+    expect(formatAuditAction(action)).toBe(expected);
+  });
 });

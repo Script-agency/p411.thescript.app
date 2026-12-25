@@ -135,10 +135,11 @@ apps/web/
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
 │  ├─ components/           Layout и форма повторной отправки
-│  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, создание, страница и редактор записи
+│  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, запись, админ-страницы и настройки
 │  ├─ entries/              статусы, карточка, автор, фильтры, вложения, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
 │  ├─ search/               глобальный поиск, подсказки, debounce, карточка результата и URL-состояние
-│  ├─ index.css             стили каркаса и auth-страниц
+│  ├─ taxonomy/             дерево категорий, использование тегов, маппинг ошибок и тесты
+│  ├─ index.css             стили каркаса, auth-страниц и админ-панели
 │  └─ vite-env.d.ts         типы Vite
 ├─ index.html
 ├─ vite.config.ts           dev-сервер и proxy /api
@@ -146,7 +147,7 @@ apps/web/
 └─ package.json
 ```
 
-Реализованы маршруты `/`, auth-страницы, `/me`, `/me/entries`, `/entries`, `/search`, `/entries/new`, `/entries/:id` и `/entries/:id/edit`. Главная проверяет доступность API и показывает статус подключения; `/entries` — публичный каталог опубликованных записей; `/search` — полнотекстовый поиск с подсказками и фильтрами.
+Реализованы маршруты `/`, auth-страницы, `/me`, `/me/entries`, `/entries`, `/search`, `/entries/new`, `/entries/:id`, `/entries/:id/edit`, `/admin/users`, `/admin/categories`, `/admin/tags`, `/admin/audit` и `/admin/settings`. Главная проверяет доступность API и показывает статус подключения; `/entries` — публичный каталог опубликованных записей; `/search` — полнотекстовый поиск с подсказками и фильтрами.
 
 ## 4. `packages/shared`
 
@@ -236,7 +237,8 @@ docs/
 │  ├─ 0035-security-ci.md
 │  ├─ 0036-admin-users-and-audit.md
 │  ├─ 0037-audit-log-api-and-ui.md
-│  └─ 0038-platform-settings.md
+│  ├─ 0038-platform-settings.md
+│  └─ 0039-taxonomy-admin-and-sync.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/

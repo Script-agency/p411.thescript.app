@@ -3,7 +3,9 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext';
 import { Layout } from './components/Layout';
 import { AdminAuditPage } from './pages/AdminAuditPage';
+import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { AdminTagsPage } from './pages/AdminTagsPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { EntriesPage } from './pages/EntriesPage';
 import { EntryCreatePage } from './pages/EntryCreatePage';
@@ -39,6 +41,8 @@ function App() {
             <Route path="entries/:id" element={<EntryDetailPage />} />
             <Route path="entries/:id/edit" element={<EntryEditPage />} />
             <Route path="admin/users" element={<AdminUsersPage />} />
+            <Route path="admin/categories" element={<AdminCategoriesPage />} />
+            <Route path="admin/tags" element={<AdminTagsPage />} />
             <Route path="admin/audit" element={<AdminAuditPage />} />
             <Route path="admin/settings" element={<AdminSettingsPage />} />
           </Route>

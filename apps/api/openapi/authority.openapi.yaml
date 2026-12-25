@@ -1226,6 +1226,10 @@ paths:
     post:
       tags: [Admin]
       summary: Создание категории
+      description: |
+        Создаёт категорию. Категория, событие outbox `category.created` и запись
+        аудита `category.created` сохраняются в одной транзакции. Доступно только
+        администраторам.
       operationId: createCategory
       x-authority-implementation-status: implemented
       security:
@@ -1263,6 +1267,11 @@ paths:
     patch:
       tags: [Admin]
       summary: Изменение или перемещение категории
+      description: |
+        Изменяет или перемещает категорию. В событии outbox `category.updated`
+        поле `affectedEntryIds` содержит записи самой категории и её потомков для
+        переиндексации. Аудит `category.updated` и это событие записываются в той
+        же транзакции. Цикл в иерархии и конфликт slug отклоняются с `409`.
       operationId: updateCategory
       x-authority-implementation-status: implemented
       security:
@@ -1293,6 +1302,11 @@ paths:
     delete:
       tags: [Admin]
       summary: Удаление пустой категории
+      description: |
+        Удаляет категорию, у которой нет дочерних категорий и записей; иначе
+        возвращает `409` (`CATEGORY_HAS_CHILDREN` или `CATEGORY_HAS_ENTRIES`).
+        Удаление, аудит `category.deleted` и событие outbox `category.deleted`
+        выполняются в одной транзакции.
       operationId: deleteCategory
       x-authority-implementation-status: implemented
       security:
@@ -1309,10 +1323,57 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/v1/admin/tags:
+    get:
+      tags: [Admin]
+      summary: Теги с количеством использований
+      description: |
+        Административный список тегов с числом записей, в которых тег используется
+        (`entriesCount`). `q` ищет подстроку по имени или slug без учёта регистра.
+        Доступно только администраторам.
+      operationId: listAdminTags
+      x-authority-implementation-status: implemented
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+          description: Подстрока имени или slug тега.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 200
+          description: Максимальное число тегов в ответе.
+      responses:
+        '200':
+          description: Теги с количеством использований.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTagsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/v1/admin/tags/merge:
     post:
       tags: [Admin]
       summary: Объединение тегов
+      description: |
+        Переносит связи исходного тега на целевой и удаляет исходный тег.
+        События outbox `tag.merged` и аудит `tag.merged` записываются в той же
+        транзакции; записи, затронутые объединением, переиндексируются.
       operationId: mergeTags
       x-authority-implementation-status: implemented
       security:
@@ -1352,6 +1413,11 @@ paths:
     patch:
       tags: [Admin]
       summary: Переименование тега
+      description: |
+        Переименовывает тег или меняет его slug. Длина имени ограничена
+        настройкой `limits.maxTagLength`. Аудит `tag.renamed` и событие outbox
+        `tag.renamed` записываются в той же транзакции; затронутые записи
+        переиндексируются.
       operationId: renameTag
       x-authority-implementation-status: implemented
       security:
@@ -1382,6 +1448,11 @@ paths:
     delete:
       tags: [Admin]
       summary: Удаление тега
+      description: |
+        Удаляет тег и отвязывает его от записей. Удаление используемого тега
+        разрешено (интерфейс предупреждает о количестве записей). Аудит
+        `tag.deleted` и событие outbox `tag.deleted` записываются в той же
+        транзакции; затронутые записи переиндексируются.
       operationId: deleteTag
       x-authority-implementation-status: implemented
       security:
@@ -2086,6 +2157,32 @@ components:
         slug:
           type: string
           maxLength: 50
+    AdminTag:
+      type: object
+      description: Тег с количеством записей, в которых он используется.
+      required: [id, name, slug, entriesCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 50
+        slug:
+          type: string
+          maxLength: 50
+        entriesCount:
+          type: integer
+          minimum: 0
+          description: Количество строк entry_tags для тега.
+    AdminTagsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTag'
     TagUpdateRequest:
       type: object
       minProperties: 1

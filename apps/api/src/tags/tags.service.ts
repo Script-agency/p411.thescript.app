@@ -5,8 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, ilike, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 
+import { AUDIT_ACTIONS } from '../audit/audit.actions';
+import {
+  AuditService,
+  type AuditEventInput,
+  type AuditRequestContext,
+} from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
 import { slugify } from '../common/text/slugify';
 import { entryTags, tags, type Tag } from '../database/schema';
@@ -18,6 +24,10 @@ import type { MergeTagsDto } from './dto/merge-tags.dto';
 import type { UpdateTagDto } from './dto/update-tag.dto';
 
 export type TagResponse = Pick<Tag, 'id' | 'name' | 'slug'>;
+
+export type AdminTagResponse = TagResponse & {
+  entriesCount: number;
+};
 
 function tagNotFound(): NotFoundException {
   return new NotFoundException({
@@ -32,6 +42,7 @@ export class TagsService {
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly outbox: OutboxService,
     private readonly settings: SettingsService,
+    private readonly audit: AuditService,
   ) {}
 
   async list(query?: string, limit = 100): Promise<{ items: TagResponse[] }> {
@@ -51,6 +62,34 @@ export class TagsService {
     return { items: rows };
   }
 
+  async listForAdmin(query?: string, limit = 200): Promise<{ items: AdminTagResponse[] }> {
+    const normalizedQuery = query?.trim();
+    const pattern = normalizedQuery ? `%${normalizedQuery}%` : null;
+
+    const rows = await this.db
+      .select({
+        id: tags.id,
+        name: tags.name,
+        slug: tags.slug,
+        entriesCount: count(entryTags.entryId),
+      })
+      .from(tags)
+      .leftJoin(entryTags, eq(entryTags.tagId, tags.id))
+      .where(pattern ? or(ilike(tags.name, pattern), ilike(tags.slug, pattern)) : undefined)
+      .groupBy(tags.id, tags.name, tags.slug)
+      .orderBy(asc(tags.name))
+      .limit(limit);
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        entriesCount: Number(row.entriesCount),
+      })),
+    };
+  }
+
   async autocomplete(query: string | undefined): Promise<{ items: TagResponse[] }> {
     const normalizedQuery = query?.trim();
 
@@ -61,7 +100,12 @@ export class TagsService {
     return this.list(normalizedQuery, 20);
   }
 
-  async rename(id: string, dto: UpdateTagDto): Promise<TagResponse> {
+  async rename(
+    id: string,
+    dto: UpdateTagDto,
+    actorId: string,
+    context: AuditRequestContext = {},
+  ): Promise<TagResponse> {
     const tag = await this.findTag(id);
 
     if (!tag) {
@@ -112,6 +156,8 @@ export class TagsService {
           throw tagNotFound();
         }
 
+        const affectedEntryIds = [...new Set(affectedEntries.map((row) => row.entryId))];
+
         await this.outbox.publish(transaction, {
           eventType: 'tag.renamed',
           aggregateType: 'tag',
@@ -120,9 +166,25 @@ export class TagsService {
             tagId: updated.id,
             name: updated.name,
             slug: updated.slug,
-            affectedEntryIds: affectedEntries.map((row) => row.entryId),
+            affectedEntryIds,
           },
         });
+        await this.audit.record(
+          this.auditEvent(
+            actorId,
+            AUDIT_ACTIONS.TAG_RENAMED,
+            updated.id,
+            {
+              tagId: updated.id,
+              name: updated.name,
+              slug: updated.slug,
+              affectedEntryCount: affectedEntryIds.length,
+              affectedEntryIds,
+            },
+            context,
+          ),
+          transaction,
+        );
 
         return updated;
       });
@@ -134,7 +196,11 @@ export class TagsService {
     }
   }
 
-  async merge(dto: MergeTagsDto): Promise<TagResponse> {
+  async merge(
+    dto: MergeTagsDto,
+    actorId: string,
+    context: AuditRequestContext = {},
+  ): Promise<TagResponse> {
     if (dto.sourceTagId === dto.targetTagId) {
       throw new BadRequestException({
         code: 'TAG_MERGE_SAME',
@@ -176,6 +242,9 @@ export class TagsService {
         .set({ tagId: target.id })
         .where(eq(entryTags.tagId, source.id));
       await transaction.delete(tags).where(eq(tags.id, source.id));
+
+      const affectedEntryIds = [...new Set(affectedEntries.map((row) => row.entryId))];
+
       await this.outbox.publish(transaction, {
         eventType: 'tag.merged',
         aggregateType: 'tag',
@@ -183,9 +252,28 @@ export class TagsService {
         payload: {
           sourceTagId: source.id,
           targetTagId: target.id,
-          affectedEntryIds: affectedEntries.map((row) => row.entryId),
+          affectedEntryIds,
         },
       });
+      await this.audit.record(
+        this.auditEvent(
+          actorId,
+          AUDIT_ACTIONS.TAG_MERGED,
+          target.id,
+          {
+            sourceTagId: source.id,
+            targetTagId: target.id,
+            sourceName: source.name,
+            targetName: target.name,
+            name: target.name,
+            slug: target.slug,
+            affectedEntryCount: affectedEntryIds.length,
+            affectedEntryIds,
+          },
+          context,
+        ),
+        transaction,
+      );
 
       return target;
     });
@@ -193,7 +281,7 @@ export class TagsService {
     return this.toResponse(result);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, actorId: string, context: AuditRequestContext = {}): Promise<void> {
     const tag = await this.findTag(id);
 
     if (!tag) {
@@ -205,6 +293,8 @@ export class TagsService {
         .select({ entryId: entryTags.entryId })
         .from(entryTags)
         .where(eq(entryTags.tagId, id));
+      const affectedEntryIds = [...new Set(affectedEntries.map((row) => row.entryId))];
+
       await transaction.delete(tags).where(eq(tags.id, id));
       await this.outbox.publish(transaction, {
         eventType: 'tag.deleted',
@@ -214,10 +304,44 @@ export class TagsService {
           tagId: tag.id,
           name: tag.name,
           slug: tag.slug,
-          affectedEntryIds: affectedEntries.map((row) => row.entryId),
+          affectedEntryIds,
         },
       });
+      await this.audit.record(
+        this.auditEvent(
+          actorId,
+          AUDIT_ACTIONS.TAG_DELETED,
+          tag.id,
+          {
+            tagId: tag.id,
+            name: tag.name,
+            slug: tag.slug,
+            affectedEntryCount: affectedEntryIds.length,
+            affectedEntryIds,
+          },
+          context,
+        ),
+        transaction,
+      );
     });
+  }
+
+  private auditEvent(
+    actorId: string,
+    action: string,
+    tagId: string,
+    metadata: Record<string, unknown>,
+    context: AuditRequestContext,
+  ): AuditEventInput {
+    return {
+      actorId,
+      action,
+      targetType: 'tag',
+      targetId: tagId,
+      metadata,
+      ip: context.ip,
+      userAgent: context.userAgent,
+    };
   }
 
   private async findTag(id: string): Promise<Tag | undefined> {

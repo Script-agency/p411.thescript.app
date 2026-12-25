@@ -26,7 +26,7 @@
 - `bodyMd`: Markdown или код;
 - `categoryId`: необязательная категория;
 - `roomId`: пока всегда `NULL`; колонка зарезервирована под комнаты;
-- `language`, `tags` (до 10 тегов, нормализация регистра и пробелов);
+- `language`, `tags` (по умолчанию до 10 тегов и 50 символов; фактические лимиты берутся из настроек платформы `ADM-02`, нормализация регистра и пробелов);
 - `isOfficialTemplate`: пока только чтение, по умолчанию `false`;
 - `status`: `draft`, `published`, `hidden`, `deleted`;
 - `publishedAt`, `deletedAt`, `viewsCount`;

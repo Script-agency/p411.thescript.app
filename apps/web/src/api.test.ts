@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  apiBaseUrl,
   apiRequest,
   clearAccessToken,
+  createCategory,
+  deleteCategory,
+  deleteTag,
+  fetchAdminTags,
+  mergeTags,
   refreshSession,
+  renameTag,
   subscribeToSessionExpired,
+  updateCategory,
   type AuthResponse,
   type AuthUser,
 } from './api';
@@ -94,5 +102,88 @@ describe('apiRequest', () => {
     } finally {
       unsubscribe();
     }
+  });
+});
+
+describe('taxonomy admin endpoints', () => {
+  it('builds the admin tags query with q and limit', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        items: [{ id: 'tag-1', name: 'js', slug: 'js', entriesCount: 3 }],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await fetchAdminTags({ q: ' js ', limit: 200 });
+
+    expect(response.items[0]?.entriesCount).toBe(3);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${apiBaseUrl}/admin/tags?q=js&limit=200`,
+      expect.anything(),
+    );
+  });
+
+  it('creates, updates and deletes categories through the admin API', async () => {
+    const category = {
+      id: 'category-1',
+      parentId: null,
+      name: 'Backend',
+      slug: 'backend',
+      description: null,
+      sortOrder: 1,
+      children: [],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(category))
+      .mockResolvedValueOnce(jsonResponse({ ...category, sortOrder: 2 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: '' });
+
+    await createCategory({ name: 'Backend', parentId: 'parent-1', sortOrder: 1 });
+    await updateCategory('category-1', { parentId: null, description: null, sortOrder: 2 });
+    await deleteCategory('category-1');
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${apiBaseUrl}/admin/categories`);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ name: 'Backend', parentId: 'parent-1', sortOrder: 1 }),
+    });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`${apiBaseUrl}/admin/categories/category-1`);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: 'PATCH',
+      body: JSON.stringify({ parentId: null, description: null, sortOrder: 2 }),
+    });
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(`${apiBaseUrl}/admin/categories/category-1`);
+    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: 'DELETE' });
+  });
+
+  it('renames, merges and deletes tags through the admin API', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ id: 'tag-1', name: 'javascript', slug: 'javascript' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'tag-2', name: 'js', slug: 'js' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: '' });
+
+    await renameTag('tag-1', { name: 'JavaScript', slug: 'javascript' });
+    await mergeTags({ sourceTagId: 'tag-1', targetTagId: 'tag-2' });
+    await deleteTag('tag-1');
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${apiBaseUrl}/admin/tags/tag-1`);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'PATCH',
+      body: JSON.stringify({ name: 'JavaScript', slug: 'javascript' }),
+    });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`${apiBaseUrl}/admin/tags/merge`);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ sourceTagId: 'tag-1', targetTagId: 'tag-2' }),
+    });
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(`${apiBaseUrl}/admin/tags/tag-1`);
+    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: 'DELETE' });
   });
 });

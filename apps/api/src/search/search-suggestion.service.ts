@@ -13,7 +13,11 @@ import {
 } from '../infrastructure/infrastructure.tokens';
 import type { SuggestQueryDto } from './dto/suggest.query';
 import { ENTRY_INDEX_ALIAS } from './entry-index.definition';
-import { POPULAR_QUERIES_KEY, SEARCH_SUGGEST_CACHE_PREFIX } from './search.service';
+import {
+  POPULAR_QUERIES_KEY,
+  SEARCH_SUGGEST_CACHE_PREFIX,
+  SEARCH_SUGGEST_VERSION_KEY,
+} from './search.service';
 
 export type SearchSuggestionType = 'entry' | 'tag' | 'query';
 
@@ -67,7 +71,8 @@ export class SearchSuggestionService {
       return { items: [] };
     }
 
-    const cacheKey = `${SEARCH_SUGGEST_CACHE_PREFIX}${query.limit}:${encodeURIComponent(q)}`;
+    const version = await this.getCacheVersion();
+    const cacheKey = `${SEARCH_SUGGEST_CACHE_PREFIX}v${version}:${query.limit}:${encodeURIComponent(q)}`;
     const cached = await this.redis.get(cacheKey).catch(() => null);
 
     if (cached) {
@@ -85,6 +90,16 @@ export class SearchSuggestionService {
       .catch(() => undefined);
 
     return result;
+  }
+
+  private async getCacheVersion(): Promise<string> {
+    try {
+      const version = await this.redis.get(SEARCH_SUGGEST_VERSION_KEY);
+
+      return version && /^\d+$/.test(version) ? version : '0';
+    } catch {
+      return '0';
+    }
   }
 
   private async buildSuggestions(q: string, limit: number): Promise<SearchSuggestResponse> {

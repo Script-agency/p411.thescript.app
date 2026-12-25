@@ -72,6 +72,8 @@ export function Layout() {
           {authStatus === 'authenticated' && user?.globalRole === 'admin' ? (
             <>
               <NavLink to="/admin/users">Админка</NavLink>
+              <NavLink to="/admin/categories">Категории</NavLink>
+              <NavLink to="/admin/tags">Теги</NavLink>
               <NavLink to="/admin/audit">Аудит</NavLink>
               <NavLink to="/admin/settings">Настройки</NavLink>
             </>
