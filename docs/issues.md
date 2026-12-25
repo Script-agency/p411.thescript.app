@@ -689,7 +689,7 @@ NestJS, Prisma/TypeORM, React + TanStack Query, таблицы с фильтра
 - [x] Добавлены тесты прав и запретов
 - [x] Описаны правила безопасности при работе с ролями
 
-> Реализован `AdminModule` с `/admin/users`, `AuditService` и запись действий в `audit_logs`; блокировка отзывает сессии, последний администратор защищён advisory-блокировкой, UI `/admin/users` и e2e-тесты добавлены. Полный журнал аудита и API `GET /admin/audit` остаются на `AUD-01`. Документация — [Пользователи и роли](../development/admin-users.md), [ADR-0036](../adr/0036-admin-users-and-audit.md).
+> Реализован `AdminModule` с `/admin/users`, `AuditService` и запись действий в `audit_logs`; блокировка отзывает сессии, последний администратор защищён advisory-блокировкой, UI `/admin/users` и e2e-тесты добавлены. Полный журнал аудита и API `GET /admin/audit` реализованы в `AUD-01`. Документация — [Пользователи и роли](../development/admin-users.md), [ADR-0036](../adr/0036-admin-users-and-audit.md).
 
 ---
 
