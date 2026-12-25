@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { QueueProducerService } from '../src/queue/queue-producer.service';
 import {
   DEAD_LETTER_QUEUE,
+  MAIL_QUEUE,
   SYSTEM_JOB_NAMES,
   SYSTEM_QUEUE,
   type DeadLetterJobData,
@@ -53,7 +54,10 @@ async function waitForJobState(
     const job = await queue.getJob(jobId);
 
     if (job && (await job.getState()) === state) {
-      return job;
+      // BullMQ can expose `completed` slightly before persisting returnvalue.
+      if (state !== 'completed' || job.returnvalue !== null) {
+        return job;
+      }
     }
 
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -202,9 +206,14 @@ describe.skipIf(!runRedisTests)('BullMQ queues integration', () => {
 
     expect(snapshot.queue).toBe(SYSTEM_QUEUE);
     expect(snapshot.deadLetterQueue).toBe(DEAD_LETTER_QUEUE);
+    expect(snapshot.mailQueue).toBe(MAIL_QUEUE);
     expect(snapshot.counts).toHaveProperty('waiting');
+    expect(snapshot.mailCounts).toHaveProperty('waiting');
     expect(snapshot.deadLetterCounts).toHaveProperty('waiting');
     expect(snapshot.oldestWaitingAgeMs === null || snapshot.oldestWaitingAgeMs >= 0).toBe(true);
+    expect(snapshot.mailOldestWaitingAgeMs === null || snapshot.mailOldestWaitingAgeMs >= 0).toBe(
+      true,
+    );
   });
 
   it('keeps a queued job after a worker restart', async () => {

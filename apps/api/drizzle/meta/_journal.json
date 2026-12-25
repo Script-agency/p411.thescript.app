@@ -43,6 +43,13 @@
       "when": 1798060731920,
       "tag": "0005_entries_views_count_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798234240419,
+      "tag": "0006_jazzy_gorilla_man",
+      "breakpoints": true
     }
   ]
 }

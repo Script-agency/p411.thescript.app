@@ -17,9 +17,11 @@
 | Узнать правила REST API и OpenAPI | [Соглашения API](development/api-conventions.md) |
 | Запустить и понять фоновые задачи | [Фоновые задачи (BullMQ)](development/queues.md) |
 | Поднять весь стек в Docker | [Docker-развёртывание](operations/docker.md) |
+| Настроить SPF/DKIM/DMARC и доставку писем | [Доставляемость писем](operations/email-deliverability.md) |
 | Понять регистрацию и подтверждение email | [Регистрация и подтверждение email](development/auth.md) |
 | Понять вход, сессии и refresh | [Вход и сессии](development/sessions.md) |
 | Понять восстановление пароля | [Восстановление пароля](development/password-reset.md) |
+| Понять отправку писем, шаблоны и журнал доставки | [Email-сервис и шаблоны](development/email.md) |
 | Настроить профиль и аватар | [Профиль и настройки](development/profile.md) |
 | Понять лимиты и антибрутфорс | [Rate limiting и антибрутфорс](development/rate-limiting.md) |
 | Работать с записями | [Записи базы знаний](development/entries.md) |
@@ -107,9 +109,10 @@ docs/
     0036-admin-users-and-audit.md
     0037-audit-log-api-and-ui.md
     0038-platform-settings.md
-0039-taxonomy-admin-and-sync.md
-0040-entry-lifecycle-and-final-cleanup.md
-0041-entry-markdown-export.md
+    0039-taxonomy-admin-and-sync.md
+    0040-entry-lifecycle-and-final-cleanup.md
+    0041-entry-markdown-export.md
+    0042-email-queue-templates-and-delivery-log.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -119,6 +122,7 @@ docs/
     auth.md                  регистрация, подтверждение email и rate limit
     sessions.md              вход, access/refresh, ротация и logout
     password-reset.md        forgot/reset, TTL, отзыв сессий
+    email.md                 email-провайдер, шаблоны, очередь и журнал доставки
     profile.md               профиль, тема, аватар, смена пароля
     rate-limiting.md         лимиты, логин-брутфорс и captcha-заготовка
     rbac.md                  guard-ы, роли и проверка владения
@@ -131,7 +135,7 @@ docs/
     entry-editor.md          форма записи и безопасный Markdown-предпросмотр
     code-blocks.md           подсветка синтаксиса и копирование кода
     entry-page.md            страница, карточка и просмотры записи
-export.md                экспорт записи в Markdown
+    export.md                экспорт записи в Markdown
     comments.md              комментарии, права и модерация
     filters.md               серверные фильтры выдачи записей
     filter-ui.md             панель фильтров и состояние в URL
@@ -147,6 +151,7 @@ export.md                экспорт записи в Markdown
     schema.md                 ER-диаграмма, словарь данных и миграции
   operations/
     docker.md                 образы, Compose-профиль app и CI registry
+    email-deliverability.md    SPF/DKIM/DMARC, SMTP и мониторинг доставки
   project/
     status.md                статус этапа 0 и известные ограничения
     development-plan.md      план дальнейшей разработки и порядок реализации

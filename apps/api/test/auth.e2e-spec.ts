@@ -106,6 +106,32 @@ describe('Auth registration flow (e2e)', () => {
     expect(sentMessages.at(-1)?.to).toBe(email);
   });
 
+  it('does not roll back registration when the verification email cannot be sent', async () => {
+    const email = uniqueEmail();
+    sentMessages.length = 0;
+    fakeMail.sendVerificationEmail.mockRejectedValueOnce(new Error('SMTP unavailable'));
+
+    const response = await request(app.getHttpServer()).post('/api/v1/auth/register').send({
+      email,
+      password: 'StrongPass123!',
+      displayName: 'Mail Failure',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user).toMatchObject({ email });
+
+    const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    expect(user).toBeDefined();
+    expect(user?.emailVerifiedAt).toBeNull();
+    expect(sentMessages).toHaveLength(0);
+
+    const tokens = await db
+      .select({ id: emailVerificationTokens.id })
+      .from(emailVerificationTokens)
+      .where(eq(emailVerificationTokens.userId, user?.id ?? ''));
+    expect(tokens.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('rejects duplicate email case-insensitively', async () => {
     const email = uniqueEmail();
     await registerUser(email);

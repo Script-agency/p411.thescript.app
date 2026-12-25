@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { insecureWebOrigins } from '../common/security/web-origin-policy';
+
 const booleanString = (defaultValue: 'true' | 'false') =>
   z
     .enum(['true', 'false'])
@@ -40,6 +42,14 @@ const optionalString = z.preprocess(
   z.string().min(1).optional(),
 );
 
+const mailTokenEncryptionKey = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z
+    .string()
+    .min(32, { message: 'MAIL_TOKEN_ENCRYPTION_KEY must be at least 32 characters' })
+    .optional(),
+);
+
 const originList = z
   .string()
   .default('http://localhost:5173')
@@ -53,69 +63,92 @@ const originList = z
     { message: 'WEB_ORIGIN must contain comma-separated valid URLs' },
   );
 
-export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  API_PORT: port.default(3000),
-  WEB_ORIGIN: originList,
-  COOKIE_SECURE: booleanString('true'),
-  TRUST_PROXY: booleanString('false'),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().positive().default(300),
-  AUTH_RATE_LIMIT_REGISTER_PER_HOUR: z.coerce.number().int().positive().default(20),
-  AUTH_RATE_LIMIT_LOGIN_PER_HOUR: z.coerce.number().int().positive().default(30),
-  AUTH_RATE_LIMIT_RESEND_PER_HOUR: z.coerce.number().int().positive().default(5),
-  AUTH_LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(5),
-  AUTH_LOGIN_BASE_BLOCK_SECONDS: z.coerce.number().int().positive().default(60),
-  AUTH_LOGIN_MAX_BLOCK_SECONDS: z.coerce.number().int().positive().default(3600),
-  AUTH_LOGIN_FAILURE_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
-  ENTRY_RESTORE_WINDOW_DAYS: z.coerce.number().int().positive().max(365).default(30),
-  EMAIL_VERIFICATION_TTL_MINUTES: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(24 * 60),
-  AUTH_RATE_LIMIT_PASSWORD_FORGOT_PER_HOUR: z.coerce.number().int().positive().default(5),
-  AUTH_RATE_LIMIT_PASSWORD_RESET_PER_HOUR: z.coerce.number().int().positive().default(20),
-  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
-  JWT_ACCESS_SECRET: z.string().min(32),
-  JWT_ACCESS_TTL_SECONDS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(15 * 60)
-    .default(15 * 60),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
-  ATTACHMENT_URL_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(300),
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    API_PORT: port.default(3000),
+    WEB_ORIGIN: originList,
+    COOKIE_SECURE: booleanString('true'),
+    TRUST_PROXY: booleanString('false'),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().positive().default(300),
+    AUTH_RATE_LIMIT_REGISTER_PER_HOUR: z.coerce.number().int().positive().default(20),
+    AUTH_RATE_LIMIT_LOGIN_PER_HOUR: z.coerce.number().int().positive().default(30),
+    AUTH_RATE_LIMIT_RESEND_PER_HOUR: z.coerce.number().int().positive().default(5),
+    AUTH_LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(5),
+    AUTH_LOGIN_BASE_BLOCK_SECONDS: z.coerce.number().int().positive().default(60),
+    AUTH_LOGIN_MAX_BLOCK_SECONDS: z.coerce.number().int().positive().default(3600),
+    AUTH_LOGIN_FAILURE_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
+    ENTRY_RESTORE_WINDOW_DAYS: z.coerce.number().int().positive().max(365).default(30),
+    EMAIL_VERIFICATION_TTL_MINUTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(24 * 60),
+    AUTH_RATE_LIMIT_PASSWORD_FORGOT_PER_HOUR: z.coerce.number().int().positive().default(5),
+    AUTH_RATE_LIMIT_PASSWORD_RESET_PER_HOUR: z.coerce.number().int().positive().default(20),
+    PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
+    JWT_ACCESS_SECRET: z.string().min(32),
+    JWT_ACCESS_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(15 * 60)
+      .default(15 * 60),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+    ATTACHMENT_URL_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(300),
 
-  DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
-  REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),
-  ELASTICSEARCH_URL: urlWithProtocols(['http:', 'https:'], 'ELASTICSEARCH_URL'),
-  SEARCH_OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
-  ENTRY_PURGE_POLL_INTERVAL_MS: z.coerce.number().int().min(0).max(3_600_000).default(60_000),
+    DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
+    REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),
+    ELASTICSEARCH_URL: urlWithProtocols(['http:', 'https:'], 'ELASTICSEARCH_URL'),
+    SEARCH_OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
+    ENTRY_PURGE_POLL_INTERVAL_MS: z.coerce.number().int().min(0).max(3_600_000).default(60_000),
 
-  S3_ENDPOINT: urlWithProtocols(['http:', 'https:'], 'S3_ENDPOINT'),
-  S3_REGION: z.string().min(1).default('us-east-1'),
-  S3_BUCKET: z.string().min(1),
-  S3_ACCESS_KEY: z.string().min(1),
-  S3_SECRET_KEY: z.string().min(1),
-  S3_FORCE_PATH_STYLE: booleanString('true'),
+    S3_ENDPOINT: urlWithProtocols(['http:', 'https:'], 'S3_ENDPOINT'),
+    S3_REGION: z.string().min(1).default('us-east-1'),
+    S3_BUCKET: z.string().min(1),
+    S3_ACCESS_KEY: z.string().min(1),
+    S3_SECRET_KEY: z.string().min(1),
+    S3_FORCE_PATH_STYLE: booleanString('true'),
 
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: port,
-  SMTP_SECURE: booleanString('false'),
-  SMTP_FROM: z.string().min(1),
+    SMTP_HOST: z.string().min(1),
+    SMTP_PORT: port,
+    SMTP_SECURE: booleanString('false'),
+    SMTP_FROM: z.string().min(1),
+    SMTP_USER: optionalString,
+    SMTP_PASSWORD: optionalString,
+    MAIL_TOKEN_ENCRYPTION_KEY: mailTokenEncryptionKey,
 
-  CLAMAV_HOST: z.string().min(1),
-  CLAMAV_PORT: port,
+    CLAMAV_HOST: z.string().min(1),
+    CLAMAV_PORT: port,
 
-  CAPTCHA_PROVIDER: z.enum(['none', 'hcaptcha', 'yandex']).default('none'),
-  CAPTCHA_SECRET: optionalString,
-  CAPTCHA_VERIFY_URL: optionalUrl,
+    CAPTCHA_PROVIDER: z.enum(['none', 'hcaptcha', 'yandex']).default('none'),
+    CAPTCHA_SECRET: optionalString,
+    CAPTCHA_VERIFY_URL: optionalUrl,
 
-  SENTRY_DSN: optionalUrl,
-  SENTRY_ENVIRONMENT: optionalString,
-  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
-});
+    SENTRY_DSN: optionalUrl,
+    SENTRY_ENVIRONMENT: optionalString,
+    SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+  })
+  .superRefine((env, ctx) => {
+    if ((env.SMTP_USER === undefined) !== (env.SMTP_PASSWORD === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_USER'],
+        message: 'SMTP_USER and SMTP_PASSWORD must be provided together',
+      });
+    }
+
+    if (env.NODE_ENV === 'production' && insecureWebOrigins(env.WEB_ORIGIN).length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEB_ORIGIN'],
+        message: 'WEB_ORIGIN must use HTTPS outside localhost in production',
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

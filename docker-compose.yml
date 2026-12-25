@@ -37,6 +37,9 @@ x-app-environment: &app-environment
   SMTP_PORT: '1025'
   SMTP_SECURE: 'false'
   SMTP_FROM: 'Authority <noreply@authority.local>'
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_TOKEN_ENCRYPTION_KEY: ${MAIL_TOKEN_ENCRYPTION_KEY:-}
   CLAMAV_HOST: clamav
   CLAMAV_PORT: '3310'
   SENTRY_DSN: ${SENTRY_DSN:-}

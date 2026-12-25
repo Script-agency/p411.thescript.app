@@ -7,7 +7,9 @@ import { createBullRootOptions } from './queue.config';
 import {
   DEAD_LETTER_JOB_OPTIONS,
   DEAD_LETTER_QUEUE,
+  DEFAULT_MAIL_JOB_OPTIONS,
   DEFAULT_SYSTEM_JOB_OPTIONS,
+  MAIL_QUEUE,
   SYSTEM_QUEUE,
 } from './queue.constants';
 import { QueueProducerService } from './queue-producer.service';
@@ -22,6 +24,10 @@ import { QueueProducerService } from './queue-producer.service';
     BullModule.registerQueue({
       name: SYSTEM_QUEUE,
       defaultJobOptions: DEFAULT_SYSTEM_JOB_OPTIONS,
+    }),
+    BullModule.registerQueue({
+      name: MAIL_QUEUE,
+      defaultJobOptions: DEFAULT_MAIL_JOB_OPTIONS,
     }),
     BullModule.registerQueue({
       name: DEAD_LETTER_QUEUE,

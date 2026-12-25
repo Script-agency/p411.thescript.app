@@ -1,6 +1,6 @@
 # Модель данных PostgreSQL
 
-Актуально на **23.12.2026**. Схема реализована через Drizzle ORM, миграции лежат в `apps/api/drizzle`.
+Актуально на **26.12.2026**. Схема реализована через Drizzle ORM, миграции лежат в `apps/api/drizzle`.
 
 ## 1. Границы схемы
 
@@ -10,7 +10,7 @@
 - токены подтверждения email и сброса пароля;
 - категории, теги и записи;
 - вложения и комментарии;
-- аудит, настройки и outbox.
+- аудит, настройки, outbox и журнал доставки писем.
 
 Сущности будущих модулей — комнаты, приглашения, ИИ-ключи, ИИ-диалоги, шаблоны, файлы архивов, жалобы, уведомления и аналитика — добавляются отдельными миграциями на своих этапах. Это позволяет не держать в MVP неиспользуемые таблицы.
 
@@ -68,6 +68,7 @@ erDiagram
 | `audit_logs` | `actor_id`, `action`, `target_type`, `target_id`, `metadata`, `ip`, `user_agent` | FK на пользователя с `SET NULL`, индексы actor/target/date |
 | `settings` | `key`, `value`, `updated_by`, `updated_at` | PK по `key`, FK на пользователя с `SET NULL` |
 | `outbox_events` | `event_type`, `aggregate_type`, `aggregate_id`, `payload`, `status`, `attempts`, `available_at`, `processed_at`, `last_error` | Индексы status/available, aggregate, created_at, check неотрицательных попыток |
+| `mail_deliveries` | `type`, `recipient`, `status`, `attempts`, `last_error`, `provider_message_id`, `last_attempt_at`, `sent_at` | Журнал доставки писем; индексы `(status, created_at)`, `recipient`, `type`; токены, ссылки и тела писем не хранятся |
 
 ## 5. Миграции
 
@@ -85,6 +86,7 @@ pnpm --filter @authority/api test:db
 - миграция `0003` добавляет идемпотентный seed семи предустановленных категорий;
 - миграция `0004` добавляет идемпотентность загрузки вложений (`idempotency_key`, `idempotency_request_hash`) и частичный уникальный индекс по записи и ключу;
 - миграция `0005` добавляет индекс `entries_views_count_idx` для сортировки по популярности;
+- миграция `0006` добавляет таблицу `mail_deliveries` и индексы журнала доставки писем;
 - `db:migrate` применяет миграции к базе из `DATABASE_URL`.
 - `test:db` создаёт временную базу, применяет миграции с нуля и проверяет схему.
 

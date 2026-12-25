@@ -1,6 +1,6 @@
 # Локальная инфраструктура
 
-Актуально на **23.12.2026**.
+Актуально на **26.12.2026**.
 
 Документ описывает локальную среду зависимостей, которая поднимается через Docker Compose.
 
@@ -74,6 +74,8 @@
 ### Mailpit
 
 SMTP слушает `1025`, веб-интерфейс — `8025`. Данные почтовых сообщений предназначены только для разработки и не считаются постоянным хранилищем.
+
+API и worker используют Mailpit как SMTP-провайдер в dev: API ставит письмо в очередь `authority-mail`, worker отправляет его через `SMTP_HOST=localhost`, `SMTP_PORT=1025`. Для писем должен быть запущен `pnpm worker:dev`. Аутентификация Mailpit не требуется; `SMTP_USER`/`SMTP_PASSWORD` и `MAIL_TOKEN_ENCRYPTION_KEY` описаны в [Email-сервисе и шаблонах](email.md). Рекомендации для stage/production — в [Доставляемости писем](../operations/email-deliverability.md).
 
 ### ClamAV
 
@@ -159,9 +161,12 @@ ELASTICSEARCH_URL=http://localhost:9200
 S3_ENDPOINT=http://localhost:9000
 SMTP_HOST=localhost
 SMTP_PORT=1025
+SMTP_FROM=Authority <noreply@authority.local>
 CLAMAV_HOST=localhost
 CLAMAV_PORT=3310
 ```
+
+Для реального SMTP-провайдера дополнительно задаются `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`; `MAIL_TOKEN_ENCRYPTION_KEY` опционален. Письма в dev отправляются worker-ом, поэтому без него сообщения остаются в очереди.
 
 При переопределении портов в `.env` нужно синхронно изменить и URL подключения.
 

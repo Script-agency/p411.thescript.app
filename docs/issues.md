@@ -324,12 +324,14 @@ Labels: backend, email, must
 NestJS Mailer, Nodemailer, SMTP-провайдер (Postmark/Unisender/собственный SMTP), Handlebars/React Email, BullMQ, Mailpit в dev.
 
 ## Чеклист
-- [ ] Реализован абстрактный email-сервис
-- [ ] Созданы русскоязычные шаблоны писем
-- [ ] Настроены ретраи и журнал доставки
-- [ ] Добавлена защита от утечки токенов в логи
-- [ ] Настроен Mailpit для локальной разработки
-- [ ] Написаны тесты отправки и ретраев
+- [x] Реализован абстрактный email-сервис
+- [x] Созданы русскоязычные шаблоны писем
+- [x] Настроены ретраи и журнал доставки
+- [x] Добавлена защита от утечки токенов в логи
+- [x] Настроен Mailpit для локальной разработки
+- [x] Написаны тесты отправки и ретраев
+
+> Реализованы `MailProvider`/`SmtpMailProvider`, русские HTML/text-шаблоны подтверждения email, сброса пароля и приглашения в комнату, очередь `authority-mail` с retries/backoff и DLQ, журнал `mail_deliveries` без токенов/ссылок/тел, шифрование токенов в очереди AES-256-GCM, редакция ошибок и HTTPS-ссылки. SPF/DKIM/DMARC и production-SMTP описаны в [Доставляемости писем](../operations/email-deliverability.md). Документация — [Email-сервис и шаблоны](../development/email.md), [ADR-0042](../adr/0042-email-queue-templates-and-delivery-log.md).
 
 ---
 

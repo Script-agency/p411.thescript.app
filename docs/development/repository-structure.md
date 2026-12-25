@@ -1,6 +1,6 @@
 # Структура репозитория
 
-Актуально на **24.12.2026**.
+Актуально на **26.12.2026**.
 
 ## 1. Верхний уровень
 
@@ -51,10 +51,10 @@ apps/api/
 │  │  ├─ captcha/           hCaptcha/Yandex-заготовка
 │  │  ├─ logging/           конфигурация pino
 │  │  ├─ rate-limit/        Redis-лимитер, глобальный guard и Retry-After
-│  │  └─ security/          CSRF, cookie и security-заголовки
+│  │  └─ security/          CSRF, cookie, security-заголовки и политика HTTPS-origin
 │  ├─ health/               health endpoints и indicators
 │  ├─ infrastructure/       клиенты PostgreSQL, Redis, ES, S3 и Drizzle
-│  ├─ mail/                 SMTP-отправка писем подтверждения
+│  ├─ mail/                 провайдер, шаблоны, шифрование токенов, журнал доставки и MailService
 │  ├─ profile/              профиль, тема, аватар и смена пароля
 │  ├─ entries/              записи, жизненный цикл, права, Markdown, идемпотентность и purge
 │  ├─ admin/                пользователи, роли, блокировка и защита администраторов
@@ -68,8 +68,8 @@ apps/api/
 │  ├─ tags/                 теги, автодополнение, rename/merge/delete
 │  ├─ database/             Drizzle-схема данных
 │  ├─ openapi/              загрузка спецификации и Swagger UI
-│  ├─ queue/                BullMQ producer и очереди
-│  ├─ worker/               worker, processor, DLQ, метрики и очистка истёкших записей
+│  ├─ queue/                BullMQ producer и очереди system/mail/dead-letter
+│  ├─ worker/               worker, processor-ы (system, mail, outbox, purge), DLQ, метрики и очистка истёкших записей
 │  ├─ worker.ts             отдельный процесс worker
 │  └─ sentry/               sanitizer событий и breadcrumbs
 ├─ openapi/                 OpenAPI 3.1 YAML-контракт
@@ -243,7 +243,8 @@ docs/
 │  ├─ 0038-platform-settings.md
 │  ├─ 0039-taxonomy-admin-and-sync.md
 │  ├─ 0040-entry-lifecycle-and-final-cleanup.md
-│  └─ 0041-entry-markdown-export.md
+│  ├─ 0041-entry-markdown-export.md
+│  └─ 0042-email-queue-templates-and-delivery-log.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -255,6 +256,7 @@ docs/
 │  ├─ auth.md
 │  ├─ sessions.md
 │  ├─ password-reset.md
+│  ├─ email.md
 │  ├─ profile.md
 │  ├─ rate-limiting.md
 │  ├─ rbac.md
@@ -283,7 +285,8 @@ docs/
 │  ├─ status.md
 │  └─ development-plan.md
 ├─ operations/
-│  └─ docker.md             Docker-образы, Compose app и registry
+│  ├─ docker.md             Docker-образы, Compose app и registry
+│  └─ email-deliverability.md  SPF/DKIM/DMARC, SMTP и мониторинг доставки
 └─ security/
    ├─ security-baseline.md
    ├─ markdown-and-xss.md

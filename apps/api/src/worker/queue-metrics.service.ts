@@ -3,7 +3,7 @@ import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/com
 import type { Queue } from 'bullmq';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
-import { DEAD_LETTER_QUEUE, SYSTEM_QUEUE } from '../queue/queue.constants';
+import { DEAD_LETTER_QUEUE, MAIL_QUEUE, SYSTEM_QUEUE } from '../queue/queue.constants';
 
 type QueueJobCounts = Awaited<ReturnType<Queue['getJobCounts']>>;
 
@@ -11,6 +11,9 @@ export interface QueueMetricsSnapshot {
   timestamp: string;
   queue: string;
   counts: QueueJobCounts;
+  mailQueue: string;
+  mailCounts: QueueJobCounts;
+  mailOldestWaitingAgeMs: number | null;
   deadLetterQueue: string;
   deadLetterCounts: QueueJobCounts;
   oldestWaitingAgeMs: number | null;
@@ -25,6 +28,7 @@ export class QueueMetricsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectQueue(SYSTEM_QUEUE) private readonly systemQueue: Queue,
     @InjectQueue(DEAD_LETTER_QUEUE) private readonly deadLetterQueue: Queue,
+    @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue,
     @InjectPinoLogger(QueueMetricsService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -44,21 +48,30 @@ export class QueueMetricsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getSnapshot(): Promise<QueueMetricsSnapshot> {
-    const [counts, deadLetterCounts, waiting] = await Promise.all([
+    const [counts, mailCounts, deadLetterCounts, waiting, mailWaiting] = await Promise.all([
       this.systemQueue.getJobCounts(),
+      this.mailQueue.getJobCounts(),
       this.deadLetterQueue.getJobCounts(),
       this.systemQueue.getWaiting(0, 0),
+      this.mailQueue.getWaiting(0, 0),
     ]);
 
     const oldestWaiting = waiting[0];
     const oldestWaitingAgeMs = oldestWaiting
       ? Math.max(0, Date.now() - oldestWaiting.timestamp)
       : null;
+    const oldestMailWaiting = mailWaiting[0];
+    const mailOldestWaitingAgeMs = oldestMailWaiting
+      ? Math.max(0, Date.now() - oldestMailWaiting.timestamp)
+      : null;
 
     return {
       timestamp: new Date().toISOString(),
       queue: SYSTEM_QUEUE,
       counts,
+      mailQueue: MAIL_QUEUE,
+      mailCounts,
+      mailOldestWaitingAgeMs,
       deadLetterQueue: DEAD_LETTER_QUEUE,
       deadLetterCounts,
       oldestWaitingAgeMs,

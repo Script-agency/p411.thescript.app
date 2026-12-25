@@ -17,6 +17,7 @@ const expectedTables = [
   'email_verification_tokens',
   'entries',
   'entry_tags',
+  'mail_deliveries',
   'outbox_events',
   'password_reset_tokens',
   'refresh_sessions',
@@ -94,8 +95,27 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
         'entries_author_idempotency_key_unique',
         'outbox_events_status_available_idx',
         'entry_tags_entry_id_tag_id_pk',
+        'mail_deliveries_status_created_at_idx',
+        'mail_deliveries_recipient_idx',
+        'mail_deliveries_type_idx',
       ]),
     );
+  });
+
+  it('creates mail delivery journal rows with safe defaults', async () => {
+    const result = await testClient.query<{
+      id: string;
+      status: string;
+      attempts: number;
+    }>(
+      `INSERT INTO mail_deliveries (type, recipient)
+       VALUES ($1, $2)
+       RETURNING id, status, attempts`,
+      ['email_verification', 'journal@test.example'],
+    );
+
+    expect(result.rows[0]).toMatchObject({ status: 'queued', attempts: 0 });
+    expect(result.rows[0]?.id).toBeDefined();
   });
 
   it('seeds default categories idempotently', async () => {

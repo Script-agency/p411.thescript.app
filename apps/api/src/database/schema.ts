@@ -17,6 +17,8 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
+import type { MailDeliveryStatus } from '../mail/mail.types';
+
 export const userRoleEnum = pgEnum('user_role', ['user', 'admin']);
 export const userStatusEnum = pgEnum('user_status', ['active', 'blocked']);
 
@@ -335,6 +337,31 @@ export const outboxEvents = pgTable(
   ],
 );
 
+export const mailDeliveries = pgTable(
+  'mail_deliveries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    type: varchar('type', { length: 64 }).notNull(),
+    recipient: varchar('recipient', { length: 320 }).notNull(),
+    status: varchar('status', { length: 16 })
+      .$type<MailDeliveryStatus>()
+      .notNull()
+      .default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    providerMessageId: varchar('provider_message_id', { length: 255 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('mail_deliveries_status_created_at_idx').on(table.status, table.createdAt),
+    index('mail_deliveries_recipient_idx').on(table.recipient),
+    index('mail_deliveries_type_idx').on(table.type),
+  ],
+);
+
 export const databaseSchema = {
   users,
   refreshSessions,
@@ -349,6 +376,7 @@ export const databaseSchema = {
   auditLogs,
   settings,
   outboxEvents,
+  mailDeliveries,
 };
 
 export type DatabaseSchema = typeof databaseSchema;
@@ -361,3 +389,4 @@ export type Entry = typeof entries.$inferSelect;
 export type NewEntry = typeof entries.$inferInsert;
 export type Tag = typeof tags.$inferSelect;
 export type Category = typeof categories.$inferSelect;
+export type MailDelivery = typeof mailDeliveries.$inferSelect;

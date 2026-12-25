@@ -75,6 +75,72 @@ describe('validateEnv', () => {
     ).toThrow(/WEB_ORIGIN/);
   });
 
+  it('rejects SMTP_USER without SMTP_PASSWORD and vice versa', () => {
+    expect(() => validateEnv({ ...validEnv(), SMTP_USER: 'mailer' })).toThrow(/SMTP_USER/);
+    expect(() => validateEnv({ ...validEnv(), SMTP_PASSWORD: 'secret' })).toThrow(/SMTP_USER/);
+    expect(() =>
+      validateEnv({ ...validEnv(), SMTP_USER: 'mailer', SMTP_PASSWORD: 'secret' }),
+    ).not.toThrow();
+    expect(() => validateEnv({ ...validEnv(), SMTP_USER: '', SMTP_PASSWORD: '' })).not.toThrow();
+  });
+
+  it('validates MAIL_TOKEN_ENCRYPTION_KEY length and treats empty as unset', () => {
+    expect(
+      validateEnv({ ...validEnv(), MAIL_TOKEN_ENCRYPTION_KEY: '' }).MAIL_TOKEN_ENCRYPTION_KEY,
+    ).toBeUndefined();
+    expect(
+      validateEnv({ ...validEnv(), MAIL_TOKEN_ENCRYPTION_KEY: 'x'.repeat(32) })
+        .MAIL_TOKEN_ENCRYPTION_KEY,
+    ).toHaveLength(32);
+    expect(() => validateEnv({ ...validEnv(), MAIL_TOKEN_ENCRYPTION_KEY: 'too-short' })).toThrow(
+      /MAIL_TOKEN_ENCRYPTION_KEY/,
+    );
+  });
+
+  it('requires HTTPS WEB_ORIGIN outside localhost in production', () => {
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'http://authority.example',
+      }),
+    ).toThrow(/WEB_ORIGIN/);
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://authority.example,http://another.example',
+      }),
+    ).toThrow(/WEB_ORIGIN/);
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://authority.example',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'http://localhost:8080,http://127.0.0.1:8080,http://[::1]:8080',
+      }),
+    ).not.toThrow();
+  });
+
+  it('allows plain HTTP WEB_ORIGIN outside production', () => {
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'development',
+        WEB_ORIGIN: 'http://authority.example',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({ ...validEnv(), NODE_ENV: 'test', WEB_ORIGIN: 'http://authority.example' }),
+    ).not.toThrow();
+  });
+
   it('defaults and bounds ENTRY_PURGE_POLL_INTERVAL_MS', () => {
     expect(validateEnv(validEnv()).ENTRY_PURGE_POLL_INTERVAL_MS).toBe(60_000);
     expect(
