@@ -21,6 +21,7 @@
 ├─ .husky/                  Git-хуки
 ├─ .vscode/                 настройки и рекомендации VS Code
 ├─ package.json             корневые скрипты и инструменты
+├─ scripts/                 Playwright UX-аудит (`pnpm ux:audit`)
 ├─ pnpm-workspace.yaml      список workspace-пакетов
 ├─ pnpm-lock.yaml           зафиксированные версии зависимостей
 ├─ tsconfig.base.json       общие настройки TypeScript
@@ -137,7 +138,7 @@ apps/web/
 │  ├─ App.tsx               маршруты SPA
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
-│  ├─ components/           Layout и форма повторной отправки
+│  ├─ components/           Layout с skip-link/мобильной навигацией и форма повторной отправки
 │  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, запись, админ-страницы и настройки
 │  ├─ entries/              статусы, карточка, автор, фильтры, вложения, экспорт Markdown, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
 │  ├─ search/               глобальный поиск, подсказки, debounce, карточка результата и URL-состояние
@@ -257,6 +258,7 @@ docs/
 │  ├─ sessions.md
 │  ├─ password-reset.md
 │  ├─ email.md
+│  ├─ ui.md
 │  ├─ profile.md
 │  ├─ rate-limiting.md
 │  ├─ rbac.md

@@ -134,6 +134,7 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 | `pnpm --filter @authority/api db:generate` | Сгенерировать миграцию по схеме |
 | `pnpm --filter @authority/api test:db` | Проверить миграции на чистой БД |
 | `pnpm openapi:validate` | Проверить OpenAPI-спецификацию |
+| `pnpm ux:audit` | Проверить viewport, меню и skip-link в браузерах (Playwright) |
 | `pnpm worker:dev` | Запустить worker в watch-режиме |
 | `pnpm worker:start` | Запустить собранный worker |
 | `pnpm test:queues` | Проверить очереди, retry, DLQ и рестарт worker |
@@ -145,6 +146,8 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 | `pnpm stage:down` | Остановить стек с Caddy |
 | `pnpm --filter @authority/api start` | Запуск собранного API |
 | `pnpm --filter @authority/web preview` | Предпросмотр собранного SPA |
+
+Для `pnpm ux:audit` нужен `playwright-core` и установленные браузеры; в офлайн-окружении путь передаётся через `PLAYWRIGHT_CORE_PATH`. Подробности и матрица браузеров — в [ui.md](ui.md).
 
 ## 6. Проверка после установки
 

@@ -15,6 +15,7 @@
 | Понять конфигурацию, ошибки, логи и health API | [Backend foundation](development/backend.md) |
 | Посмотреть таблицы, связи и миграции БД | [Модель данных](database/schema.md) |
 | Узнать правила REST API и OpenAPI | [Соглашения API](development/api-conventions.md) |
+| Понять UI, layout, темы, состояния и доступность | [Интерфейс](development/ui.md) |
 | Запустить и понять фоновые задачи | [Фоновые задачи (BullMQ)](development/queues.md) |
 | Поднять весь стек в Docker | [Docker-развёртывание](operations/docker.md) |
 | Настроить SPF/DKIM/DMARC и доставку писем | [Доставляемость писем](operations/email-deliverability.md) |
@@ -123,6 +124,7 @@ docs/
     sessions.md              вход, access/refresh, ротация и logout
     password-reset.md        forgot/reset, TTL, отзыв сессий
     email.md                 email-провайдер, шаблоны, очередь и журнал доставки
+    ui.md                    layout, навигация, темы, состояния и доступность
     profile.md               профиль, тема, аватар, смена пароля
     rate-limiting.md         лимиты, логин-брутфорс и captcha-заготовка
     rbac.md                  guard-ы, роли и проверка владения

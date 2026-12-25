@@ -54,6 +54,7 @@ pnpm infra:down
 pnpm infra:logs
 pnpm infra:reset
 pnpm openapi:validate
+pnpm ux:audit
 pnpm worker:dev
 pnpm test:queues
 pnpm stack:up

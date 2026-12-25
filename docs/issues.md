@@ -331,7 +331,7 @@ NestJS Mailer, Nodemailer, SMTP-провайдер (Postmark/Unisender/собс�
 - [x] Настроен Mailpit для локальной разработки
 - [x] Написаны тесты отправки и ретраев
 
-> Реализованы `MailProvider`/`SmtpMailProvider`, русские HTML/text-шаблоны подтверждения email, сброса пароля и приглашения в комнату, очередь `authority-mail` с retries/backoff и DLQ, журнал `mail_deliveries` без токенов/ссылок/тел, шифрование токенов в очереди AES-256-GCM, редакция ошибок и HTTPS-ссылки. SPF/DKIM/DMARC и production-SMTP описаны в [Доставляемости писем](../operations/email-deliverability.md). Документация — [Email-сервис и шаблоны](../development/email.md), [ADR-0042](../adr/0042-email-queue-templates-and-delivery-log.md).
+> Реализованы `MailProvider`/`SmtpMailProvider`, русские HTML/text-шаблоны подтверждения email, сброса пароля и приглашения в комнату, очередь `authority-mail` с retries/backoff и DLQ, журнал `mail_deliveries` без токенов/ссылок/тел, шифрование токенов в очереди AES-256-GCM, редакция ошибок и HTTPS-ссылки. SPF/DKIM/DMARC и production-SMTP описаны в [Доставляемости писем](operations/email-deliverability.md). Документация — [Email-сервис и шаблоны](development/email.md), [ADR-0042](adr/0042-email-queue-templates-and-delivery-log.md).
 
 ---
 
@@ -691,7 +691,7 @@ NestJS, Prisma/TypeORM, React + TanStack Query, таблицы с фильтра
 - [x] Добавлены тесты прав и запретов
 - [x] Описаны правила безопасности при работе с ролями
 
-> Реализован `AdminModule` с `/admin/users`, `AuditService` и запись действий в `audit_logs`; блокировка отзывает сессии, последний администратор защищён advisory-блокировкой, UI `/admin/users` и e2e-тесты добавлены. Полный журнал аудита и API `GET /admin/audit` реализованы в `AUD-01`. Документация — [Пользователи и роли](../development/admin-users.md), [ADR-0036](../adr/0036-admin-users-and-audit.md).
+> Реализован `AdminModule` с `/admin/users`, `AuditService` и запись действий в `audit_logs`; блокировка отзывает сессии, последний администратор защищён advisory-блокировкой, UI `/admin/users` и e2e-тесты добавлены. Полный журнал аудита и API `GET /admin/audit` реализованы в `AUD-01`. Документация — [Пользователи и роли](development/admin-users.md), [ADR-0036](adr/0036-admin-users-and-audit.md).
 
 ---
 
@@ -724,7 +724,7 @@ PostgreSQL JSONB, NestJS Config/настройки-сервис, Zod-схемы,
 - [x] Изменения логируются в аудит
 - [x] Добавлены тесты применения настроек
 
-> Реализованы `SettingsModule`, Zod-схема `platform`-настроек, идемпотентный seed при старте с переносом legacy `file_policy`, `GET/PATCH /admin/settings`, Redis-кеш с инвалидацией и аудит `settings.updated`. Настройки применяются в файлах, записях, тегах и паролях; лимиты комнат сохранены для этапа комнат. Документация — [Настройки платформы](../development/settings.md), [ADR-0038](../adr/0038-platform-settings.md).
+> Реализованы `SettingsModule`, Zod-схема `platform`-настроек, идемпотентный seed при старте с переносом legacy `file_policy`, `GET/PATCH /admin/settings`, Redis-кеш с инвалидацией и аудит `settings.updated`. Настройки применяются в файлах, записях, тегах и паролях; лимиты комнат сохранены для этапа комнат. Документация — [Настройки платформы](development/settings.md), [ADR-0038](adr/0038-platform-settings.md).
 
 ---
 
@@ -756,7 +756,7 @@ NestJS, Prisma/TypeORM, React-компонент дерева (dnd-kit или а
 - [x] Изменения публикуют события индексации
 - [x] Добавлены тесты API и прав доступа
 
-> Реализованы страницы `/admin/categories` и `/admin/tags`, административный `GET /admin/tags` с `entriesCount`, аудит `category.*`/`tag.*`, события `category.*` в outbox, переиндексация записей категории и потомков и версионируемая инвалидация кеша поисковых подсказок. Удаление используемого тега предупреждается в UI и сопровождается предложением объединения; API сохраняет отвязку тега. Документация — [Категории и теги](../development/taxonomy.md), [ADR-0039](../adr/0039-taxonomy-admin-and-sync.md).
+> Реализованы страницы `/admin/categories` и `/admin/tags`, административный `GET /admin/tags` с `entriesCount`, аудит `category.*`/`tag.*`, события `category.*` в outbox, переиндексация записей категории и потомков и версионируемая инвалидация кеша поисковых подсказок. Удаление используемого тега предупреждается в UI и сопровождается предложением объединения; API сохраняет отвязку тега. Документация — [Категории и теги](development/taxonomy.md), [ADR-0039](adr/0039-taxonomy-admin-and-sync.md).
 
 ---
 
@@ -987,7 +987,7 @@ NestJS policy/guards, Prisma/TypeORM, outbox-таблица, Supertest, Playwrig
 - [x] Добавлены тесты прав и IDOR
 - [x] Изменения покрыты аудитом
 
-> Реализованы `unpublish`/`hide`/`unhide`, IDOR-ответы `404` для недоступных записей, аудит и outbox переходов, фоновая очистка истёкших записей worker-ом с удалением S3-объектов и viewer-привязанные подписанные ссылки вложений. Документация — [Записи](../development/entries.md), [ADR-0040](../adr/0040-entry-lifecycle-and-final-cleanup.md).
+> Реализованы `unpublish`/`hide`/`unhide`, IDOR-ответы `404` для недоступных записей, аудит и outbox переходов, фоновая очистка истёкших записей worker-ом с удалением S3-объектов и viewer-привязанные подписанные ссылки вложений. Документация — [Записи](development/entries.md), [ADR-0040](adr/0040-entry-lifecycle-and-final-cleanup.md).
 
 ---
 
@@ -1019,7 +1019,7 @@ NestJS StreamableFile, S3 GetObject, markdown-сборка, Content-Disposition,
 - [x] Добавлены кнопки экспорта в UI
 - [x] Добавлены тесты экспорта и прав
 
-> Реализованы `GET /entries/{id}/export/markdown` (UTF-8, безопасные `filename`/`filename*`, доступ по `canViewEntry`) и кнопка «Скачать Markdown» на странице записи. Оригиналы вложений уже выдаются через viewer-привязанные подписанные ссылки и покрыты тестами. Экспорт архива проекта и вложений одним архивом остаётся за `RM-07` (тип `project` и архивы проекта). Документация — [Экспорт записи](../development/export.md), [ADR-0041](../adr/0041-entry-markdown-export.md).
+> Реализованы `GET /entries/{id}/export/markdown` (UTF-8, безопасные `filename`/`filename*`, доступ по `canViewEntry`) и кнопка «Скачать Markdown» на странице записи. Оригиналы вложений уже выдаются через viewer-привязанные подписанные ссылки и покрыты тестами. Экспорт архива проекта и вложений одним архивом остаётся за `RM-07` (тип `project` и архивы проекта). Документация — [Экспорт записи](development/export.md), [ADR-0041](adr/0041-entry-markdown-export.md).
 
 ---
 
@@ -1370,13 +1370,15 @@ Labels: frontend, design, must
 React Router layouts, CSS Grid/Flexbox, Tailwind или CSS Modules + токены, Radix Dialog/Sheet, Playwright для viewport-тестов.
 
 ## Чеклист
-- [ ] Реализован общий layout и навигация
-- [ ] Реализовано мобильное меню
-- [ ] Проверено отсутствие горизонтальной прокрутки на 1280/768
-- [ ] Реализовано чтение на смартфоне 360–430 px
-- [ ] Настроены skip-link и landmarks
-- [ ] Проверены целевые браузеры
-- [ ] Добавлены viewport-тесты Playwright
+- [x] Реализован общий layout и навигация
+- [x] Реализовано мобильное меню
+- [x] Проверено отсутствие горизонтальной прокрутки на 1280/768
+- [x] Реализовано чтение на смартфоне 360–430 px
+- [x] Настроены skip-link и landmarks
+- [x] Проверены целевые браузеры
+- [x] Добавлены viewport-тесты Playwright
+
+> Реализованы skip-link, landmarks, мобильное меню (`button.menu-toggle` + `#primary-navigation`) с Escape/возвратом фокуса и закрытием при переходе, активные разделы, адаптивность 1280/768/360–430 px, внутренняя прокрутка таблиц/кода и `title` для длинных имён вложений. Добавлен Playwright-аудит `pnpm ux:audit` (`scripts/ux-audit.mjs`): прогон 1280/768/390 в Chromium, Chrome, Edge, Firefox и WebKit — 175 проверок, 0 ошибок; 360/430 и авторизованные/админские страницы проверены в Chromium. Проверены установленные версии Chrome 159, Edge 159, Firefox 155, WebKit 26.6 и Chromium Playwright 153; две последние версии каждого браузера и Safari на Windows в офлайн-окружении недоступны — это зафиксировано в [ui.md](development/ui.md). Документация — [Интерфейс](development/ui.md).
 
 ---
 
@@ -2029,7 +2031,7 @@ NestJS Interceptor/декоратор `@Audit`, PostgreSQL, фоновый се�
 - [x] Настроено хранение 12 месяцев
 - [x] Добавлены тесты записи и доступа
 
-> Реализованы `GET /admin/audit` с фильтрами по актору, действию, объекту и датам, UI `/admin/audit` и события входа/выхода, неудачного входа и модерации. Политика хранения — не менее 12 месяцев; фоновая очистка отложена по согласованию, записи хранятся дольше. Документация — [Журнал аудита](../development/audit.md), [ADR-0037](../adr/0037-audit-log-api-and-ui.md). Задача выполнена досрочно в рамках этапа A.
+> Реализованы `GET /admin/audit` с фильтрами по актору, действию, объекту и датам, UI `/admin/audit` и события входа/выхода, неудачного входа и модерации. Политика хранения — не менее 12 месяцев; фоновая очистка отложена по согласованию, записи хранятся дольше. Документация — [Журнал аудита](development/audit.md), [ADR-0037](adr/0037-audit-log-api-and-ui.md). Задача выполнена досрочно в рамках этапа A.
 
 ---
 

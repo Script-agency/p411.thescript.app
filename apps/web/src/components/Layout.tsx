@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { APP_NAME } from '@authority/shared';
@@ -9,11 +9,213 @@ import { GlobalSearch } from '../search/GlobalSearch';
 
 type ApiState = 'checking' | 'online' | 'offline';
 
-export function Layout() {
+const API_STATUS_LABELS: Record<ApiState, string> = {
+  checking: 'проверяем подключение',
+  online: 'API доступен',
+  offline: 'API недоступен',
+};
+
+function MenuToggleIcon({ open }: { open: boolean }) {
+  return (
+    <svg
+      className="menu-toggle-icon"
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {open ? (
+        <path
+          d="M6 6l12 12M18 6L6 18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ) : (
+        <path
+          d="M4 7h16M4 12h16M4 17h16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+function Topbar({ apiState }: { apiState: ApiState }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, status: authStatus, logout, logoutAll } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia('(min-width: 901px)');
+
+    function handleViewportChange(event: MediaQueryListEvent): void {
+      if (event.matches) {
+        setMenuOpen(false);
+      }
+    }
+
+    desktopQuery.addEventListener('change', handleViewportChange);
+
+    return () => desktopQuery.removeEventListener('change', handleViewportChange);
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key !== 'Escape') {
+        return;
+      }
+
+      event.preventDefault();
+      setMenuOpen(false);
+      toggleRef.current?.focus();
+    }
+
+    function handlePointerDown(event: PointerEvent): void {
+      const target = event.target;
+
+      if (target instanceof Node && headerRef.current && !headerRef.current.contains(target)) {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [menuOpen]);
+
+  async function handleLogout(allDevices: boolean): Promise<void> {
+    try {
+      if (allDevices) {
+        await logoutAll();
+      } else {
+        await logout();
+      }
+
+      navigate('/');
+    } catch {
+      // The session state stays unchanged if the server cannot revoke it.
+    }
+  }
+
+  function handleNavClick(event: ReactMouseEvent<HTMLElement>): void {
+    const target = event.target;
+
+    if (target instanceof Element && target.closest('a, button')) {
+      setMenuOpen(false);
+    }
+  }
+
+  return (
+    <header className="topbar" ref={headerRef} onSubmitCapture={() => setMenuOpen(false)}>
+      <Link
+        className="brand"
+        to="/"
+        aria-label={`${APP_NAME} — на главную`}
+        tabIndex={0}
+        onClick={() => setMenuOpen(false)}
+      >
+        <span className="brand-mark">A</span>
+        <span>{APP_NAME}</span>
+      </Link>
+
+      <button
+        ref={toggleRef}
+        className="menu-toggle"
+        type="button"
+        aria-expanded={menuOpen}
+        aria-controls="primary-navigation"
+        aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
+        onClick={() => setMenuOpen((value) => !value)}
+      >
+        <MenuToggleIcon open={menuOpen} />
+      </button>
+
+      <GlobalSearch key={location.pathname === '/search' ? location.search : 'global-search'} />
+
+      <nav
+        id="primary-navigation"
+        aria-label="Основная навигация"
+        className={`nav${menuOpen ? ' nav--open' : ''}`}
+        onClick={handleNavClick}
+      >
+        <NavLink to="/entries" end tabIndex={0}>
+          Записи
+        </NavLink>
+        {authStatus === 'authenticated' && user?.globalRole === 'admin' ? (
+          <>
+            <NavLink to="/admin/users" tabIndex={0}>
+              Админка
+            </NavLink>
+            <NavLink to="/admin/categories" tabIndex={0}>
+              Категории
+            </NavLink>
+            <NavLink to="/admin/tags" tabIndex={0}>
+              Теги
+            </NavLink>
+            <NavLink to="/admin/audit" tabIndex={0}>
+              Аудит
+            </NavLink>
+            <NavLink to="/admin/settings" tabIndex={0}>
+              Настройки
+            </NavLink>
+          </>
+        ) : null}
+        {authStatus === 'authenticated' && user ? (
+          <>
+            <NavLink className="nav-user" to="/me" end tabIndex={0}>
+              {user.displayName}
+            </NavLink>
+            <NavLink to="/me/entries" tabIndex={0}>
+              Мои записи
+            </NavLink>
+            <button className="nav-button" type="button" onClick={() => void handleLogout(false)}>
+              Выйти
+            </button>
+            <button className="nav-button" type="button" onClick={() => void handleLogout(true)}>
+              Выйти везде
+            </button>
+          </>
+        ) : null}
+        {authStatus === 'anonymous' ? (
+          <NavLink to="/login" tabIndex={0}>
+            Вход
+          </NavLink>
+        ) : null}
+        {authStatus !== 'authenticated' ? (
+          <NavLink to="/register" tabIndex={0}>
+            Регистрация
+          </NavLink>
+        ) : null}
+        <span className={`status status--${apiState}`} role="status" aria-live="polite">
+          <span className="status-dot" aria-hidden="true" />
+          {API_STATUS_LABELS[apiState]}
+        </span>
+      </nav>
+    </header>
+  );
+}
+
+export function Layout() {
+  const location = useLocation();
   const [apiState, setApiState] = useState<ApiState>('checking');
+  const locationKey = `${location.pathname}${location.search}${location.hash}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,71 +239,15 @@ export function Layout() {
     return () => controller.abort();
   }, []);
 
-  const apiStatusLabel = {
-    checking: 'проверяем подключение',
-    online: 'API доступен',
-    offline: 'API недоступен',
-  }[apiState];
-
-  async function handleLogout(allDevices: boolean): Promise<void> {
-    try {
-      if (allDevices) {
-        await logoutAll();
-      } else {
-        await logout();
-      }
-
-      navigate('/');
-    } catch {
-      // The session state stays unchanged if the server cannot revoke it.
-    }
-  }
-
   return (
     <div className="page">
-      <header className="topbar">
-        <Link className="brand" to="/" aria-label={`${APP_NAME} — на главную`}>
-          <span className="brand-mark">A</span>
-          <span>{APP_NAME}</span>
-        </Link>
-        <GlobalSearch key={location.pathname === '/search' ? location.search : 'global-search'} />
-        <nav className="nav" aria-label="Основная навигация">
-          <NavLink to="/entries" end>
-            Записи
-          </NavLink>
-          {authStatus === 'authenticated' && user?.globalRole === 'admin' ? (
-            <>
-              <NavLink to="/admin/users">Админка</NavLink>
-              <NavLink to="/admin/categories">Категории</NavLink>
-              <NavLink to="/admin/tags">Теги</NavLink>
-              <NavLink to="/admin/audit">Аудит</NavLink>
-              <NavLink to="/admin/settings">Настройки</NavLink>
-            </>
-          ) : null}
-          {authStatus === 'authenticated' && user ? (
-            <>
-              <NavLink className="nav-user" to="/me" end>
-                {user.displayName}
-              </NavLink>
-              <NavLink to="/me/entries">Мои записи</NavLink>
-              <button className="nav-button" type="button" onClick={() => void handleLogout(false)}>
-                Выйти
-              </button>
-              <button className="nav-button" type="button" onClick={() => void handleLogout(true)}>
-                Выйти везде
-              </button>
-            </>
-          ) : null}
-          {authStatus === 'anonymous' ? <NavLink to="/login">Вход</NavLink> : null}
-          {authStatus !== 'authenticated' ? <NavLink to="/register">Регистрация</NavLink> : null}
-          <span className={`status status--${apiState}`}>
-            <span className="status-dot" />
-            {apiStatusLabel}
-          </span>
-        </nav>
-      </header>
+      <a className="skip-link" href="#main-content" tabIndex={0}>
+        Перейти к основному содержимому
+      </a>
 
-      <main>
+      <Topbar key={locationKey} apiState={apiState} />
+
+      <main id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
 

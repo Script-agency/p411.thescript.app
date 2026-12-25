@@ -16,6 +16,7 @@
     "typecheck": "pnpm --filter @authority/shared build && pnpm -r --if-present typecheck",
     "test": "pnpm --filter @authority/shared build && pnpm -r --if-present test",
     "openapi:validate": "pnpm --filter @authority/api openapi:validate",
+    "ux:audit": "node scripts/ux-audit.mjs",
     "worker:dev": "pnpm --filter @authority/api worker:dev",
     "worker:start": "pnpm --filter @authority/api worker:start",
     "test:queues": "pnpm --filter @authority/api test:queues",

@@ -179,7 +179,7 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
           </p>
           {uploading ? (
             <div className="attachment-upload-state" aria-live="polite">
-              <span>
+              <span title={currentFileName ?? undefined}>
                 Загружаем {currentFileName ?? 'файл'}… {progress}%
               </span>
               <progress max={100} value={progress} />
@@ -211,7 +211,9 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
               key={attachment.id}
             >
               <div className="attachment-item-main">
-                <span className="attachment-name">{attachment.fileName}</span>
+                <span className="attachment-name" title={attachment.fileName}>
+                  {attachment.fileName}
+                </span>
                 <span className="muted">
                   {formatFileSize(attachment.sizeBytes)} · {ATTACHMENT_KIND_LABELS[attachment.kind]}
                 </span>
