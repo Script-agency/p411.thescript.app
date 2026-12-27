@@ -95,7 +95,7 @@ class ClientsLifecycleService implements OnApplicationShutdown {
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
           connectTimeout: 2000,
-          retryStrategy: () => null,
+          retryStrategy: (attempt) => Math.min(attempt * 200, 5000),
         });
 
         const logger = new Logger('RedisClient');

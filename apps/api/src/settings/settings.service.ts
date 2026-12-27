@@ -10,6 +10,7 @@ import { AuditService, type AuditRequestContext } from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
 import type { Env } from '../config/env.schema';
 import { settings } from '../database/schema';
+import { ensureRedisConnected } from '../common/redis/redis-connection';
 import type { FilePolicy } from '../files/file-policy';
 import { DRIZZLE, REDIS_CLIENT } from '../infrastructure/infrastructure.tokens';
 import {
@@ -286,9 +287,7 @@ export class SettingsService implements OnModuleInit {
   }
 
   private async connectRedis(): Promise<void> {
-    if (this.redis.status === 'wait' || this.redis.status === 'end') {
-      await this.redis.connect();
-    }
+    await ensureRedisConnected(this.redis);
   }
 
   private async readCache(cacheKey: string): Promise<PlatformSettings | null> {
