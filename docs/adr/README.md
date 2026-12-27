@@ -51,6 +51,7 @@ ADR фиксируют значимые технические решения, �
 | [ADR-0043](0043-theme-tokens-and-prepaint.md) | Темы и дизайн-токены: CSS-переменные, localStorage и pre-paint | Принято | 26.12.2026 |
 | [ADR-0044](0044-screen-states-errors-and-accessible-confirm.md) | Состояния экранов, единые ошибки и доступное подтверждение действий | Принято | 27.12.2026 |
 | [ADR-0045](0045-e2e-playwright-with-cdp-fallback.md) | E2E-инфраструктура: Playwright API с CDP fallback и фикстурами через API/Mailpit/seed | Принято | 27.12.2026 |
+| [ADR-0046](0046-pg-trgm-entry-list-search.md) | GIN-индексы pg_trgm для быстрого `q` в списке записей | Принято | 27.12.2026 |
 
 ## Формат нового ADR
 

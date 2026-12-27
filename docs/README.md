@@ -12,6 +12,7 @@
 | Найти ближайшие задачи | [Декомпозиция задач](issues.md) |
 | Запустить проект локально | [Быстрый старт](development/getting-started.md) |
 | Прогнать E2E-сценарии MVP | [E2E-тесты](development/e2e.md) |
+| Провести нагрузочное тестирование | [Нагрузочное тестирование](development/performance.md) |
 | Поднять PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV | [Локальная инфраструктура](development/infrastructure.md) |
 | Понять конфигурацию, ошибки, логи и health API | [Backend foundation](development/backend.md) |
 | Посмотреть таблицы, связи и миграции БД | [Модель данных](database/schema.md) |
@@ -118,6 +119,7 @@ docs/
     0043-theme-tokens-and-prepaint.md
     0044-screen-states-errors-and-accessible-confirm.md
     0045-e2e-playwright-with-cdp-fallback.md
+    0046-pg-trgm-entry-list-search.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -152,6 +154,7 @@ docs/
     search-ui.md             страница поиска, шапка и клавиатурная навигация
     attachments-ui.md        загрузка, список и скачивание вложений
     e2e.md                   сквозные E2E-сценарии MVP, фикстуры, CI и отчёты
+    performance.md           генератор данных, k6-сценарии и нагрузочный прогон
     repository-structure.md  назначение каталогов и пакетов
     conventions.md           правила кода, веток и коммитов
   database/
@@ -169,6 +172,7 @@ docs/
     vulnerability-management.md  проверки CI и процесс устранения уязвимостей
   reports/
     QA-01-e2e-report.md      отчёт прогона E2E-тестов MVP
+    PERF-01-load-report.md   отчёт нагрузочного тестирования MVP
 ```
 
 ## Порядок чтения для нового разработчика

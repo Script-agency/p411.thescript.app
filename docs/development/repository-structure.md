@@ -21,7 +21,7 @@
 ├─ .husky/                  Git-хуки
 ├─ .vscode/                 настройки и рекомендации VS Code
 ├─ package.json             корневые скрипты и инструменты
-├─ scripts/                 Playwright-аудиты UX (`pnpm ux:audit`), доступности (`pnpm a11y:audit`) и E2E (`pnpm test:e2e`, каталог `e2e/`)
+├─ scripts/                 Playwright-аудиты UX/доступности, E2E (`e2e/`) и нагрузочные сценарии (`perf/`, k6)
 ├─ pnpm-workspace.yaml      список workspace-пакетов
 ├─ pnpm-lock.yaml           зафиксированные версии зависимостей
 ├─ tsconfig.base.json       общие настройки TypeScript
@@ -260,7 +260,8 @@ docs/
 │  ├─ 0042-email-queue-templates-and-delivery-log.md
 │  ├─ 0043-theme-tokens-and-prepaint.md
 │  ├─ 0044-screen-states-errors-and-accessible-confirm.md
-│  └─ 0045-e2e-playwright-with-cdp-fallback.md
+│  ├─ 0045-e2e-playwright-with-cdp-fallback.md
+│  └─ 0046-pg-trgm-entry-list-search.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -294,6 +295,7 @@ docs/
 │  ├─ search-ui.md
 │  ├─ attachments-ui.md
 │  ├─ e2e.md
+│  ├─ performance.md
 │  ├─ admin-users.md
 │  ├─ audit.md
 │  ├─ settings.md
@@ -305,11 +307,14 @@ docs/
 ├─ operations/
 │  ├─ docker.md             Docker-образы, Compose app и registry
 │  └─ email-deliverability.md  SPF/DKIM/DMARC, SMTP и мониторинг доставки
-└─ security/
-   ├─ security-baseline.md
-   ├─ markdown-and-xss.md
-   ├─ file-uploads.md
-   └─ vulnerability-management.md
+├─ security/
+│  ├─ security-baseline.md
+│  ├─ markdown-and-xss.md
+│  ├─ file-uploads.md
+│  └─ vulnerability-management.md
+└─ reports/
+   ├─ QA-01-e2e-report.md
+   └─ PERF-01-load-report.md
 ```
 
 ## 7. Генерируемые и локальные каталоги

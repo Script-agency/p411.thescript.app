@@ -98,6 +98,8 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
         'mail_deliveries_status_created_at_idx',
         'mail_deliveries_recipient_idx',
         'mail_deliveries_type_idx',
+        'entries_title_trgm_idx',
+        'entries_description_trgm_idx',
       ]),
     );
   });

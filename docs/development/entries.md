@@ -86,7 +86,7 @@
 
 - `page`, `pageSize`/`limit` (1–100), `sort` (`createdAt`, `updatedAt`, `publishedAt`, `viewsCount` + `asc`/`desc`);
 - `categoryId` с учётом потомков, `tags` и `tagsMode=and|or`, `tag` для совместимости, `authorId`, `dateFrom`/`dateTo`, `type`, `language`, `isTemplate`, зарезервированный `roomId`;
-- `q` — временный простой поиск по `title` и `description` через `ILIKE`.
+- `q` — простой поиск по `title` и `description` через `ILIKE` (ускорен GIN `pg_trgm`-индексами, миграция `0008`; полнотекстовый поиск — `GET /search` в Elasticsearch).
 
 Подробнее: [filters.md](filters.md).
 
@@ -152,4 +152,4 @@ Outbox-события:
 - скрытие и возврат выполняются только через конкретную запись: массовой модерации в `KB-07` нет;
 - S3-очистка окончательно удаляемой записи best-effort: при недоступности S3 объект может остаться;
 - при `ENTRY_PURGE_POLL_INTERVAL_MS=0` фоновая очистка отключена, но ручное восстановление истёкшей записи всё равно удаляет её;
-- `q` — временная реализация, а не Elasticsearch.
+- `q` — простой поиск по `title`/`description` (`ILIKE`, ускоренный GIN `pg_trgm`-индексами миграции `0008`), а не полнотекстовый Elasticsearch; для полнотекста используется `/search`.

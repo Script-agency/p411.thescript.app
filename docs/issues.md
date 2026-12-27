@@ -1498,13 +1498,15 @@ Labels: qa, performance, must
 k6, генератор данных на NestJS/Prisma или SQL, Prometheus/Grafana, Elasticsearch profiling, EXPLAIN ANALYZE.
 
 ## Чеклист
-- [ ] Подготовлен генератор тестового набора
-- [ ] Написаны k6-сценарии поиска и API
-- [ ] Проведён базовый прогон и замер p95/p99
-- [ ] Устранены узкие места
-- [ ] Проведён повторный прогон
-- [ ] Подготовлен отчёт нагрузочного теста
-- [ ] Сценарии и данные воспроизводимы в репозитории
+- [x] Подготовлен генератор тестового набора
+- [x] Написаны k6-сценарии поиска и API
+- [x] Проведён базовый прогон и замер p95/p99
+- [x] Устранены узкие места
+- [x] Проведён повторный прогон
+- [x] Подготовлен отчёт нагрузочного теста
+- [x] Сценарии и данные воспроизводимы в репозитории
+
+> Подготовлен генератор `apps/api/scripts/perf-generate.mjs` (`pnpm perf:generate`, до 100 000 записей: PostgreSQL + bulk-индексация Elasticsearch в форме `SearchIndexerService`, отдельные perf-автор и load-пользователь), k6-сценарии `scripts/perf/k6/search.js`, `api.js`, `login.js` с порогами p95/p99 и локальный воспроизводимый раннер `scripts/perf/run.mjs` (`pnpm perf:load`, так как k6 в офлайн-окружении отсутствует). Базовый прогон на 100 000 записей выявил узкое место: `GET /entries?q=...` (ILIKE) — 360 мс на запрос, p95 сценария `entries` 413 мс > 300 мс. Миграция `0008_entries_trgm_search_indexes` добавила `pg_trgm` и GIN-индексы по `title`/`description`; EXPLAIN подтвердил BitmapOr по триграммным индексам, повторный прогон: `entries` p95 76 мс, p99 84 мс, RPS 63.7 → 180, все 8 сценариев PASS (search p95 1290 мс/p50 610 мс, suggest p95 26 мс, login p95 35 мс). Условия, таблицы «до/после», график и воспроизведение — в [отчёте PERF-01](reports/PERF-01-load-report.md), документация — [performance.md](development/performance.md), решение — [ADR-0046](adr/0046-pg-trgm-entry-list-search.md).
 
 ---
 

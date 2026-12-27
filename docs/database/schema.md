@@ -1,6 +1,6 @@
 # Модель данных PostgreSQL
 
-Актуально на **26.12.2026**. Схема реализована через Drizzle ORM, миграции лежат в `apps/api/drizzle`.
+Актуально на **27.12.2026**. Схема реализована через Drizzle ORM, миграции лежат в `apps/api/drizzle`.
 
 ## 1. Границы схемы
 
@@ -61,7 +61,7 @@ erDiagram
 | `password_reset_tokens` | `user_id`, `token_hash`, `expires_at`, `used_at` | Уникальный `token_hash`, FK на `users` с каскадом |
 | `categories` | `parent_id`, `name`, `slug`, `description`, `sort_order`, `created_by` | Уникальный `slug`, самоссылка с `DELETE RESTRICT`, FK автора, индексы parent/sort; 7 предустановленных категорий создаются seed-миграцией `0003` |
 | `tags` | `name`, `slug` | Уникальный `slug`, уникальный индекс по `lower(name)` |
-| `entries` | `type`, `title`, `description`, `body_md`, `author_id`, `category_id`, `room_id`, `status`, `deleted_from_status`, `language`, `is_official_template`, `views_count`, `published_at`, `idempotency_key`, `idempotency_request_hash`, `deleted_at` | FK автора и категории с `RESTRICT`, `room_id` зарезервирован до появления таблицы комнат, check длины заголовка и описания, check неотрицательных просмотров и парности idempotency-полей, партиальный уникальный индекс `(author_id, idempotency_key)`, индексы фильтров и partial index опубликованных |
+| `entries` | `type`, `title`, `description`, `body_md`, `author_id`, `category_id`, `room_id`, `status`, `deleted_from_status`, `language`, `is_official_template`, `views_count`, `published_at`, `idempotency_key`, `idempotency_request_hash`, `deleted_at` | FK автора и категории с `RESTRICT`, `room_id` зарезервирован до появления таблицы комнат, check длины заголовка и описания, check неотрицательных просмотров и парности idempotency-полей, партиальный уникальный индекс `(author_id, idempotency_key)`, индексы фильтров и partial index опубликованных, GIN `pg_trgm`-индексы `entries_title_trgm_idx`/`entries_description_trgm_idx` для `ILIKE` по `q` (миграция `0008`) |
 | `entry_tags` | `entry_id`, `tag_id` | Составной PK, каскадное удаление связей |
 | `attachments` | `entry_id`, `file_name`, `storage_key`, `size_bytes`, `mime_type`, `checksum`, `kind`, `scan_status`, `idempotency_key`, `idempotency_request_hash` | Уникальный `storage_key`, FK на запись с каскадом, check положительного размера, check парности idempotency-полей, частичный уникальный индекс `(entry_id, idempotency_key)` |
 | `comments` | `entry_id`, `author_id`, `body_md`, `status`, `deleted_at` | FK на запись и автора, индексы entry/author/status |
@@ -88,6 +88,7 @@ pnpm --filter @authority/api test:db
 - миграция `0005` добавляет индекс `entries_views_count_idx` для сортировки по популярности;
 - миграция `0006` добавляет таблицу `mail_deliveries` и индексы журнала доставки писем;
 - миграция `0007` меняет `DEFAULT` колонки `users.theme` на `'dark'`; существующие значения, включая явный `system`, не переписываются;
+- миграция `0008` включает расширение `pg_trgm` и создаёт GIN-индексы `entries_title_trgm_idx` и `entries_description_trgm_idx` для `ILIKE` в `GET /entries?q=...` (ручная SQL-миграция, см. ADR-0046);
 - `db:migrate` применяет миграции к базе из `DATABASE_URL`.
 - `test:db` создаёт временную базу, применяет миграции с нуля и проверяет схему.
 

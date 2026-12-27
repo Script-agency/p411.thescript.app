@@ -40,6 +40,18 @@ export default tseslint.config(
     },
   },
   {
+    files: ['scripts/perf/k6/**/*.js'],
+    languageOptions: {
+      globals: {
+        __ENV: 'readonly',
+        __VU: 'readonly',
+        __ITER: 'readonly',
+        open: 'readonly',
+        console: 'readonly',
+      },
+    },
+  },
+  {
     files: ['apps/web/public/**/*.js'],
     languageOptions: {
       globals: {
