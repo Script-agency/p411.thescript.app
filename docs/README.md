@@ -11,6 +11,10 @@
 | Понять, что входит в MVP | [MVP Roadmap](mvp/MVP_ROADMAP.md) |
 | Найти ближайшие задачи | [Декомпозиция задач](issues.md) |
 | Запустить проект локально | [Быстрый старт](development/getting-started.md) |
+| Изучить руководство пользователя MVP | [Руководство пользователя](user-guide.md) |
+| Изучить руководство администратора MVP | [Руководство администратора](admin-guide.md) |
+| Посмотреть журнал изменений MVP | [Журнал изменений](CHANGELOG.md) |
+| Посмотреть отчёт о приёмке MVP | [Отчёт о приёмке](reports/MVP-acceptance-report.md) |
 | Прогнать E2E-сценарии MVP | [E2E-тесты](development/e2e.md) |
 | Провести нагрузочное тестирование | [Нагрузочное тестирование](development/performance.md) |
 | Поднять PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV | [Локальная инфраструктура](development/infrastructure.md) |
@@ -68,6 +72,9 @@ docs/
   PROJECT_SOLUTION.md        проектное решение и архитектура
   issues.md                  декомпозиция задач по этапам
   tech-spec.md               краткий указатель на актуальную спецификацию
+  user-guide.md              руководство пользователя MVP
+  admin-guide.md             руководство администратора MVP
+  CHANGELOG.md               журнал изменений MVP
   mvp/
     MVP_ROADMAP.md           границы MVP и план модулей
   architecture/
@@ -173,6 +180,7 @@ docs/
   reports/
     QA-01-e2e-report.md      отчёт прогона E2E-тестов MVP
     PERF-01-load-report.md   отчёт нагрузочного тестирования MVP
+    MVP-acceptance-report.md отчёт о приёмке MVP
 ```
 
 ## Порядок чтения для нового разработчика

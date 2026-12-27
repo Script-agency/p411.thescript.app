@@ -12,12 +12,14 @@ info:
     `x-authority-implementation-status`:
 
     - `implemented` — операция реализована в API;
-    - `planned` — операция зафиксирована контрактом этапа 1 и будет реализована
-      в соответствующем модуле.
+    - `planned` — операция зарезервирована для будущих этапов.
+
+    В текущем MVP-контракте все операции имеют статус `implemented`
+    (44 пути, 54 операции).
 
     Соглашения по пагинации, сортировке, идемпотентности, версионированию и SSE
     описаны в `docs/development/api-conventions.md`.
-  x-authority-contract-status: draft
+  x-authority-contract-status: mvp-implemented
   x-authority-conventions: docs/development/api-conventions.md
 
 servers:

@@ -30,7 +30,7 @@
 ├─ commitlint.config.mjs    Commitlint
 ├─ .editorconfig            единые настройки редактора
 ├─ CONTRIBUTING.md          правила работы с репозиторием
-└─ readme.md                исходный черновик ТЗ и быстрый старт
+└─ readme.md                README проекта: быстрый старт, команды, окружение и структура
 ```
 
 ## 2. `apps/api`
@@ -210,6 +210,9 @@ docs/
 ├─ PROJECT_SOLUTION.md              проектное решение
 ├─ issues.md                        декомпозиция задач
 ├─ tech-spec.md                     указатель на актуальную спецификацию
+├─ user-guide.md                    руководство пользователя MVP
+├─ admin-guide.md                   руководство администратора MVP
+├─ CHANGELOG.md                     журнал изменений MVP
 ├─ mvp/
 │  └─ MVP_ROADMAP.md                границы MVP и модульный план
 ├─ architecture/
@@ -314,7 +317,8 @@ docs/
 │  └─ vulnerability-management.md
 └─ reports/
    ├─ QA-01-e2e-report.md
-   └─ PERF-01-load-report.md
+   ├─ PERF-01-load-report.md
+   └─ MVP-acceptance-report.md
 ```
 
 ## 7. Генерируемые и локальные каталоги

@@ -1,146 +1,175 @@
-# Техническое задание на разработку веб-платформы "Authority"
+# Authority — веб-платформа обмена знаниями
 
-> Этот файл содержит исходный черновик ТЗ. Актуальная редакция требований — в [`docs/Authority_TZ.md`](docs/Authority_TZ.md), план MVP — в [`docs/mvp/MVP_ROADMAP.md`](docs/mvp/MVP_ROADMAP.md). Полная документация проекта — в [`docs/README.md`](docs/README.md).
+**Authority** («Авторитет») — база знаний для команд разработки: статьи и фрагменты кода в Markdown, категории и теги, полнотекстовый поиск, комментарии, вложения и администрирование. Репозиторий содержит MVP (этап 1): SPA-клиент, REST API, worker фоновых задач, общую инфраструктуру и документацию.
 
-## Быстрый старт разработки
+> Исходный черновик ТЗ из ранней версии `readme.md` заменён актуальной редакцией [`docs/Authority_TZ.md`](docs/Authority_TZ.md) (версия 1.2). Полный индекс документации — [`docs/README.md`](docs/README.md).
 
-Требования: Node.js 20+, pnpm 10+ и Docker с Compose.
+## Содержание
 
-Для первичной установки pnpm можно использовать Corepack: `corepack enable`.
+- [Требования](#требования)
+- [Быстрый старт](#быстрый-старт)
+- [Полезные адреса](#полезные-адреса)
+- [Переменные окружения](#переменные-окружения)
+- [Миграции и поисковый индекс](#миграции-и-поисковый-индекс)
+- [Команды](#команды)
+- [Тесты и проверки](#тесты-и-проверки)
+- [Структура репозитория](#структура-репозитория)
+- [Документация](#документация)
+- [Границы MVP и известные ограничения](#границы-mvp-и-известные-ограничения)
+- [Лицензия](#лицензия)
+
+## Требования
+
+- **Node.js** 20 или новее (проверено на v24.20.0);
+- **pnpm** 10.34.10 (зафиксировано в `packageManager`, удобно через `corepack enable`);
+- **Git**;
+- **Docker Desktop / Docker Engine** с Compose v2 — для PostgreSQL 16, Redis 7, Elasticsearch 8.15.3, S3-совместимого Silo, Mailpit и ClamAV;
+- свободные локальные порты `3000` (API), `5173` (SPA) и порты инфраструктуры из `.env` (по умолчанию `5432`, `6379`, `9200`, `9000`, `9001`, `1025`, `8025`, `3310`).
+
+## Быстрый старт
 
 ```bash
+corepack enable
 pnpm install
-pnpm infra:up
+pnpm hooks:install                      # Husky: pre-commit и commit-msg (необязательно, но рекомендуется)
+
+cp .env.example .env                    # Windows PowerShell: Copy-Item .env.example .env
+pnpm infra:up                           # PostgreSQL, Redis, Elasticsearch, S3/Silo, Mailpit, ClamAV
 pnpm --filter @authority/api db:migrate
-pnpm dev
+pnpm search:ensure
+pnpm dev                                # API на :3000 и SPA на :5173
 ```
 
-Для фоновых задач в отдельном терминале:
+В отдельном терминале запустите worker (письма, сканирование вложений, outbox-синхронизация поиска и очистка записей):
 
 ```bash
 pnpm worker:dev
 ```
 
-Полный стек в Docker:
+`.env` в корне читают и Docker Compose, и API; переменные окружения процесса имеют приоритет над файлом. Файл `.env` не коммитится — в репозитории есть только шаблон [`.env.example`](.env.example). Для локальной разработки в нём безопасные учебные значения, для stage/production нужны собственные секреты и SMTP/S3.
+
+Если стандартные порты заняты, измените `API_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `ELASTICSEARCH_PORT` и соответствующие `*_URL`/`S3_*`/`SMTP_*` значения в `.env`.
+
+### Полный стек в Docker
 
 ```bash
-pnpm stack:up
-```
-
-SPA будет доступна на `http://localhost:8080`, Swagger UI — на `http://localhost:8080/api/docs`.
-
-После запуска:
-
-- SPA-клиент: http://localhost:5173
-- Регистрация: http://localhost:5173/register
-- Вход: http://localhost:5173/login
-- Восстановление пароля: http://localhost:5173/forgot-password
-- Профиль и настройки: http://localhost:5173/me
-- API: http://localhost:3000/api/v1/health/live
-- Elasticsearch: http://localhost:9200
-- S3 Console: http://localhost:9001
-- Mailpit: http://localhost:8025
-
-Основные команды:
-
-```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm format
-pnpm infra:up
-pnpm infra:down
-pnpm infra:logs
-pnpm infra:reset
-pnpm openapi:validate
-pnpm ux:audit
-pnpm worker:dev
-pnpm test:queues
-pnpm stack:up
+pnpm stack:up                           # профиль app: API, worker, SPA, миграции
 pnpm stack:down
-pnpm stage:up
-pnpm stage:down
 ```
 
-Подробности о локальных сервисах — в [`docs/development/infrastructure.md`](docs/development/infrastructure.md).
+SPA в этом режиме доступна на `http://localhost:8080`, Swagger UI — на `http://localhost:8080/api/docs`. Локальный HTTPS-профиль Caddy для проверки stage-конфигурации поднимается командой `pnpm stage:up` (подробнее — [`docs/operations/docker.md`](docs/operations/docker.md)).
 
-Структура репозитория и правила работы описаны в [`CONTRIBUTING.md`](CONTRIBUTING.md).
+## Полезные адреса
 
----
+| Сервис | Адрес |
+| --- | --- |
+| SPA (Vite dev) | http://localhost:5173 |
+| Регистрация / вход | http://localhost:5173/register, http://localhost:5173/login |
+| API | http://localhost:3000/api/v1 |
+| Swagger UI / OpenAPI JSON | http://localhost:3000/api/docs, http://localhost:3000/api/docs-json |
+| Health-check | http://localhost:3000/api/v1/health/live, `/api/v1/health/ready` |
+| Mailpit (письма в dev) | http://localhost:8025 (SMTP `localhost:1025`) |
+| S3 Console (Silo) | http://localhost:9001 |
+| Elasticsearch | http://localhost:9200 |
 
-## 1. Общие сведения
-**Название проекта:** Authority (Сайт обмена знаний).
-**Тип продукта:** Web-приложение.
-**Назначение:** Создание единого пространства для обмена кодом, проектами, корпоративными шаблонами и совместного использования искусственного интеллекта внутри команд разработчиков.
+## Переменные окружения
 
-## 2. Цели и задачи проекта
-- Централизация знаний: Сбор кода и проектов в единую доступную базу.
-- Ускорение разработки: Поиск готовых решений и корпоративных шаблонов.
-- Совместная работа: Создание изолированных рабочих пространств (комнат) для команд.
-- Демократизация ИИ: Возможность использовать единый оплаченный или корпоративный аккаунт ИИ (например, OpenAI API) всеми членами команды.
+Полный список с комментариями — в [`.env.example`](.env.example) и [`docs/development/getting-started.md`](docs/development/getting-started.md); конфигурация валидируется Zod при старте API, при отсутствии обязательной переменной API не запускается. Секреты, пароли и токены не коммитятся и не попадают в документацию.
 
-## 3. Целевая аудитория
-- Разработчики (Middle, Senior, Junior).
-- Тимлиды и руководители технических отделов.
-- Команды разработки (от 2 до 50+ человек).
+| Группа | Основные переменные | Назначение |
+| --- | --- | --- |
+| Общие | `NODE_ENV`, `API_PORT`, `WEB_ORIGIN`, `COOKIE_SECURE`, `TRUST_PROXY`, `VITE_API_URL`, `LOG_LEVEL` | Режим, порт API, разрешённые origin SPA, атрибут Secure у cookie, доверие прокси, базовый URL API для SPA, уровень логов |
+| Аутентификация | `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS`, `MAIL_TOKEN_ENCRYPTION_KEY` | Подпись access-токена (≥32 символов), время жизни (≤15 мин), срок refresh-сессии, ключ шифрования токенов в очереди писем |
+| Rate limits и пароли | `RATE_LIMIT_GLOBAL_PER_MINUTE`, `AUTH_RATE_LIMIT_*`, `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_*_BLOCK_SECONDS`, `PASSWORD_RESET_TTL_MINUTES`, `EMAIL_VERIFICATION_TTL_MINUTES` | Глобальные и auth-лимиты, антибрутфорс, TTL токенов |
+| Базы и поиск | `DATABASE_URL`, `REDIS_URL`, `ELASTICSEARCH_URL`, `SEARCH_OUTBOX_POLL_INTERVAL_MS`, `ENTRY_PURGE_POLL_INTERVAL_MS` | Подключения PostgreSQL, Redis, Elasticsearch и интервалы фоновых задач |
+| Файлы | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_FORCE_PATH_STYLE`, `ATTACHMENT_URL_TTL_SECONDS` | Приватный S3/Silo и срок жизни подписанных ссылок |
+| Почта | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | SMTP-провайдер или Mailpit локально |
+| Антивирус | `CLAMAV_HOST`, `CLAMAV_PORT` | Проверка вложений |
+| Captcha | `CAPTCHA_PROVIDER`, `CAPTCHA_SECRET`, `CAPTCHA_VERIFY_URL` | Заготовка капчи (`none` по умолчанию) |
+| Наблюдаемость | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` | Sentry (отключён при пустом DSN) |
+| Docker-профили | `POSTGRES_*`, `REDIS_PORT`, `ELASTICSEARCH_PORT`, `ES_JAVA_OPTS`, `S3_BUCKET`, `SMTP_PORT`, `MAILPIT_PORT`, `CLAMAV_PORT`, `WEB_PORT`, `WEB_ORIGIN_DOCKER`, `STAGE_*` | Порты/имена сервисов Compose, профили `app` и `stage` |
 
-## 4. Функциональные требования
+Часть лимитов (размеры файлов, число тегов, окно восстановления, минимальная длина пароля) дублируется в настройках платформы `/admin/settings`: значение из БД имеет приоритет после первого запуска.
 
-### 4.1. База знаний (БЗ)
-- Загрузка контента: Возможность создавать статьи, загружать фрагменты кода (snippets) или целые проекты/архивы.
-- Форматирование: Поддержка Markdown, подсветка синтаксиса популярных языков программирования.
-- Корпоративные шаблоны: Возможность помечать определенные записи как "Официальные шаблоны компании" (для написания кода по единым стандартам).
-- Метаданные: У каждой записи должны быть: заголовок, описание, автор, дата создания.
+## Миграции и поисковый индекс
 
-### 4.2. Категоризация и Тегирование
-- Древовидная структура: Разделы (например: Frontend, Backend, DevOps, Базы данных).
-- Теги: Свободное тегирование (языки программирования, фреймворки, конкретные задачи).
-- Фильтры: Возможность фильтровать выдачу по категориям, тегам, автору и дате.
+```bash
+pnpm --filter @authority/api db:generate --name <название>   # новая миграция по schema.ts
+pnpm --filter @authority/api db:migrate                      # применить миграции
+pnpm --filter @authority/api test:db                         # проверить миграции на временной БД
+pnpm search:ensure                                           # создать шаблон/индекс entries_v1 и алиас entries
+```
 
-### 4.3. Поиск (Глобальный и локальный)
-- Полнотекстовый поиск: Поиск по названиям, описаниям и непосредственно по тексту кода внутри базы знаний.
-- Умный поиск: Подсказки при вводе запроса.
-- Переход к ИИ: По результатам поиска должна быть кнопка "Спросить у ИИ".
+Миграции лежат в `apps/api/drizzle` и применяются Drizzle Kit; они forward-only, стратегия отката (резервная копия / отменяющая миграция / `pnpm infra:reset` локально) описана в [`docs/database/schema.md`](docs/database/schema.md). Миграция `0008` включает расширение `pg_trgm` и GIN-индексы для быстрого `q` в списке записей.
 
-### 4.4. Работа с ИИ (Интеграция)
-- Подключение API: Интерфейс для ввода и сохранения API-ключей (OpenAI, Claude, YandexGPT и др.).
-- Командный доступ: Если один человек (например, Тимлид) подключает свой API-ключ к "Комнате", все участники этой комнаты могут пользоваться ИИ-чатом без необходимости иметь свои собственные ключи.
-- ИИ-Чат: Встроенный чат-бот, который может:
-  - Отвечать на вопросы по коду.
-  - Анализировать код, загруженный в БЗ (например, "объясни, что делает этот проект").
-  - Генерировать код на основе корпоративных шаблонов.
+## Команды
 
-### 4.5. Комнаты для команд (Workspace)
-- Создание комнат: Возможность создавать закрытые или открытые пространства для конкретных команд.
-- Управление участниками: Приглашение коллег по ссылке или email.
-- Внутренняя БЗ: Внутри комнаты может быть свой локальный раздел базы знаний, скрытый от других пользователей платформы.
-- Общий ИИ-контекст: История запросов к ИИ может быть общей для всей комнаты (опционально).
+| Команда | Назначение |
+| --- | --- |
+| `pnpm dev` | Сборка shared и параллельный запуск API (watch) и SPA (Vite) |
+| `pnpm worker:dev` / `pnpm worker:start` | Worker BullMQ в watch-режиме / собранный worker |
+| `pnpm build` | Сборка shared, API, web |
+| `pnpm lint` / `pnpm typecheck` / `pnpm format:check` | ESLint, TypeScript strict, Prettier |
+| `pnpm test` | Unit- и e2e-тесты пакетов (shared, api, web) |
+| `pnpm test:db` / `pnpm test:queues` / `pnpm test:search` | Интеграционные тесты БД, очередей, поиска (нужна инфраструктура) |
+| `pnpm test:e2e` | Сквозные E2E-сценарии MVP (Playwright или встроенный CDP fallback) |
+| `pnpm perf:generate` / `pnpm perf:load` | Генератор данных до 100 000 записей / нагрузочный прогон |
+| `pnpm ux:audit` / `pnpm a11y:audit` | Playwright-аудит viewport/тем / доступности (нужен `playwright-core`) |
+| `pnpm openapi:validate` | Валидация OpenAPI 3.1 |
+| `pnpm infra:up` / `down` / `logs` / `ps` / `reset` | Управление локальной инфраструктурой Docker Compose |
+| `pnpm stack:up` / `stack:down` / `stage:up` / `stage:down` | Полный Docker-стек / стек с Caddy HTTPS |
 
-## 5. Роли пользователей (Ролевая модель)
-- **Гость (Read-only):** Может искать и просматривать публичные записи.
-- **Разработчик (User):** Может создавать записи в БЗ, оставлять комментарии, использовать ИИ-чат (в рамках лимитов, установленных комнатой).
-- **Владелец комнаты (Team Lead):** Может создавать комнаты, приглашать людей, подключать API-ключи ИИ для всей комнаты, управлять внутренней БЗ.
-- **Администратор (Admin):** Полный доступ ко всем настройкам сайта, модерация контента, управление пользователями.
+## Тесты и проверки
 
-## 6. Нефункциональные требования
-- Безопасность:
-  - Данные (особенно API-ключи ИИ) должны храниться в зашифрованном виде.
-  - Защита от SQL-инъекций и XSS (так как пользователи будут загружать код).
-- Производительность: Поиск по базе знаний должен занимать не более 1-2 секунд.
-- UX/UI:
-  - Интерфейс должен быть интуитивно понятным.
-  - Адаптивность (работа с ПК и планшетов). Темная тема обязательна для разработчиков.
-- Экспорт: Возможность копировать код в один клик.
+| Проверка | Результат на 27.12.2026 |
+| --- | --- |
+| `pnpm test` | shared — 2, web — 227, api — 195 тестов (29 интеграционных пропущены в общем прогоне) |
+| `pnpm test:db` / `test:queues` / `test:search` | 8 / 9 / 12 тестов |
+| `pnpm test:e2e` | 7 сценариев, 7 passed (локально CDP fallback, в CI — Playwright) |
+| `pnpm perf:load` | 8 сценариев на 100 000 записей, все PASS (после миграции `0008`) |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm openapi:validate` | проходят |
 
-## 7. Архитектура и стек (Рекомендации)
-- **Frontend:** React / Vue.js.
-- **Backend:**  Node.js (NestJS).
-- **База данных:** PostgreSQL + Elasticsearch (для полнотекстового поиска по коду).
-- **AI Integration:** Интеграция через официальные SDK (OpenAI, LangChain).
+Интеграционные тесты и E2E требуют запущенные `pnpm infra:up`, `pnpm dev`, `pnpm worker:dev`. В офлайн-окружении `playwright-core`, `axe-core` и `k6` могут отсутствовать: E2E и нагрузочный прогон имеют встроенные fallback-раннеры, подробности — в [`docs/development/e2e.md`](docs/development/e2e.md), [`docs/development/performance.md`](docs/development/performance.md) и [`docs/development/ui.md`](docs/development/ui.md).
 
-## 8. Этапы разработки (Roadmap)
-- **Этап 1 (MVP):** Регистрация, создание записей (код/текст), категории, базовый поиск, личный кабинет.
-- **Этап 2:** Создание "Комнат" для команд, ролевая модель, шеринг (совместный доступ).
-- **Этап 3:** Подключение API ИИ, ИИ-чат, анализ кода через ИИ.
-- **Этап 4:** Внедрение системы корпоративных шаблонов, аналитика использования БЗ.
+## Структура репозитория
+
+```text
+.
+├─ apps/
+│  ├─ api/                 NestJS API, worker, Drizzle-схема и SQL-миграции, OpenAPI, тесты
+│  └─ web/                 React + TypeScript + Vite SPA, темы, состояния, доступность, тесты
+├─ packages/
+│  └─ shared/              общие константы и типы
+├─ docs/                   ТЗ, проектное решение, ADR, руководства, статус, отчёты
+├─ infra/                  init-скрипты PostgreSQL и S3/Silo
+├─ docker/                 Dockerfile API/web, nginx и Caddy
+├─ scripts/                ux/a11y-аудиты, E2E (`scripts/e2e`), нагрузочные сценарии (`scripts/perf`)
+├─ docker-compose.yml      инфраструктура и профили app/stage
+├─ .env.example            шаблон окружения без секретов
+├─ CONTRIBUTING.md         правила работы с репозиторием
+├─ CHANGELOG.md            журнал изменений MVP
+└─ readme.md               этот файл
+```
+
+Подробное дерево и назначение модулей — в [`docs/development/repository-structure.md`](docs/development/repository-structure.md), правила ветвления и коммитов — в [`CONTRIBUTING.md`](CONTRIBUTING.md) и [`docs/development/conventions.md`](docs/development/conventions.md).
+
+## Документация
+
+- [`docs/README.md`](docs/README.md) — навигация по всей документации;
+- [`docs/Authority_TZ.md`](docs/Authority_TZ.md) — техническое задание v1.2;
+- [`docs/user-guide.md`](docs/user-guide.md) — руководство пользователя MVP;
+- [`docs/admin-guide.md`](docs/admin-guide.md) — руководство администратора MVP;
+- [`docs/CHANGELOG.md`](CHANGELOG.md) — журнал изменений;
+- [`docs/reports/MVP-acceptance-report.md`](docs/reports/MVP-acceptance-report.md) — отчёт о приёмке MVP;
+- [`docs/reports/QA-01-e2e-report.md`](docs/reports/QA-01-e2e-report.md) и [`docs/reports/PERF-01-load-report.md`](docs/reports/PERF-01-load-report.md) — отчёты E2E и нагрузки;
+- [`docs/project/status.md`](docs/project/status.md) — текущий статус и известные ограничения.
+
+## Границы MVP и известные ограничения
+
+Реализован этап 1: аккаунты и сессии, профиль и аватар, записи (статьи/сниппеты) с Markdown-предпросмотром, блоками кода и экспортом Markdown, категории/теги/фильтры, полнотекстовый поиск Elasticsearch и подсказки, комментарии, вложения с антивирусом, email-очередь и журнал доставки, администрирование пользователей/таксономии/настроек, журнал аудита, E2E и нагрузочные проверки.
+
+Вне MVP и на последующих этапах: комнаты и приглашения (`RM-*`), ИИ-ключи/чат/RAG (`AI-*`), корпоративные шаблоны (`TPL-*`), аналитика и дашборды (`AN-*`), архивы проектов, версии записей и истории правок. Внешние задачи перед приёмкой — защита ветки GitHub (`INF-01`), внешний stage/деплой (`INF-03`), публикация OpenAPI на stage (`ARC-02`) и дизайн-макеты/ассеты (`DES-01`). Подробный перечень ограничений — в [`docs/project/status.md`](docs/project/status.md) и [`docs/reports/MVP-acceptance-report.md`](docs/reports/MVP-acceptance-report.md).
+
+## Лицензия
+
+Проект распространяется на условиях лицензии Script Agency — см. [`license.md`](license.md).

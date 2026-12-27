@@ -59,6 +59,11 @@ docker-compose.yml  локальные зависимости
 | `pnpm worker:dev`                               | Запустить worker в watch-режиме          |
 | `pnpm worker:start`                             | Запустить собранный worker               |
 | `pnpm test:queues`                              | Проверить очереди, retry и DLQ           |
+| `pnpm test:search`                              | Проверить поиск и outbox-синхронизацию   |
+| `pnpm test:e2e`                                 | Запустить E2E-сценарии MVP               |
+| `pnpm perf:generate`                            | Сгенерировать набор данных для нагрузки  |
+| `pnpm perf:load`                                | Запустить нагрузочный прогон             |
+| `pnpm ux:audit` / `pnpm a11y:audit`             | UX/доступность аудит (Playwright)        |
 | `pnpm stack:up`                                 | Собрать и поднять полный Docker-стек     |
 | `pnpm stack:down`                               | Остановить полный Docker-стек            |
 | `pnpm stage:up`                                 | Поднять стек с Caddy HTTPS               |

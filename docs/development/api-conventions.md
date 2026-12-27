@@ -1,6 +1,6 @@
 # Соглашения REST API
 
-Актуально на **26.12.2026**. Это правила для всех модулей `/api/v1`; машинный контракт находится в [`apps/api/openapi/authority.openapi.yaml`](../../apps/api/openapi/authority.openapi.yaml).
+Актуально на **27.12.2026**. Это правила для всех модулей `/api/v1`; машинный контракт находится в [`apps/api/openapi/authority.openapi.yaml`](../../apps/api/openapi/authority.openapi.yaml).
 
 ## 1. Версионирование и формат
 
@@ -200,8 +200,9 @@ data: {"text":"..."}
 - Swagger UI: `/api/docs`.
 - JSON-документ: `/api/docs-json`.
 - Спецификация проверяется командой `pnpm openapi:validate` и в CI.
-- Операции помечены `x-authority-implementation-status: implemented | planned`. `planned` означает, что операция зафиксирована контрактом, но ещё не реализована.
-- После реализации операции статус меняется на `implemented`, а тесты e2e должны подтверждать контракт.
+- Операции помечены `x-authority-implementation-status: implemented | planned`. `planned` означает, что операция зарезервирована контрактом для будущих этапов, но ещё не реализована.
+- В текущем MVP-контракте 44 пути и 54 операции, все имеют статус `implemented`; спецификация проверяется `pnpm openapi:validate` и в CI, Swagger UI доступен на `/api/docs`, JSON — на `/api/docs-json`. Публикация на внешнем stage выполняется в рамках `ARC-02`/`INF-03`.
+- После реализации новой операции статус меняется на `implemented`, а тесты e2e должны подтверждать контракт.
 
 ## 11. Правила для новых модулей
 
