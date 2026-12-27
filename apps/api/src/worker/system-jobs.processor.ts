@@ -21,18 +21,13 @@ import {
 } from '../queue/queue.constants';
 import { DeadLetterService } from './dead-letter.service';
 
-async function streamToBuffer(stream: Readable): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-
-  for await (const chunk of stream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-
-  return Buffer.concat(chunks);
-}
+// Keep simultaneous attachment scans bounded: each scan streams from S3 to
+// ClamAV without buffering the full file, but still uses a socket and temp
+// resources in the worker and clamd.
+const SYSTEM_JOB_CONCURRENCY = 2;
 
 @Processor(SYSTEM_QUEUE, {
-  concurrency: 5,
+  concurrency: SYSTEM_JOB_CONCURRENCY,
 })
 export class SystemJobsProcessor extends WorkerHost {
   constructor(
@@ -138,8 +133,7 @@ export class SystemJobsProcessor extends WorkerHost {
       throw new Error('Attachment body is empty');
     }
 
-    const buffer = await streamToBuffer(result.Body as Readable);
-    const scanStatus = await this.clamav.scanBuffer(buffer);
+    const scanStatus = await this.clamav.scanStream(result.Body as Readable);
 
     if (scanStatus === 'failed') {
       await this.updateAttachmentScanStatus(attachment.id, attachment.entryId, 'failed');

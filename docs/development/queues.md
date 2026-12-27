@@ -1,6 +1,6 @@
 # Фоновая обработка задач (BullMQ)
 
-Актуально на **26.12.2026**. Инфраструктура фоновых задач реализована в `INF-05`; email-очередь добавлена в `NTF-01`, асинхронное сканирование вложений — в `SEC-03`.
+Актуально на **28.12.2026**. Инфраструктура фоновых задач реализована в `INF-05`; email-очередь добавлена в `NTF-01`, асинхронное сканирование вложений — в `SEC-03`, потоковое сканирование без буферизации — в `H-04b`.
 
 ## 1. Компоненты
 
@@ -35,6 +35,8 @@ API и worker используют один Redis, но запускаются �
 | `attachment.scan` | `{ attachmentId: string, storageKey: string, correlationId?: string }` | `{ attachmentId, scanStatus }` |
 
 `system.echo` — диагностическая задача для проверки работоспособности очереди. `attachment.scan` запускает ClamAV-проверку вложения; подробнее — в [Безопасной загрузке вложений](../security/file-uploads.md).
+
+`SystemJobsProcessor` обрабатывает не более 2 задач одновременно. Для `attachment.scan` тело объекта из S3 (`Readable`) передаётся потоково в `ClamAvService.scanStream`: кадры `zINSTREAM` отправляются с учётом `drain`/backpressure, без `streamToBuffer` и без буферизации 100 МБ в памяти worker-а (`H-04b`).
 
 ### 2.2. Mail-задачи
 
@@ -132,6 +134,8 @@ Worker не поднимает HTTP-сервер. Он создаёт Nest appli
 ```bash
 pnpm test:queues
 ```
+
+Unit-тесты `src/files/clamav.service.spec.ts` и `src/worker/system-jobs.processor.spec.ts` дополнительно проверяют потоковую передачу S3 → ClamAV, `zINSTREAM`-кадрирование, backpressure на медленном сокете и отсутствие `scanBuffer` в processor.
 
 Интеграционные тесты проверяют:
 
