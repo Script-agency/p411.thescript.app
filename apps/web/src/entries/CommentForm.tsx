@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 
+import { Alert } from '../ui/Alert';
 import { MarkdownPreview } from './MarkdownPreview';
 
 type CommentFormProps = {
@@ -106,7 +107,7 @@ export function CommentForm({
         </div>
       </div>
 
-      {displayedError ? <p className="alert alert--error">{displayedError}</p> : null}
+      {displayedError ? <Alert tone="error">{displayedError}</Alert> : null}
     </form>
   );
 }

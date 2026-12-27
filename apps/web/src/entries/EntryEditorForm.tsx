@@ -2,13 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
-  ApiError,
   autocompleteTags,
   fetchCategories,
   type CategoryNode,
   type EntryTag,
   type EntryType,
 } from '../api';
+import { LimitExceededState } from '../components/states';
+import { Alert } from '../ui/Alert';
+import { userErrorMessage } from '../ui/errors';
 import { ENTRY_TYPE_LABELS } from './entry-ui';
 import { MarkdownEditor } from './MarkdownEditor';
 
@@ -206,9 +208,7 @@ export function EntryEditorForm({
         publish,
       );
     } catch (requestError) {
-      setFormError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось сохранить запись',
-      );
+      setFormError(userErrorMessage(requestError, 'Не удалось сохранить запись'));
     } finally {
       setSaving(false);
     }
@@ -216,6 +216,9 @@ export function EntryEditorForm({
 
   const categoryOptions = flattenCategories(categories);
   const canPublish = allowPublish;
+  const isLimitError = Boolean(
+    formError && (formError.includes('не более 10 тегов') || formError.includes('Длина тега')),
+  );
 
   return (
     <form
@@ -225,7 +228,15 @@ export function EntryEditorForm({
         void submit(false);
       }}
     >
-      {formError ? <p className="alert alert--error">{formError}</p> : null}
+      {formError && isLimitError ? (
+        <LimitExceededState
+          description={formError}
+          hint="Удалите часть тегов или сократите название и повторите сохранение."
+          compact
+        />
+      ) : formError ? (
+        <Alert tone="error">{formError}</Alert>
+      ) : null}
 
       <div className="entry-editor-grid">
         <label>

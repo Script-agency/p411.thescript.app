@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 
 import {
+  ApiError,
   fetchAttachmentLink,
   fetchAttachments,
   uploadAttachment,
   type AttachmentRecord,
 } from '../api';
+import { EmptyState, ErrorState, LimitExceededState, LoadingState } from '../components/states';
+import { Alert } from '../ui/Alert';
+import { describeApiError, userErrorMessage } from '../ui/errors';
 import {
   ATTACHMENT_KIND_LABELS,
   ATTACHMENT_SCAN_LABELS,
@@ -21,8 +25,10 @@ type AttachmentsSectionProps = {
 export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionProps) {
   const [items, setItems] = useState<AttachmentRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [limitError, setLimitError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentFileName, setCurrentFileName] = useState<string | null>(null);
@@ -44,7 +50,7 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
       })
       .catch((requestError: unknown) => {
         if (active) {
-          setError(attachmentErrorMessage(requestError));
+          setError(requestError);
         }
       })
       .finally(() => {
@@ -77,6 +83,7 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
 
     setUploading(true);
     setUploadError(null);
+    setLimitError(null);
     let failedFileName: string | null = null;
 
     try {
@@ -88,7 +95,17 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
         setReloadToken((value) => value + 1);
       }
     } catch (requestError) {
-      setUploadError(attachmentErrorMessage(requestError, failedFileName ?? undefined));
+      const isLimit =
+        requestError instanceof ApiError &&
+        (requestError.code === 'FILE_TOO_LARGE' || requestError.status === 413);
+
+      if (isLimit) {
+        setLimitError(attachmentErrorMessage(requestError, failedFileName ?? undefined));
+      } else {
+        setUploadError(
+          `${attachmentErrorMessage(requestError, failedFileName ?? undefined)} Проверьте файл и повторите загрузку.`,
+        );
+      }
     } finally {
       setUploading(false);
       setCurrentFileName(null);
@@ -99,13 +116,15 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
 
   async function handleDownload(attachment: AttachmentRecord): Promise<void> {
     setDownloadingId(attachment.id);
-    setError(null);
+    setActionError(null);
 
     try {
       const url = await fetchAttachmentLink(attachment.id);
       window.location.assign(url);
     } catch (requestError) {
-      setError(attachmentErrorMessage(requestError));
+      setActionError(
+        describeApiError(requestError, 'Не удалось получить ссылку на вложение').message,
+      );
     } finally {
       setDownloadingId(null);
     }
@@ -167,6 +186,7 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
               type="file"
               multiple
               tabIndex={-1}
+              aria-label="Файлы для загрузки"
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);
                 event.target.value = '';
@@ -188,19 +208,38 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
         </div>
       ) : null}
 
-      {uploadError ? (
-        <p className="alert alert--error" role="alert">
-          {uploadError}
-        </p>
+      {limitError ? (
+        <LimitExceededState
+          description={limitError}
+          hint="Уменьшите размер файла или загрузите его частями и повторите попытку."
+          compact
+        />
       ) : null}
-      {error ? (
-        <p className="alert alert--error" role="alert">
-          {error}
-        </p>
+      {uploadError ? <Alert tone="error">{uploadError}</Alert> : null}
+      {actionError ? <Alert tone="error">{actionError}</Alert> : null}
+      {!loading && items.length > 0 && error ? (
+        <Alert tone="error">{userErrorMessage(error, 'Не удалось обновить список вложений')}</Alert>
       ) : null}
-      {loading && items.length === 0 ? <p className="muted">Загружаем вложения…</p> : null}
+      {loading && items.length === 0 ? <LoadingState label="Загружаем вложения…" compact /> : null}
       {!loading && !error && items.length === 0 && canUpload ? (
-        <p className="muted">Вложений пока нет.</p>
+        <EmptyState
+          title="Вложений пока нет"
+          description="Прикрепите изображения, документы или архивы — они появятся в этом списке."
+          compact
+        />
+      ) : null}
+      {!loading && error && items.length === 0 ? (
+        <ErrorState
+          title="Не удалось загрузить вложения"
+          message={attachmentErrorMessage(error)}
+          nextAction="Проверьте подключение и повторите попытку."
+          onRetry={() => {
+            setError(null);
+            setLoading(true);
+            setReloadToken((value) => value + 1);
+          }}
+          compact
+        />
       ) : null}
 
       {items.length > 0 ? (

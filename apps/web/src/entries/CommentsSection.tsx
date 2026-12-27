@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
-  ApiError,
   createComment,
   deleteComment,
   fetchComments,
@@ -10,6 +9,10 @@ import {
   type CommentListResponse,
   type CommentRecord,
 } from '../api';
+import { EmptyState, ErrorState, LoadingState } from '../components/states';
+import { Alert } from '../ui/Alert';
+import { useConfirm } from '../ui/confirm';
+import { describeApiError } from '../ui/errors';
 import { CommentForm } from './CommentForm';
 import { EntryAuthor } from './EntryAuthor';
 import { MarkdownPreview } from './MarkdownPreview';
@@ -30,8 +33,9 @@ export function CommentsSection({
   canModerate,
   allowCommenting,
 }: CommentsSectionProps) {
+  const confirm = useConfirm();
   const [data, setData] = useState<CommentListResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
@@ -64,11 +68,7 @@ export function CommentsSection({
         }
 
         setData(null);
-        setError(
-          requestError instanceof ApiError
-            ? requestError.message
-            : 'Не удалось загрузить комментарии',
-        );
+        setError(requestError);
       });
 
     return () => {
@@ -86,9 +86,7 @@ export function CommentsSection({
       setReloadToken((value) => value + 1);
       return true;
     } catch (requestError) {
-      setActionError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось добавить комментарий',
-      );
+      setActionError(describeApiError(requestError, 'Не удалось добавить комментарий').message);
       return false;
     } finally {
       setBusy(false);
@@ -105,11 +103,7 @@ export function CommentsSection({
       setReloadToken((value) => value + 1);
       return true;
     } catch (requestError) {
-      setActionError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Не удалось сохранить комментарий',
-      );
+      setActionError(describeApiError(requestError, 'Не удалось сохранить комментарий').message);
       return false;
     } finally {
       setBusy(false);
@@ -117,7 +111,14 @@ export function CommentsSection({
   }
 
   async function handleDelete(comment: CommentRecord): Promise<void> {
-    if (!window.confirm('Удалить комментарий?')) {
+    const confirmed = await confirm({
+      title: 'Удаление комментария',
+      message: 'Удалить комментарий? Он исчезнет из обсуждения и не сможет быть восстановлен.',
+      confirmLabel: 'Удалить',
+      tone: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -133,9 +134,7 @@ export function CommentsSection({
 
       setReloadToken((value) => value + 1);
     } catch (requestError) {
-      setActionError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось удалить комментарий',
-      );
+      setActionError(describeApiError(requestError, 'Не удалось удалить комментарий').message);
     } finally {
       setBusy(false);
     }
@@ -151,8 +150,18 @@ export function CommentsSection({
         {data ? <span className="muted">Всего: {data.pagination.total}</span> : null}
       </div>
 
-      {error ? <p className="alert alert--error">{error}</p> : null}
-      {actionError ? <p className="alert alert--error">{actionError}</p> : null}
+      {error ? (
+        <ErrorState
+          title="Не удалось загрузить комментарии"
+          message={describeApiError(error, 'Не удалось загрузить комментарии').message}
+          onRetry={() => {
+            setError(null);
+            setReloadToken((value) => value + 1);
+          }}
+          compact
+        />
+      ) : null}
+      {actionError ? <Alert tone="error">{actionError}</Alert> : null}
 
       {currentUserId && allowCommenting ? (
         <CommentForm
@@ -176,9 +185,17 @@ export function CommentsSection({
         <p className="muted">Комментирование недоступно для удалённой записи.</p>
       ) : null}
 
-      {data === null && !error ? <p className="muted">Загружаем комментарии…</p> : null}
+      {data === null && !error ? (
+        <LoadingState label="Загружаем комментарии…" compact skeletonLines={0} />
+      ) : null}
 
-      {data && data.items.length === 0 ? <p className="muted">Комментариев пока нет.</p> : null}
+      {data && data.items.length === 0 ? (
+        <EmptyState
+          title="Комментариев пока нет"
+          description="Поделитесь опытом или задайте вопрос — обсуждение поможет другим читателям."
+          compact
+        />
+      ) : null}
 
       {data && data.items.length > 0 ? (
         <div className="comment-list">

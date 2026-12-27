@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Alert } from '../ui/Alert';
 import { downloadEntryMarkdown } from '../api';
 import { triggerBlobDownload } from './entry-export';
 import { entryActionErrorMessage } from './entry-ui';
@@ -45,11 +46,7 @@ export function EntryDownloadButton({
       >
         {busy ? 'Готовим файл…' : 'Скачать Markdown'}
       </button>
-      {error ? (
-        <p className="alert alert--error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
     </>
   );
 }

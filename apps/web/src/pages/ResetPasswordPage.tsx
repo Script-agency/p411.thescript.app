@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiError, resetPassword } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { Alert } from '../ui/Alert';
+import { userErrorMessage } from '../ui/errors';
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -49,13 +51,9 @@ export function ResetPasswordPage() {
         requestError instanceof ApiError &&
         requestError.code === 'PASSWORD_RESET_TOKEN_INVALID'
       ) {
-        setError('Ссылка недействительна или её срок действия истёк.');
+        setError('Ссылка недействительна или её срок действия истёк. Запросите новое письмо.');
       } else {
-        setError(
-          requestError instanceof ApiError
-            ? requestError.message
-            : 'Не удалось изменить пароль. Попробуйте позже.',
-        );
+        setError(userErrorMessage(requestError, 'Не удалось изменить пароль'));
       }
     } finally {
       setSubmitting(false);
@@ -68,9 +66,9 @@ export function ResetPasswordPage() {
         <div className="auth-card">
           <p className="eyebrow">Сброс пароля</p>
           <h1 className="auth-title">Ссылка не сработала</h1>
-          <div className="alert alert--error">
+          <Alert tone="error">
             В ссылке нет токена. Запросите новое письмо для восстановления пароля.
-          </div>
+          </Alert>
           <Link className="button" to="/forgot-password">
             Запросить новое письмо
           </Link>
@@ -116,7 +114,7 @@ export function ResetPasswordPage() {
             />
           </label>
 
-          {error ? <p className="alert alert--error">{error}</p> : null}
+          {error ? <Alert tone="error">{error}</Alert> : null}
 
           <button className="button" type="submit" disabled={submitting}>
             {submitting ? 'Сохраняем…' : 'Изменить пароль'}

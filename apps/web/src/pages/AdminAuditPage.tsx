@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom';
 import { ApiError, fetchAuditEvents, type AuditEvent, type AuditListResponse } from '../api';
 import { formatAuditAction, KNOWN_AUDIT_ACTIONS } from '../audit/audit-ui';
 import { useAuth } from '../auth/AuthContext';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../components/states';
 import { formatDateTime } from '../entries/entry-ui';
+import { errorTitle, userErrorMessage } from '../ui/errors';
 
 type AuditFilterDraft = {
   actor: string;
@@ -25,15 +27,11 @@ const EMPTY_FILTERS: AuditFilterDraft = {
 };
 
 function auditError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    if (error.code === 'INVALID_DATE_RANGE') {
-      return 'Дата начала не может быть позже даты окончания.';
-    }
-
-    return error.message;
+  if (error instanceof ApiError && error.code === 'INVALID_DATE_RANGE') {
+    return 'Дата начала не может быть позже даты окончания. Исправьте период и повторите запрос.';
   }
 
-  return fallback;
+  return userErrorMessage(error, fallback);
 }
 
 function eventDetails(event: AuditEvent): string {
@@ -59,7 +57,7 @@ export function AdminAuditPage() {
   const [filters, setFilters] = useState<AuditFilterDraft>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const isAdmin = authStatus === 'authenticated' && user?.globalRole === 'admin';
 
   useEffect(() => {
@@ -100,7 +98,7 @@ export function AdminAuditPage() {
         }
 
         setData(null);
-        setError(auditError(requestError, 'Не удалось загрузить журнал аудита'));
+        setError(requestError);
       });
 
     return () => {
@@ -137,7 +135,7 @@ export function AdminAuditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -147,11 +145,15 @@ export function AdminAuditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Журнал аудита доступен только после входа.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Журнал аудита доступен только после входа."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -161,11 +163,15 @@ export function AdminAuditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Доступ запрещён</h1>
-          <p className="lead">Журнал аудита доступен только администраторам платформы.</p>
-          <Link className="button" to="/">
-            На главную
-          </Link>
+          <ForbiddenState
+            title="Доступ запрещён"
+            description="Журнал аудита доступен только администраторам платформы."
+            action={
+              <Link className="button" to="/">
+                На главную
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -267,15 +273,33 @@ export function AdminAuditPage() {
           </div>
         </form>
 
-        {error ? <p className="alert alert--error">{error}</p> : null}
+        {error ? (
+          <ErrorState
+            title={errorTitle(error, 'Не удалось загрузить журнал аудита')}
+            message={auditError(error, 'Не удалось загрузить журнал аудита')}
+            onRetry={() => {
+              setError(null);
+              setReloadToken((value) => value + 1);
+            }}
+          />
+        ) : null}
 
-        {data === null && !error ? <p className="muted">Загружаем журнал аудита…</p> : null}
+        {data === null && !error ? <LoadingState label="Загружаем журнал аудита…" /> : null}
 
         {data && data.items.length === 0 ? (
-          <div className="empty-state">
-            <h2>Событий не найдено</h2>
-            <p className="muted">Измените фильтры или сбросьте их.</p>
-          </div>
+          <EmptyState
+            title="Событий не найдено"
+            description="Измените фильтры или сбросьте их, чтобы увидеть все события."
+            action={
+              <button
+                className="button button--secondary button--small"
+                type="button"
+                onClick={resetFilters}
+              >
+                Сбросить фильтры
+              </button>
+            }
+          />
         ) : null}
 
         {data && data.items.length > 0 ? (

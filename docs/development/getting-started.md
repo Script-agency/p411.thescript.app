@@ -1,6 +1,6 @@
 # Быстрый старт
 
-Актуально на **26.12.2026**.
+Актуально на **27.12.2026**.
 
 ## 1. Требования
 
@@ -135,6 +135,7 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 | `pnpm --filter @authority/api test:db` | Проверить миграции на чистой БД |
 | `pnpm openapi:validate` | Проверить OpenAPI-спецификацию |
 | `pnpm ux:audit` | Проверить viewport, меню, skip-link и темы в браузерах (Playwright) |
+| `pnpm a11y:audit` | Проверить доступность страниц: встроенные DOM-проверки и axe-core при наличии |
 | `pnpm worker:dev` | Запустить worker в watch-режиме |
 | `pnpm worker:start` | Запустить собранный worker |
 | `pnpm test:queues` | Проверить очереди, retry, DLQ и рестарт worker |
@@ -148,6 +149,8 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 | `pnpm --filter @authority/web preview` | Предпросмотр собранного SPA |
 
 Для `pnpm ux:audit` нужен `playwright-core` и установленные браузеры; в офлайн-окружении путь передаётся через `PLAYWRIGHT_CORE_PATH`. Подробности и матрица браузеров — в [ui.md](ui.md).
+
+Для `pnpm a11y:audit` нужен `playwright-core` (`PLAYWRIGHT_CORE_PATH`) и при желании `axe-core` (`AXE_CORE_PATH`); без axe-core скрипт выполняет встроенные DOM-проверки доступности. Переменные `A11Y_BASE_URL`, `A11Y_PATHS`, `A11Y_EMAIL`/`A11Y_PASSWORD`, `A11Y_ADMIN_PATHS` и `A11Y_BROWSERS` описаны в [ui.md](ui.md).
 
 ## 6. Проверка после установки
 

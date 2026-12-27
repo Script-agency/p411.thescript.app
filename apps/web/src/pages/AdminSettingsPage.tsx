@@ -9,6 +9,10 @@ import {
   type PlatformSettingsUpdateInput,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { ErrorState, ForbiddenState, LoadingState } from '../components/states';
+import { Alert } from '../ui/Alert';
+import { useConfirm } from '../ui/confirm';
+import { errorTitle, userErrorMessage } from '../ui/errors';
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -41,23 +45,22 @@ function toForm(settings: PlatformSettings): SettingsForm {
 function settingsError(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     if (error.errors?.length) {
-      return error.errors.join(' ');
+      return `${error.errors.join(' ')} Исправьте значения и повторите сохранение.`;
     }
-
-    return error.message;
   }
 
-  return fallback;
+  return userErrorMessage(error, fallback);
 }
 
 export function AdminSettingsPage() {
   const { status: authStatus, user } = useAuth();
+  const confirm = useConfirm();
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [message, setMessage] = useState<string | null>(null);
   const isAdmin = authStatus === 'authenticated' && user?.globalRole === 'admin';
 
@@ -83,7 +86,7 @@ export function AdminSettingsPage() {
           return;
         }
 
-        setError(settingsError(requestError, 'Не удалось загрузить настройки'));
+        setError(requestError);
       })
       .finally(() => {
         if (active) {
@@ -129,7 +132,7 @@ export function AdminSettingsPage() {
       .filter(Boolean);
 
     if (allowedExtensions.length === 0) {
-      setError('Укажите хотя бы одно разрешённое расширение.');
+      setError(new Error('Укажите хотя бы одно разрешённое расширение.'));
       return;
     }
 
@@ -149,7 +152,14 @@ export function AdminSettingsPage() {
       },
     };
 
-    if (!window.confirm('Сохранить настройки платформы? Изменения применяются без перезапуска.')) {
+    const confirmed = await confirm({
+      title: 'Сохранение настроек платформы',
+      message:
+        'Сохранить настройки платформы? Новые лимиты применятся ко всем пользователям без перезапуска сервисов.',
+      confirmLabel: 'Сохранить',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -173,7 +183,7 @@ export function AdminSettingsPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -183,11 +193,15 @@ export function AdminSettingsPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Настройки платформы доступны только после входа.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Настройки платформы доступны только после входа."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -197,11 +211,15 @@ export function AdminSettingsPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Доступ запрещён</h1>
-          <p className="lead">Настройки платформы доступны только администраторам.</p>
-          <Link className="button" to="/">
-            На главную
-          </Link>
+          <ForbiddenState
+            title="Доступ запрещён"
+            description="Настройки платформы доступны только администраторам."
+            action={
+              <Link className="button" to="/">
+                На главную
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -217,15 +235,15 @@ export function AdminSettingsPage() {
           сразу и записываются в журнал аудита.
         </p>
 
-        {loading ? <p className="muted">Загружаем настройки…</p> : null}
+        {loading ? <LoadingState label="Загружаем настройки…" /> : null}
 
         {!loading && error && !form ? (
-          <>
-            <p className="alert alert--error">{error}</p>
-            <button className="button button--secondary" type="button" onClick={retryLoad}>
-              Повторить
-            </button>
-          </>
+          <ErrorState
+            title={errorTitle(error, 'Не удалось загрузить настройки')}
+            message={settingsError(error, 'Не удалось загрузить настройки')}
+            nextAction="Проверьте подключение и повторите попытку."
+            onRetry={retryLoad}
+          />
         ) : null}
 
         {form ? (
@@ -374,8 +392,10 @@ export function AdminSettingsPage() {
               </div>
             </section>
 
-            {message ? <p className="alert alert--success">{message}</p> : null}
-            {error ? <p className="alert alert--error">{error}</p> : null}
+            {message ? <Alert tone="success">{message}</Alert> : null}
+            {error ? (
+              <Alert tone="error">{settingsError(error, 'Не удалось сохранить настройки')}</Alert>
+            ) : null}
 
             <div className="settings-actions">
               <button className="button" type="submit" disabled={saving}>

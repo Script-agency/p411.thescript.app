@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { createEntry, publishEntry, updateEntry, type EntryCreateInput } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { ForbiddenState, LoadingState } from '../components/states';
 import { EntryEditorForm, type EntryFormValues } from '../entries/EntryEditorForm';
 
 const INITIAL_VALUES: EntryFormValues = {
@@ -33,7 +34,7 @@ export function EntryCreatePage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -43,11 +44,15 @@ export function EntryCreatePage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Создавать записи могут только авторизованные пользователи.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Создавать записи могут только авторизованные пользователи."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );

@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 
 import { apiRequest, ApiError } from '../api';
 import { ResendEmailForm } from '../components/ResendEmailForm';
+import { Alert } from '../ui/Alert';
+import { userErrorMessage } from '../ui/errors';
 
 interface RegisterResponse {
   message: string;
@@ -51,13 +53,9 @@ export function RegisterPage() {
       setPassword('');
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.code === 'EMAIL_ALREADY_REGISTERED') {
-        setError('Этот email уже зарегистрирован.');
+        setError('Этот email уже зарегистрирован. Войдите или восстановите пароль.');
       } else {
-        setError(
-          requestError instanceof ApiError
-            ? requestError.message
-            : 'Не удалось создать аккаунт. Попробуйте позже.',
-        );
+        setError(userErrorMessage(requestError, 'Не удалось создать аккаунт'));
       }
     } finally {
       setSubmitting(false);
@@ -74,9 +72,9 @@ export function RegisterPage() {
             Мы отправили письмо с подтверждением на <strong>{registeredEmail}</strong>. Ссылка
             одноразовая и действует ограниченное время.
           </p>
-          <div className="alert alert--success">
+          <Alert tone="success">
             Аккаунт создан. Подтвердите email, чтобы завершить регистрацию.
-          </div>
+          </Alert>
           <ResendEmailForm initialEmail={registeredEmail} />
           <Link className="text-link" to="/">
             Вернуться на главную
@@ -138,7 +136,7 @@ export function RegisterPage() {
             />
           </label>
 
-          {error ? <p className="alert alert--error">{error}</p> : null}
+          {error ? <Alert tone="error">{error}</Alert> : null}
 
           <button className="button" type="submit" disabled={submitting}>
             {submitting ? 'Создаём аккаунт…' : 'Зарегистрироваться'}

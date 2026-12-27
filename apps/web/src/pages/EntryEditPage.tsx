@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { ApiError, fetchEntry, publishEntry, updateEntry, type EntryRecord } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../components/states';
 import { EntryEditorForm, type EntryFormValues } from '../entries/EntryEditorForm';
 
 export function EntryEditPage() {
@@ -52,7 +53,7 @@ export function EntryEditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -62,11 +63,15 @@ export function EntryEditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Редактирование доступно только авторизованным пользователям.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Редактирование доступно только авторизованным пользователям."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -76,11 +81,17 @@ export function EntryEditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Запись недоступна</h1>
-          <p className="lead">{error ?? 'Запись не найдена'}</p>
-          <Link className="button" to="/me/entries">
-            К моим записям
-          </Link>
+          <ErrorState
+            title="Запись недоступна"
+            message={error ?? 'Запись не найдена'}
+            nextAction="Проверьте, что запись не удалена и у вас есть права на её просмотр."
+            headingLevel={1}
+            action={
+              <Link className="button button--secondary" to="/me/entries">
+                К моим записям
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -96,11 +107,15 @@ export function EntryEditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Недостаточно прав</h1>
-          <p className="lead">Редактировать можно только свои записи.</p>
-          <Link className="button" to={`/entries/${entry.id}`}>
-            Открыть запись
-          </Link>
+          <ForbiddenState
+            title="Недостаточно прав"
+            description="Редактировать можно только свои записи. Если запись принадлежит другому автору, попросите администратора изменить её."
+            action={
+              <Link className="button button--secondary" to={`/entries/${entry.id}`}>
+                Открыть запись
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -110,11 +125,16 @@ export function EntryEditPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Запись удалена</h1>
-          <p className="lead">Сначала восстановите запись, затем её можно будет редактировать.</p>
-          <Link className="button" to={`/entries/${entry.id}`}>
-            Открыть запись
-          </Link>
+          <EmptyState
+            title="Запись удалена"
+            description="Сначала восстановите запись, затем её можно будет редактировать."
+            headingLevel={1}
+            action={
+              <Link className="button button--secondary" to={`/entries/${entry.id}`}>
+                Открыть запись
+              </Link>
+            }
+          />
         </div>
       </section>
     );

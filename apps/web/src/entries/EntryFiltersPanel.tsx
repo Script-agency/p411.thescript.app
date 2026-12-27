@@ -7,6 +7,7 @@ import {
   type EntryTag,
   type EntryType,
 } from '../api';
+import { Alert } from '../ui/Alert';
 import {
   ENTRY_FILTER_LANGUAGES,
   ENTRY_FILTER_SORTS,
@@ -321,7 +322,7 @@ export function EntryFiltersPanel({
         )}
       </div>
 
-      {formError ? <p className="alert alert--error">{formError}</p> : null}
+      {formError ? <Alert tone="error">{formError}</Alert> : null}
 
       <div className="filter-actions">
         <button className="button button--small" type="submit">

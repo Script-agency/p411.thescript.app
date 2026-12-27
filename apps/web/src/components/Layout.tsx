@@ -16,6 +16,28 @@ const API_STATUS_LABELS: Record<ApiState, string> = {
   offline: 'API недоступен',
 };
 
+function routeTitle(pathname: string): string {
+  if (pathname === '/') return 'Главная';
+  if (pathname === '/login') return 'Вход';
+  if (pathname === '/register') return 'Регистрация';
+  if (pathname === '/verify-email') return 'Подтверждение email';
+  if (pathname === '/forgot-password') return 'Восстановление пароля';
+  if (pathname === '/reset-password') return 'Сброс пароля';
+  if (pathname === '/me') return 'Профиль и настройки';
+  if (pathname === '/me/entries') return 'Мои записи';
+  if (pathname === '/search') return 'Поиск';
+  if (pathname === '/entries/new') return 'Создание записи';
+  if (/^\/entries\/[^/]+\/edit$/.test(pathname)) return 'Редактирование записи';
+  if (/^\/entries\/[^/]+$/.test(pathname)) return 'Запись';
+  if (pathname === '/entries') return 'Записи';
+  if (pathname === '/admin/users') return 'Пользователи — администрирование';
+  if (pathname === '/admin/categories') return 'Категории — администрирование';
+  if (pathname === '/admin/tags') return 'Теги — администрирование';
+  if (pathname === '/admin/audit') return 'Журнал аудита — администрирование';
+  if (pathname === '/admin/settings') return 'Настройки платформы — администрирование';
+  return 'Страница не найдена';
+}
+
 function MenuToggleIcon({ open }: { open: boolean }) {
   return (
     <svg
@@ -219,6 +241,13 @@ export function Layout() {
   const location = useLocation();
   const [apiState, setApiState] = useState<ApiState>('checking');
   const locationKey = `${location.pathname}${location.search}${location.hash}`;
+  const pageTitle = routeTitle(location.pathname);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = `${pageTitle} — Authority`;
+    }
+  }, [pageTitle]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -253,6 +282,10 @@ export function Layout() {
       <main id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
+
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {pageTitle}
+      </div>
 
       <footer className="footer">
         <span>{APP_NAME} · веб-платформа обмена знаниями</span>

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
-  ApiError,
   deleteEntry,
   fetchMyEntries,
   restoreEntry,
@@ -12,14 +11,23 @@ import {
   type EntryType,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../components/states';
 import { EntryCard } from '../entries/EntryCard';
 import { canRestoreEntry, ENTRY_STATUS_LABELS, ENTRY_TYPE_LABELS } from '../entries/entry-ui';
+import { Alert } from '../ui/Alert';
+import { useConfirm } from '../ui/confirm';
+import { errorTitle, userErrorMessage } from '../ui/errors';
 
 export function MyEntriesPage() {
   const { status: authStatus } = useAuth();
+  const confirm = useConfirm();
   const [data, setData] = useState<EntryListResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [actionMessage, setActionMessage] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<EntryStatus | ''>('');
   const [typeFilter, setTypeFilter] = useState<EntryType | ''>('');
   const [page, setPage] = useState(1);
@@ -61,11 +69,7 @@ export function MyEntriesPage() {
         }
 
         setData(null);
-        setError(
-          requestError instanceof ApiError
-            ? requestError.message
-            : 'Не удалось загрузить свои записи',
-        );
+        setError(requestError);
       });
 
     return () => {
@@ -74,21 +78,30 @@ export function MyEntriesPage() {
   }, [authStatus, page, statusFilter, typeFilter, reloadToken]);
 
   async function handleDelete(entry: EntrySummary): Promise<void> {
-    if (!window.confirm(`Удалить запись «${entry.title}»?`)) {
+    const confirmed = await confirm({
+      title: 'Удаление записи',
+      message: `Удалить запись «${entry.title}»? Она будет скрыта; восстановить её можно в течение 30 дней.`,
+      confirmLabel: 'Удалить',
+      tone: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
     setBusyId(entry.id);
     setActionMessage(null);
+    setActionError(null);
 
     try {
       await deleteEntry(entry.id);
-      setActionMessage('Запись удалена. Восстановить её можно в течение 30 дней.');
+      setActionMessage({
+        tone: 'success',
+        text: 'Запись удалена. Восстановить её можно в течение 30 дней.',
+      });
       setReloadToken((value) => value + 1);
     } catch (requestError) {
-      setActionMessage(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось удалить запись',
-      );
+      setActionError(userErrorMessage(requestError, 'Не удалось удалить запись'));
     } finally {
       setBusyId(null);
     }
@@ -97,25 +110,29 @@ export function MyEntriesPage() {
   async function handleRestore(entry: EntrySummary): Promise<void> {
     setBusyId(entry.id);
     setActionMessage(null);
+    setActionError(null);
 
     try {
       await restoreEntry(entry.id);
-      setActionMessage('Запись восстановлена.');
+      setActionMessage({ tone: 'success', text: 'Запись восстановлена.' });
       setReloadToken((value) => value + 1);
     } catch (requestError) {
-      setActionMessage(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось восстановить запись',
-      );
+      setActionError(userErrorMessage(requestError, 'Не удалось восстановить запись'));
     } finally {
       setBusyId(null);
     }
+  }
+
+  function retryLoad(): void {
+    setError(null);
+    setReloadToken((value) => value + 1);
   }
 
   if (authStatus === 'loading') {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -125,11 +142,15 @@ export function MyEntriesPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Список своих записей доступен только после входа.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Список своих записей доступен только после входа."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -191,16 +212,28 @@ export function MyEntriesPage() {
           </label>
         </div>
 
-        {actionMessage ? <p className="alert alert--success">{actionMessage}</p> : null}
-        {error ? <p className="alert alert--error">{error}</p> : null}
+        {actionMessage ? <Alert tone={actionMessage.tone}>{actionMessage.text}</Alert> : null}
+        {actionError ? <Alert tone="error">{actionError}</Alert> : null}
+        {error ? (
+          <ErrorState
+            title={errorTitle(error, 'Не удалось загрузить свои записи')}
+            message={userErrorMessage(error, 'Не удалось загрузить свои записи')}
+            onRetry={retryLoad}
+          />
+        ) : null}
 
-        {data === null && !error ? <p className="muted">Загружаем записи…</p> : null}
+        {data === null && !error ? <LoadingState label="Загружаем записи…" /> : null}
 
         {data && data.items.length === 0 ? (
-          <div className="empty-state">
-            <h2>Записей пока нет</h2>
-            <p className="muted">Созданные вами статьи и фрагменты кода появятся здесь.</p>
-          </div>
+          <EmptyState
+            title="Записей пока нет"
+            description="Созданные вами статьи и фрагменты кода появятся здесь."
+            action={
+              <Link className="button button--small" to="/entries/new">
+                Создать первую запись
+              </Link>
+            }
+          />
         ) : null}
 
         {data && data.items.length > 0 ? (

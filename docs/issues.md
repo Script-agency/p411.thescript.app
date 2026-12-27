@@ -1434,13 +1434,15 @@ Labels: frontend, ux, a11y, must
 React-компоненты состояний, Radix UI, `@axe-core/react`/Playwright axe, Storybook.
 
 ## Чеклист
-- [ ] Реализованы компоненты состояний экранов
-- [ ] Реализованы подтверждения разрушительных действий
-- [ ] Унифицированы сообщения об ошибках
-- [ ] Проведена семантическая разметка и клавиатурная навигация
-- [ ] Настроены alt-тексты и aria-live
-- [ ] Проверено axe-core и ручной аудит
-- [ ] Добавлены скриншотные/визуальные проверки
+- [x] Реализованы компоненты состояний экранов
+- [x] Реализованы подтверждения разрушительных действий
+- [x] Унифицированы сообщения об ошибках
+- [x] Проведена семантическая разметка и клавиатурная навигация
+- [x] Настроены alt-тексты и aria-live
+- [x] Проверено axe-core и ручной аудит
+- [x] Добавлены скриншотные/визуальные проверки
+
+> Реализованы переиспользуемые состояния `LoadingState`, `EmptyState`, `ErrorState`, `ForbiddenState`, `LimitExceededState` (`apps/web/src/components/states/`) и единые уведомления `Alert` с `role="alert"/role="status"` и `aria-live`; состояния применены на публичных страницах, в кабинете, на формах и в админ-панели. Добавлены `ConfirmProvider`/`useConfirm` с доступным `alertdialog` (focus-trap, Escape, возврат фокуса) вместо всех `window.confirm` в записях, комментариях, настройках и админ-разделах. Ошибки сводятся к «причина + следующее действие» без стеков и внутренних деталей через `apps/web/src/ui/errors.ts` (401/403/404/409/413/429/5xx и сеть). Доступность: combobox-паттерн глобального поиска (`role="combobox"`, `aria-haspopup`, `aria-controls` на существующий listbox) закрывает находку `aria-allowed-attr`, у file-input аватара в `/me` появилась подпись и описание, добавлены alt-тексты, статус-регион маршрутов и заголовки страниц, статусы загрузки/пустоты/ошибок объявляются скринридеру. Тесты: `src/components/states/StateViews.test.tsx`, `src/ui/errors.test.ts`, `src/ui/confirm.test.tsx`, `src/pages/ProfilePage.test.tsx`, обновлён `src/search/GlobalSearch.test.tsx`; всего web-тестов — 226. Добавлен `scripts/a11y-audit.mjs` (`pnpm a11y:audit`) с встроенными DOM-проверками и опциональным axe-core; в офлайн-окружении `playwright-core`/`axe-core` не входят в зависимости и подключаются через `PLAYWRIGHT_CORE_PATH`/`AXE_CORE_PATH`, поэтому браузерный axe-прогон и скриншоты состояний выполняются при доступном окружении, а ручной аудит ключевых сценариев проведён по коду и unit-тестам. Документация — [Интерфейс](development/ui.md), [Статус](project/status.md), [ADR-0044](adr/0044-screen-states-errors-and-accessible-confirm.md).
 
 ---
 

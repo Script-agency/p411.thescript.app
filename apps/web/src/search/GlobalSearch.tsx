@@ -67,6 +67,7 @@ export function GlobalSearch() {
     () => (activeIndex >= 0 ? `global-search-option-${activeIndex}` : undefined),
     [activeIndex],
   );
+  const suggestionsVisible = focused && open && (suggestions.length > 0 || loading);
 
   function chooseSuggestion(suggestion: SearchSuggestion): void {
     setOpen(false);
@@ -138,12 +139,14 @@ export function GlobalSearch() {
       <input
         className="global-search-input"
         type="search"
+        role="combobox"
         value={value}
         maxLength={200}
         placeholder="Поиск по базе знаний"
         aria-label="Поиск по базе знаний"
+        aria-haspopup="listbox"
         aria-autocomplete="list"
-        aria-expanded={open && suggestions.length > 0}
+        aria-expanded={suggestionsVisible}
         aria-controls="global-search-suggestions"
         aria-activedescendant={activeOptionId}
         autoComplete="off"
@@ -175,33 +178,38 @@ export function GlobalSearch() {
         Найти
       </button>
 
-      {focused && open && (suggestions.length > 0 || loading) ? (
-        <div
-          className="global-search-suggestions"
-          id="global-search-suggestions"
-          role="listbox"
-          aria-label="Подсказки поиска"
-        >
-          {loading && suggestions.length === 0 ? (
-            <p className="global-search-status">Ищем…</p>
-          ) : null}
-          {suggestions.map((suggestion, index) => (
-            <button
-              className={`global-search-suggestion${index === activeIndex ? ' is-active' : ''}`}
-              key={`${suggestion.type}-${suggestion.value}`}
-              id={`global-search-option-${index}`}
-              type="button"
-              role="option"
-              aria-selected={index === activeIndex}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => chooseSuggestion(suggestion)}
-            >
-              <span className="global-search-suggestion-type">{TYPE_LABELS[suggestion.type]}</span>
-              <span>{suggestion.label}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <div
+        className="global-search-suggestions"
+        id="global-search-suggestions"
+        role="listbox"
+        aria-label="Подсказки поиска"
+        hidden={!suggestionsVisible}
+      >
+        {suggestionsVisible && loading && suggestions.length === 0 ? (
+          <p className="global-search-status" role="status">
+            Ищем…
+          </p>
+        ) : null}
+        {suggestionsVisible
+          ? suggestions.map((suggestion, index) => (
+              <button
+                className={`global-search-suggestion${index === activeIndex ? ' is-active' : ''}`}
+                key={`${suggestion.type}-${suggestion.value}`}
+                id={`global-search-option-${index}`}
+                type="button"
+                role="option"
+                aria-selected={index === activeIndex}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => chooseSuggestion(suggestion)}
+              >
+                <span className="global-search-suggestion-type">
+                  {TYPE_LABELS[suggestion.type]}
+                </span>
+                <span>{suggestion.label}</span>
+              </button>
+            ))
+          : null}
+      </div>
     </form>
   );
 }

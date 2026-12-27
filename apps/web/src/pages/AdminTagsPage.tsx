@@ -11,7 +11,10 @@ import {
   type TagRenameInput,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../components/states';
 import { tagErrorMessage } from '../taxonomy/errors';
+import { Alert } from '../ui/Alert';
+import { useConfirm } from '../ui/confirm';
 import {
   buildTagDeleteConfirmation,
   buildTagMergeConfirmation,
@@ -25,6 +28,7 @@ const MAX_TAG_LENGTH = 50;
 
 export function AdminTagsPage() {
   const { status: authStatus, user } = useAuth();
+  const confirm = useConfirm();
   const [data, setData] = useState<AdminTagListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -285,7 +289,14 @@ export function AdminTagsPage() {
       return;
     }
 
-    if (!window.confirm(buildTagMergeConfirmation(mergeSource, mergeTarget))) {
+    const confirmed = await confirm({
+      title: 'Объединение тегов',
+      message: buildTagMergeConfirmation(mergeSource, mergeTarget),
+      confirmLabel: 'Объединить',
+      tone: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -316,7 +327,14 @@ export function AdminTagsPage() {
       return;
     }
 
-    if (!window.confirm(buildTagDeleteConfirmation(tag))) {
+    const confirmed = await confirm({
+      title: 'Удаление тега',
+      message: buildTagDeleteConfirmation(tag),
+      confirmLabel: 'Удалить',
+      tone: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -357,7 +375,7 @@ export function AdminTagsPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -367,11 +385,15 @@ export function AdminTagsPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Управление тегами доступно только после входа.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Управление тегами доступно только после входа."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -381,11 +403,15 @@ export function AdminTagsPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Доступ запрещён</h1>
-          <p className="lead">Управление тегами доступно только администраторам платформы.</p>
-          <Link className="button" to="/">
-            На главную
-          </Link>
+          <ForbiddenState
+            title="Доступ запрещён"
+            description="Управление тегами доступно только администраторам платформы."
+            action={
+              <Link className="button" to="/">
+                На главную
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -428,16 +454,8 @@ export function AdminTagsPage() {
           </div>
         </form>
 
-        {message ? (
-          <p className="alert alert--success" role="status">
-            {message}
-          </p>
-        ) : null}
-        {error ? (
-          <p className="alert alert--error" role="alert">
-            {error}
-          </p>
-        ) : null}
+        {message ? <Alert tone="success">{message}</Alert> : null}
+        {error ? <Alert tone="error">{error}</Alert> : null}
 
         <div className="taxonomy-layout">
           <section className="taxonomy-panel" aria-labelledby="tag-list-title">
@@ -449,39 +467,44 @@ export function AdminTagsPage() {
             </div>
 
             {loading && data !== null ? (
-              <p className="muted taxonomy-inline-status">Обновляем список…</p>
+              <LoadingState label="Обновляем список…" compact skeletonLines={0} />
             ) : null}
 
-            <div className="taxonomy-feedback" aria-live="polite">
-              {loadError ? (
-                <p className="alert alert--error" role="alert">
-                  {loadError}
-                </p>
-              ) : null}
-              {loadError ? (
-                <button
-                  className="button button--secondary button--small"
-                  type="button"
-                  onClick={retryLoad}
-                >
-                  Повторить
-                </button>
-              ) : null}
-            </div>
-
             {data === null ? (
-              loading && !loadError ? (
-                <p className="muted taxonomy-inline-status">Загружаем теги…</p>
+              loadError ? (
+                <div className="taxonomy-feedback">
+                  <ErrorState
+                    title="Не удалось загрузить теги"
+                    message={loadError}
+                    nextAction="Проверьте подключение и повторите попытку."
+                    onRetry={retryLoad}
+                    compact
+                  />
+                </div>
+              ) : loading ? (
+                <LoadingState label="Загружаем теги…" compact skeletonLines={0} />
               ) : null
             ) : data.items.length === 0 ? (
-              <div className="empty-state">
-                <h2>{query ? 'Теги не найдены' : 'Тегов пока нет'}</h2>
-                <p className="muted">
-                  {query
+              <EmptyState
+                title={query ? 'Теги не найдены' : 'Тегов пока нет'}
+                description={
+                  query
                     ? 'Измените поисковый запрос или сбросьте его.'
-                    : 'Теги появятся после добавления к записям.'}
-                </p>
-              </div>
+                    : 'Теги появятся после добавления к записям.'
+                }
+                action={
+                  query ? (
+                    <button
+                      className="button button--secondary button--small"
+                      type="button"
+                      onClick={resetSearch}
+                    >
+                      Сбросить поиск
+                    </button>
+                  ) : undefined
+                }
+                compact
+              />
             ) : (
               <div className="admin-table-wrap taxonomy-table-wrap">
                 <table className="admin-table taxonomy-table" aria-busy={rowsBusy}>
@@ -583,16 +606,8 @@ export function AdminTagsPage() {
             )}
 
             <div className="taxonomy-feedback" aria-live="polite">
-              {formMessage ? (
-                <p className="alert alert--success" role="status">
-                  {formMessage}
-                </p>
-              ) : null}
-              {formError ? (
-                <p className="alert alert--error" role="alert">
-                  {formError}
-                </p>
-              ) : null}
+              {formMessage ? <Alert tone="success">{formMessage}</Alert> : null}
+              {formError ? <Alert tone="error">{formError}</Alert> : null}
             </div>
 
             {isRenaming && renamingTag ? (

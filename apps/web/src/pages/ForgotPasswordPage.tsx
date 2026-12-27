@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError, requestPasswordReset } from '../api';
+import { requestPasswordReset } from '../api';
+import { Alert } from '../ui/Alert';
+import { userErrorMessage } from '../ui/errors';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -21,11 +23,7 @@ export function ForgotPasswordPage() {
         'Если аккаунт с таким email существует, мы отправили письмо со ссылкой для сброса пароля.',
       );
     } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Не удалось отправить письмо. Попробуйте позже.',
-      );
+      setError(userErrorMessage(requestError, 'Не удалось отправить письмо'));
     } finally {
       setSubmitting(false);
     }
@@ -56,8 +54,8 @@ export function ForgotPasswordPage() {
             />
           </label>
 
-          {message ? <p className="alert alert--success">{message}</p> : null}
-          {error ? <p className="alert alert--error">{error}</p> : null}
+          {message ? <Alert tone="success">{message}</Alert> : null}
+          {error ? <Alert tone="error">{error}</Alert> : null}
 
           <button className="button" type="submit" disabled={submitting}>
             {submitting ? 'Отправляем…' : 'Отправить ссылку'}

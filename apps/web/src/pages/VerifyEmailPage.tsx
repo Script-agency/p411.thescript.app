@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { apiRequest } from '../api';
 import { ResendEmailForm } from '../components/ResendEmailForm';
+import { LoadingState } from '../components/states';
+import { Alert } from '../ui/Alert';
 
 type VerificationStatus = 'checking' | 'success' | 'error';
 
@@ -43,16 +45,16 @@ export function VerifyEmailPage() {
         {status === 'checking' ? (
           <>
             <h1 className="auth-title">Проверяем ссылку…</h1>
-            <p className="lead">Это займёт несколько секунд.</p>
+            <LoadingState label="Проверяем ссылку…" hint="Это займёт несколько секунд." compact />
           </>
         ) : null}
 
         {status === 'success' ? (
           <>
             <h1 className="auth-title">Email подтверждён</h1>
-            <div className="alert alert--success">
+            <Alert tone="success">
               Адрес электронной почты подтверждён. Аккаунт готов к использованию.
-            </div>
+            </Alert>
             <div className="hero-actions">
               <Link className="button" to="/login">
                 Войти
@@ -67,9 +69,9 @@ export function VerifyEmailPage() {
         {status === 'error' ? (
           <>
             <h1 className="auth-title">Ссылка не сработала</h1>
-            <div className="alert alert--error">
+            <Alert tone="error">
               Ссылка недействительна, уже использована или срок её действия истёк.
-            </div>
+            </Alert>
             <ResendEmailForm />
             <Link className="text-link" to="/register">
               Зарегистрироваться заново

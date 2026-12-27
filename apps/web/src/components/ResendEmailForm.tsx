@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 
-import { apiRequest, ApiError } from '../api';
+import { apiRequest } from '../api';
+import { Alert } from '../ui/Alert';
+import { userErrorMessage } from '../ui/errors';
 
 interface ResendEmailFormProps {
   initialEmail?: string;
@@ -25,9 +27,7 @@ export function ResendEmailForm({ initialEmail = '' }: ResendEmailFormProps) {
       });
       setMessage('Если аккаунт существует и email ещё не подтверждён, письмо отправлено.');
     } catch (requestError) {
-      setError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось отправить письмо',
-      );
+      setError(userErrorMessage(requestError, 'Не удалось отправить письмо'));
     } finally {
       setSubmitting(false);
     }
@@ -54,8 +54,8 @@ export function ResendEmailForm({ initialEmail = '' }: ResendEmailFormProps) {
           {submitting ? 'Отправляем…' : 'Отправить ещё раз'}
         </button>
       </div>
-      {message ? <p className="alert alert--success">{message}</p> : null}
-      {error ? <p className="alert alert--error">{error}</p> : null}
+      {message ? <Alert tone="success">{message}</Alert> : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
     </form>
   );
 }

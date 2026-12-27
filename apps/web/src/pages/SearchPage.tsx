@@ -2,16 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
-  ApiError,
   fetchCategories,
   searchEntries,
   type CategoryNode,
   type EntryAuthor,
   type SearchResponse,
 } from '../api';
+import { EmptyState, ErrorState, LoadingState } from '../components/states';
 import { CopyTextButton } from '../entries/CopyTextButton';
 import { EntryFiltersPanel } from '../entries/EntryFiltersPanel';
 import { useMediaQuery } from '../entries/useMediaQuery';
+import { errorTitle, userErrorMessage } from '../ui/errors';
 import { SearchResultCard } from '../search/SearchResultCard';
 import {
   SEARCH_SORT_OPTIONS,
@@ -30,7 +31,8 @@ export function SearchPage() {
   const filters = useMemo(() => parseSearchFilters(new URLSearchParams(searchKey)), [searchKey]);
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1);
   const [data, setData] = useState<SearchResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const isNarrow = useMediaQuery('(max-width: 768px)');
@@ -87,15 +89,13 @@ export function SearchPage() {
         }
 
         setData(null);
-        setError(
-          requestError instanceof ApiError ? requestError.message : 'Не удалось выполнить поиск',
-        );
+        setError(requestError);
       });
 
     return () => {
       active = false;
     };
-  }, [filters, page]);
+  }, [filters, page, reloadToken]);
 
   const activeFilterCount = countActiveSearchFilters(filters);
   const filterOnlyCount = countActiveSearchFilters({ ...filters, q: '' });
@@ -196,48 +196,59 @@ export function SearchPage() {
           </div>
         ) : null}
 
-        {error ? <p className="alert alert--error">{error}</p> : null}
-        {data === null && !error ? <p className="muted">Ищем…</p> : null}
+        {error ? (
+          <ErrorState
+            title={errorTitle(error, 'Не удалось выполнить поиск')}
+            message={userErrorMessage(error, 'Не удалось выполнить поиск')}
+            onRetry={() => {
+              setError(null);
+              setReloadToken((value) => value + 1);
+            }}
+          />
+        ) : null}
+        {data === null && !error ? <LoadingState label="Ищем…" /> : null}
 
         {data && data.items.length === 0 ? (
-          <div className="empty-state">
-            <h2>{activeFilterCount > 0 ? 'Ничего не найдено' : 'Записей пока нет'}</h2>
-            <p className="muted">
-              {activeFilterCount > 0
+          <EmptyState
+            title={activeFilterCount > 0 ? 'Ничего не найдено' : 'Записей пока нет'}
+            description={
+              activeFilterCount > 0
                 ? 'Попробуйте изменить запрос или снять часть фильтров.'
-                : 'Опубликованные материалы появятся здесь.'}
-            </p>
-            {activeFilterCount > 0 ? (
-              <div className="entry-actions">
-                {filterOnlyCount > 0 ? (
+                : 'Опубликованные материалы появятся здесь.'
+            }
+            action={
+              activeFilterCount > 0 ? (
+                <>
+                  {filterOnlyCount > 0 ? (
+                    <button
+                      className="button button--secondary button--small"
+                      type="button"
+                      onClick={resetFilters}
+                    >
+                      Снять фильтры
+                    </button>
+                  ) : null}
+                  {filters.q ? (
+                    <button
+                      className="button button--secondary button--small"
+                      type="button"
+                      onClick={clearSearch}
+                    >
+                      Очистить поиск
+                    </button>
+                  ) : null}
                   <button
                     className="button button--secondary button--small"
                     type="button"
-                    onClick={resetFilters}
+                    disabled
+                    title="Доступно после подключения ИИ"
                   >
-                    Снять фильтры
+                    Спросить ИИ
                   </button>
-                ) : null}
-                {filters.q ? (
-                  <button
-                    className="button button--secondary button--small"
-                    type="button"
-                    onClick={clearSearch}
-                  >
-                    Очистить поиск
-                  </button>
-                ) : null}
-                <button
-                  className="button button--secondary button--small"
-                  type="button"
-                  disabled
-                  title="Доступно после подключения ИИ"
-                >
-                  Спросить ИИ
-                </button>
-              </div>
-            ) : null}
-          </div>
+                </>
+              ) : undefined
+            }
+          />
         ) : null}
 
         {data && data.items.length > 0 ? (

@@ -21,7 +21,7 @@
 ├─ .husky/                  Git-хуки
 ├─ .vscode/                 настройки и рекомендации VS Code
 ├─ package.json             корневые скрипты и инструменты
-├─ scripts/                 Playwright UX-аудит (`pnpm ux:audit`)
+├─ scripts/                 Playwright-аудиты UX (`pnpm ux:audit`) и доступности (`pnpm a11y:audit`)
 ├─ pnpm-workspace.yaml      список workspace-пакетов
 ├─ pnpm-lock.yaml           зафиксированные версии зависимостей
 ├─ tsconfig.base.json       общие настройки TypeScript
@@ -111,6 +111,7 @@ apps/api/
 - `POST /api/v1/entries/{id}/hide`;
 - `POST /api/v1/entries/{id}/unhide`;
 - `POST /api/v1/entries/{id}/restore`;
+- `GET /api/v1/entries/{id}/export/markdown`;
 - `GET/POST /api/v1/entries/{id}/attachments`;
 - `GET /api/v1/attachments/{id}`;
 - `GET /api/v1/attachments/{id}/link`;
@@ -120,10 +121,17 @@ apps/api/
 - `GET /api/v1/categories`;
 - `GET /api/v1/tags`;
 - `GET /api/v1/tags/autocomplete`;
+- `GET /api/v1/search`;
+- `GET /api/v1/search/suggest`;
 - `POST /api/v1/admin/categories`;
 - `PATCH/DELETE /api/v1/admin/categories/{id}`;
+- `GET /api/v1/admin/tags`;
 - `PATCH/DELETE /api/v1/admin/tags/{id}`;
-- `POST /api/v1/admin/tags/merge`.
+- `POST /api/v1/admin/tags/merge`;
+- `GET /api/v1/admin/users`;
+- `PATCH /api/v1/admin/users/{id}`;
+- `GET /api/v1/admin/audit`;
+- `GET/PATCH /api/v1/admin/settings`.
 
 Планируемые доменные модули перечислены в [архитектурном обзоре](../architecture/overview.md).
 
@@ -138,7 +146,8 @@ apps/web/
 │  ├─ App.tsx               маршруты SPA
 │  ├─ api.ts                fetch, access token, CSRF и auto-refresh
 │  ├─ auth/                 AuthProvider и состояние сессии
-│  ├─ components/           Layout с skip-link/мобильной навигацией, ThemeSelect и форма повторной отправки
+│  ├─ components/           Layout с skip-link/мобильной навигацией, ThemeSelect, ResendEmailForm и states/ (Loading/Empty/Error/Forbidden/LimitExceeded)
+│  ├─ ui/                   Alert, доступный ConfirmProvider/useConfirm и единый маппинг ошибок API
 │  ├─ theme/                тема: storage, resolve, ThemeProvider и тесты
 │  ├─ pages/                главная, auth, профиль, каталог, поиск, мои записи, запись, админ-страницы и настройки
 │  ├─ entries/              статусы, карточка, автор, фильтры, вложения, экспорт Markdown, форма, комментарии, MarkdownEditor, CodeBlock и предпросмотр
@@ -249,7 +258,8 @@ docs/
 │  ├─ 0040-entry-lifecycle-and-final-cleanup.md
 │  ├─ 0041-entry-markdown-export.md
 │  ├─ 0042-email-queue-templates-and-delivery-log.md
-│  └─ 0043-theme-tokens-and-prepaint.md
+│  ├─ 0043-theme-tokens-and-prepaint.md
+│  └─ 0044-screen-states-errors-and-accessible-confirm.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/

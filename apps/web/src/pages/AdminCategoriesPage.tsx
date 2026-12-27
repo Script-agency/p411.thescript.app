@@ -11,12 +11,15 @@ import {
   type CategoryUpdateInput,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../components/states';
 import {
   buildCategoryParentOptions,
   countCategoryNodes,
   findCategoryNode,
 } from '../taxonomy/category-tree';
 import { categoryErrorMessage } from '../taxonomy/errors';
+import { Alert } from '../ui/Alert';
+import { useConfirm } from '../ui/confirm';
 
 type CategoryFormMode = 'create' | 'edit';
 
@@ -163,6 +166,7 @@ function CategoryTree({
 
 export function AdminCategoriesPage() {
   const { status: authStatus, user } = useAuth();
+  const confirm = useConfirm();
   const [tree, setTree] = useState<CategoryNode[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [treeError, setTreeError] = useState<string | null>(null);
@@ -419,7 +423,14 @@ export function AdminCategoriesPage() {
         ? ` Внутри есть дочерние категории (${node.children.length}) — сначала удалите или переместите их.`
         : '';
 
-    if (!window.confirm(`Удалить категорию «${node.name}»?${childWarning} Действие необратимо.`)) {
+    const confirmed = await confirm({
+      title: 'Удаление категории',
+      message: `Удалить категорию «${node.name}»?${childWarning} Действие необратимо.`,
+      confirmLabel: 'Удалить',
+      tone: 'danger',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -450,7 +461,7 @@ export function AdminCategoriesPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -460,11 +471,15 @@ export function AdminCategoriesPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Управление категориями доступно только после входа.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Управление категориями доступно только после входа."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -474,11 +489,15 @@ export function AdminCategoriesPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Доступ запрещён</h1>
-          <p className="lead">Управление категориями доступно только администраторам платформы.</p>
-          <Link className="button" to="/">
-            На главную
-          </Link>
+          <ForbiddenState
+            title="Доступ запрещён"
+            description="Управление категориями доступно только администраторам платформы."
+            action={
+              <Link className="button" to="/">
+                На главную
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -519,46 +538,36 @@ export function AdminCategoriesPage() {
             </div>
 
             <div className="taxonomy-feedback" aria-live="polite">
-              {treeMessage ? (
-                <p className="alert alert--success" role="status">
-                  {treeMessage}
-                </p>
-              ) : null}
-              {treeError ? (
-                <p className="alert alert--error" role="alert">
-                  {treeError}
-                </p>
-              ) : null}
-              {treeError && tree === null ? (
-                <button
-                  className="button button--secondary button--small"
-                  type="button"
-                  onClick={retryLoad}
-                >
-                  Повторить
-                </button>
-              ) : null}
+              {treeMessage ? <Alert tone="success">{treeMessage}</Alert> : null}
+              {treeError && tree !== null ? <Alert tone="error">{treeError}</Alert> : null}
             </div>
 
             {loading && tree !== null && tree.length > 0 ? (
-              <p className="muted taxonomy-inline-status">Обновляем дерево…</p>
+              <LoadingState label="Обновляем дерево…" compact skeletonLines={0} />
             ) : null}
 
             <div className="taxonomy-tree-wrap" aria-busy={loading}>
               {tree === null ? (
-                loading && !treeError ? (
-                  <p className="muted taxonomy-inline-status">Загружаем категории…</p>
-                ) : null
+                treeError ? (
+                  <ErrorState
+                    title="Не удалось загрузить категории"
+                    message={treeError}
+                    nextAction="Проверьте подключение и повторите попытку."
+                    onRetry={retryLoad}
+                    compact
+                  />
+                ) : (
+                  <LoadingState label="Загружаем категории…" compact skeletonLines={0} />
+                )
               ) : tree.length === 0 ? (
                 loading ? (
-                  <p className="muted taxonomy-inline-status">Загружаем категории…</p>
+                  <LoadingState label="Загружаем категории…" compact skeletonLines={0} />
                 ) : (
-                  <div className="empty-state">
-                    <h2>Категорий пока нет</h2>
-                    <p className="muted">
-                      Создайте первую категорию в форме — она появится в дереве.
-                    </p>
-                  </div>
+                  <EmptyState
+                    title="Категорий пока нет"
+                    description="Создайте первую категорию в форме — она появится в дереве."
+                    compact
+                  />
                 )
               ) : (
                 <CategoryTree
@@ -587,16 +596,8 @@ export function AdminCategoriesPage() {
             </p>
 
             <div className="taxonomy-feedback" aria-live="polite">
-              {formMessage ? (
-                <p className="alert alert--success" role="status">
-                  {formMessage}
-                </p>
-              ) : null}
-              {formError ? (
-                <p className="alert alert--error" role="alert">
-                  {formError}
-                </p>
-              ) : null}
+              {formMessage ? <Alert tone="success">{formMessage}</Alert> : null}
+              {formError ? <Alert tone="error">{formError}</Alert> : null}
             </div>
 
             <form

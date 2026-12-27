@@ -13,12 +13,15 @@ import {
   type EntryRecord,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { Alert } from '../ui/Alert';
+import { useConfirm } from '../ui/confirm';
 import { AttachmentsSection } from '../entries/AttachmentsSection';
 import { CommentsSection } from '../entries/CommentsSection';
 import { CopyTextButton } from '../entries/CopyTextButton';
 import { EntryAuthor } from '../entries/EntryAuthor';
 import { EntryDownloadButton } from '../entries/EntryDownloadButton';
 import { MarkdownPreview } from '../entries/MarkdownPreview';
+import { ErrorState, ForbiddenState, LoadingState } from '../components/states';
 import {
   canHideEntry,
   canManageEntry,
@@ -227,6 +230,7 @@ export function EntryCopyExportPanel({
 export function EntryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user, status: authStatus } = useAuth();
+  const confirm = useConfirm();
   const [entry, setEntry] = useState<EntryRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
@@ -274,8 +278,18 @@ export function EntryDetailPage() {
 
     const confirmation = entryActionConfirmation(action, entry);
 
-    if (confirmation && !window.confirm(confirmation)) {
-      return;
+    if (confirmation) {
+      const confirmed = await confirm({
+        title: 'Подтвердите действие с записью',
+        message: confirmation,
+        confirmLabel:
+          action === 'delete' ? 'Удалить' : action === 'hide' ? 'Скрыть' : 'Подтвердить',
+        tone: action === 'delete' || action === 'hide' ? 'danger' : 'default',
+      });
+
+      if (!confirmed) {
+        return;
+      }
     }
 
     setBusyAction(action);
@@ -297,23 +311,38 @@ export function EntryDetailPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Загружаем запись…</p>
+          <LoadingState label="Загружаем запись…" />
         </div>
       </section>
     );
   }
 
   if (error || !entry) {
-    const title = errorStatus === 403 ? 'Доступ запрещён' : 'Запись недоступна';
+    const backLink = (
+      <Link className="button button--secondary" to={user ? '/me/entries' : '/'}>
+        {user ? 'К моим записям' : 'На главную'}
+      </Link>
+    );
 
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">{title}</h1>
-          <p className="lead">{error ?? 'Запись не найдена'}</p>
-          <Link className="text-link" to={user ? '/me/entries' : '/'}>
-            ← {user ? 'К моим записям' : 'На главную'}
-          </Link>
+          {errorStatus === 403 ? (
+            <ForbiddenState
+              title="Доступ запрещён"
+              description={error ?? 'Недостаточно прав для просмотра записи.'}
+              action={backLink}
+            />
+          ) : (
+            <ErrorState
+              title="Запись недоступна"
+              message={error ?? 'Запись не найдена'}
+              nextAction="Возможно, запись удалена или ссылка устарела. Проверьте адрес или обновите страницу."
+              headingLevel={1}
+              action={backLink}
+              onRetry={() => setReloadToken((value) => value + 1)}
+            />
+          )}
         </div>
       </section>
     );
@@ -352,16 +381,8 @@ export function EntryDetailPage() {
 
         <p className="lead">{entry.description || 'Описание не заполнено'}</p>
 
-        {message ? (
-          <p className="alert alert--success" role="status">
-            {message}
-          </p>
-        ) : null}
-        {actionError ? (
-          <p className="alert alert--error" role="alert">
-            {actionError}
-          </p>
-        ) : null}
+        {message ? <Alert tone="success">{message}</Alert> : null}
+        {actionError ? <Alert tone="error">{actionError}</Alert> : null}
 
         <EntryDetailActions
           entry={entry}

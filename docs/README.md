@@ -1,6 +1,6 @@
 # Документация проекта Authority
 
-Актуально на **26.12.2026**. Документация описывает требования, архитектурные решения, текущее состояние реализации и правила разработки.
+Актуально на **27.12.2026**. Документация описывает требования, архитектурные решения, текущее состояние реализации и правила разработки.
 
 ## С чего начать
 
@@ -114,7 +114,8 @@ docs/
     0040-entry-lifecycle-and-final-cleanup.md
     0041-entry-markdown-export.md
     0042-email-queue-templates-and-delivery-log.md
-0043-theme-tokens-and-prepaint.md
+    0043-theme-tokens-and-prepaint.md
+    0044-screen-states-errors-and-accessible-confirm.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -156,7 +157,7 @@ docs/
     docker.md                 образы, Compose-профиль app и CI registry
     email-deliverability.md    SPF/DKIM/DMARC, SMTP и мониторинг доставки
   project/
-    status.md                статус этапа 0 и известные ограничения
+    status.md                статус реализации и известные ограничения
     development-plan.md      план дальнейшей разработки и порядок реализации
   security/
     security-baseline.md     реализованные и запланированные меры

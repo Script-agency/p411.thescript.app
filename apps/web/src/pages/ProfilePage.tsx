@@ -1,20 +1,23 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError, apiRequest, updateProfile, uploadAvatar } from '../api';
+import { apiRequest, updateProfile, uploadAvatar } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { ForbiddenState, LoadingState } from '../components/states';
 import { useTheme } from '../theme/ThemeProvider';
+import { Alert } from '../ui/Alert';
+import { userErrorMessage } from '../ui/errors';
 import { THEME_OPTIONS, normalizeThemePreference } from '../theme/theme';
 
 export function ProfilePage() {
   const { user, status, updateUser } = useAuth();
   const { preference } = useTheme();
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<unknown>(null);
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<unknown>(null);
   const [avatarMessage, setAvatarMessage] = useState<string | null>(null);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<unknown>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
@@ -40,9 +43,7 @@ export function ProfilePage() {
       updateUser(updated);
       setProfileMessage('Профиль сохранён.');
     } catch (requestError) {
-      setProfileError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось сохранить профиль',
-      );
+      setProfileError(requestError);
     } finally {
       setSavingProfile(false);
     }
@@ -54,12 +55,12 @@ export function ProfilePage() {
     setAvatarMessage(null);
 
     if (!avatarFile) {
-      setAvatarError('Выберите изображение для аватара.');
+      setAvatarError(new Error('Выберите изображение для аватара.'));
       return;
     }
 
     if (avatarFile.size > 2 * 1024 * 1024) {
-      setAvatarError('Файл больше 2 MB.');
+      setAvatarError(new Error('Файл больше 2 MB.'));
       return;
     }
 
@@ -75,9 +76,7 @@ export function ProfilePage() {
         avatarInputRef.current.value = '';
       }
     } catch (requestError) {
-      setAvatarError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось загрузить аватар',
-      );
+      setAvatarError(requestError);
     } finally {
       setUploadingAvatar(false);
     }
@@ -95,17 +94,17 @@ export function ProfilePage() {
     const confirmation = String(formData.get('newPasswordConfirmation') ?? '');
 
     if (newPassword.length < 10) {
-      setPasswordError('Новый пароль должен содержать не менее 10 символов.');
+      setPasswordError(new Error('Новый пароль должен содержать не менее 10 символов.'));
       return;
     }
 
     if (!/\p{L}/u.test(newPassword) || !/\d/.test(newPassword)) {
-      setPasswordError('Пароль должен содержать хотя бы одну букву и одну цифру.');
+      setPasswordError(new Error('Пароль должен содержать хотя бы одну букву и одну цифру.'));
       return;
     }
 
     if (newPassword !== confirmation) {
-      setPasswordError('Новые пароли не совпадают.');
+      setPasswordError(new Error('Новые пароли не совпадают.'));
       return;
     }
 
@@ -120,9 +119,7 @@ export function ProfilePage() {
       form.reset();
       setPasswordMessage('Пароль изменён. Другие сессии завершены.');
     } catch (requestError) {
-      setPasswordError(
-        requestError instanceof ApiError ? requestError.message : 'Не удалось изменить пароль',
-      );
+      setPasswordError(requestError);
     } finally {
       setSavingPassword(false);
     }
@@ -132,7 +129,7 @@ export function ProfilePage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -142,11 +139,15 @@ export function ProfilePage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Профиль доступен только после входа.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Профиль доступен только после входа."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -172,21 +173,33 @@ export function ProfilePage() {
               </div>
             )}
             <form className="avatar-form" onSubmit={(event) => void handleAvatarSubmit(event)}>
+              <label className="avatar-file-label" htmlFor="avatar-file">
+                Файл аватара
+              </label>
               <input
                 ref={avatarInputRef}
+                id="avatar-file"
+                className="avatar-file-input"
                 type="file"
                 name="avatar"
                 accept="image/jpeg,image/png,image/webp"
+                aria-describedby="avatar-file-hint"
                 onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
               />
-              <p className="muted">JPEG, PNG или WebP, не более 2 MB.</p>
+              <p className="muted" id="avatar-file-hint">
+                JPEG, PNG или WebP, не более 2 MB.
+              </p>
               <button className="button button--secondary" type="submit" disabled={uploadingAvatar}>
                 {uploadingAvatar ? 'Загружаем…' : 'Загрузить аватар'}
               </button>
             </form>
           </div>
-          {avatarMessage ? <p className="alert alert--success">{avatarMessage}</p> : null}
-          {avatarError ? <p className="alert alert--error">{avatarError}</p> : null}
+          {avatarMessage ? <Alert tone="success">{avatarMessage}</Alert> : null}
+          {avatarError ? (
+            <Alert tone="error">
+              {userErrorMessage(avatarError, 'Не удалось загрузить аватар')}
+            </Alert>
+          ) : null}
         </section>
 
         <section className="profile-section" aria-labelledby="profile-main-title">
@@ -230,8 +243,12 @@ export function ProfilePage() {
               </select>
             </label>
 
-            {profileMessage ? <p className="alert alert--success">{profileMessage}</p> : null}
-            {profileError ? <p className="alert alert--error">{profileError}</p> : null}
+            {profileMessage ? <Alert tone="success">{profileMessage}</Alert> : null}
+            {profileError ? (
+              <Alert tone="error">
+                {userErrorMessage(profileError, 'Не удалось сохранить профиль')}
+              </Alert>
+            ) : null}
 
             <button className="button" type="submit" disabled={savingProfile}>
               {savingProfile ? 'Сохраняем…' : 'Сохранить профиль'}
@@ -276,8 +293,12 @@ export function ProfilePage() {
               />
             </label>
 
-            {passwordMessage ? <p className="alert alert--success">{passwordMessage}</p> : null}
-            {passwordError ? <p className="alert alert--error">{passwordError}</p> : null}
+            {passwordMessage ? <Alert tone="success">{passwordMessage}</Alert> : null}
+            {passwordError ? (
+              <Alert tone="error">
+                {userErrorMessage(passwordError, 'Не удалось изменить пароль')}
+              </Alert>
+            ) : null}
 
             <button className="button" type="submit" disabled={savingPassword}>
               {savingPassword ? 'Сохраняем…' : 'Изменить пароль'}

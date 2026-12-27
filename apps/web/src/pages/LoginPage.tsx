@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiError } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { Alert } from '../ui/Alert';
+import { userErrorMessage } from '../ui/errors';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -31,16 +33,16 @@ export function LoginPage() {
     } catch (requestError) {
       if (requestError instanceof ApiError) {
         if (requestError.code === 'INVALID_CREDENTIALS') {
-          setError('Неверный email или пароль.');
+          setError('Неверный email или пароль. Проверьте раскладку клавиатуры и попробуйте снова.');
         } else if (requestError.code === 'EMAIL_NOT_VERIFIED') {
-          setError('Email ещё не подтверждён. Проверьте почту.');
+          setError('Email ещё не подтверждён. Проверьте почту и перейдите по ссылке из письма.');
         } else if (requestError.code === 'ACCOUNT_BLOCKED') {
-          setError('Аккаунт заблокирован.');
+          setError('Аккаунт заблокирован администратором. Обратитесь к администратору платформы.');
         } else {
-          setError(requestError.message);
+          setError(userErrorMessage(requestError, 'Не удалось выполнить вход'));
         }
       } else {
-        setError('Не удалось выполнить вход. Попробуйте позже.');
+        setError(userErrorMessage(requestError, 'Не удалось выполнить вход'));
       }
     } finally {
       setSubmitting(false);
@@ -72,7 +74,7 @@ export function LoginPage() {
         </p>
 
         {resetSuccess ? (
-          <p className="alert alert--success">Пароль изменён. Войдите с новым паролем.</p>
+          <Alert tone="success">Пароль изменён. Войдите с новым паролем.</Alert>
         ) : null}
 
         <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
@@ -110,7 +112,7 @@ export function LoginPage() {
             </Link>
           </p>
 
-          {error ? <p className="alert alert--error">{error}</p> : null}
+          {error ? <Alert tone="error">{error}</Alert> : null}
 
           <button className="button" type="submit" disabled={submitting || status === 'loading'}>
             {submitting ? 'Входим…' : 'Войти'}

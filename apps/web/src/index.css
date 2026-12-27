@@ -3005,6 +3005,350 @@ textarea:focus-visible {
   }
 }
 
+/* UX-03: reusable screen states, alerts, accessible confirmation dialog and a11y fixes */
+
+.alert--info {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-text-soft);
+}
+
+.alert--warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.state {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 18px 0 0;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-soft);
+  text-align: left;
+}
+
+.state--compact {
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+.state--empty {
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 20px;
+  border-style: dashed;
+  background: transparent;
+  text-align: center;
+}
+
+.state--empty.state--compact {
+  flex-direction: row;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.state--error {
+  border-color: var(--color-border-danger);
+  background: var(--color-danger-soft);
+}
+
+.state--forbidden {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+}
+
+.state--limit {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+}
+
+.state--loading {
+  align-items: center;
+  border-style: dashed;
+  background: transparent;
+}
+
+.auth-card .state--forbidden,
+.auth-card .state--error,
+.auth-card .state--limit {
+  margin-top: 20px;
+}
+
+.state__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.state--compact .state__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.state--compact .state__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.state__icon--error {
+  background: var(--color-danger-soft-strong);
+  color: var(--color-danger-text);
+}
+
+.state__icon--forbidden,
+.state__icon--limit {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.state__spinner {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border: 2px solid var(--color-border-strong);
+  border-top-color: var(--color-accent-text);
+  border-radius: 50%;
+  animation: state-spin 0.9s linear infinite;
+}
+
+@keyframes state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.state__body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.state__title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.state__title.auth-title {
+  color: var(--color-text-strong);
+}
+
+.state__description,
+.state__hint {
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.state__hint {
+  color: var(--color-text-faint);
+  font-size: 0.85rem;
+}
+
+.state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.state--empty .state__actions {
+  justify-content: center;
+}
+
+.state__skeleton {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.state__skeleton-line {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--color-surface-hover);
+  animation: state-pulse 1.4s ease-in-out infinite;
+}
+
+.state__skeleton-line:nth-child(2) {
+  width: 82%;
+}
+
+.state__skeleton-line:nth-child(3) {
+  width: 64%;
+}
+
+@keyframes state-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.state .muted {
+  margin-top: 6px;
+}
+
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(2, 5, 12, 0.64);
+}
+
+.confirm-dialog {
+  width: min(460px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 18px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card, 0 24px 64px rgba(0, 0, 0, 0.45));
+}
+
+.confirm-dialog--danger {
+  border-color: var(--color-border-danger-strong);
+}
+
+.confirm-dialog__title {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.confirm-dialog__message {
+  margin: 10px 0 0;
+  color: var(--color-text-soft);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.confirm-dialog__actions .button {
+  min-height: 40px;
+}
+
+.avatar-file-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-text-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.avatar-file-input {
+  max-width: 100%;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.avatar-file-input::file-selector-button {
+  min-height: 36px;
+  margin-right: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface-control);
+  color: var(--color-text-soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+.avatar-file-input::file-selector-button:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-text-hover);
+}
+
+.avatar-file-input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.global-search-input[role='combobox']:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.global-search-suggestions[hidden] {
+  display: none;
+}
+
+.admin-table-wrap,
+.taxonomy-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 560px) {
+  .state {
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .state--compact {
+    flex-direction: row;
+  }
+
+  .state__actions,
+  .confirm-dialog__actions {
+    width: 100%;
+  }
+
+  .state__actions .button,
+  .confirm-dialog__actions .button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state__spinner,
+  .state__skeleton-line {
+    animation: none;
+  }
+
+  .state,
+  .confirm-dialog,
+  .state__icon {
+    transition: none;
+  }
+}
+
 /* Gentle transitions for theme-sensitive surfaces and controls. */
 body,
 .topbar,

@@ -10,7 +10,11 @@ import {
   type AuthUser,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../components/states';
 import { formatDateTime } from '../entries/entry-ui';
+import { Alert } from '../ui/Alert';
+import { useConfirm } from '../ui/confirm';
+import { errorTitle, userErrorMessage } from '../ui/errors';
 
 type RoleFilter = '' | AuthUser['globalRole'];
 type StatusFilter = '' | AuthUser['status'];
@@ -28,21 +32,20 @@ const STATUS_LABELS: Record<AuthUser['status'], string> = {
 function userActionError(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     if (error.code === 'LAST_ADMIN_PROTECTED') {
-      return 'Нельзя снять роль или заблокировать последнего активного администратора.';
+      return 'Нельзя снять роль или заблокировать последнего активного администратора. Назначьте другого администратора и повторите действие.';
     }
 
     if (error.code === 'CANNOT_BLOCK_SELF') {
-      return 'Нельзя заблокировать собственный аккаунт.';
+      return 'Нельзя заблокировать собственный аккаунт. Используйте выход из сессии в профиле.';
     }
-
-    return error.message;
   }
 
-  return fallback;
+  return userErrorMessage(error, fallback);
 }
 
 export function AdminUsersPage() {
   const { status: authStatus, user, updateUser } = useAuth();
+  const confirm = useConfirm();
   const [data, setData] = useState<AdminUserListResponse | null>(null);
   const [queryInput, setQueryInput] = useState('');
   const [query, setQuery] = useState('');
@@ -50,7 +53,7 @@ export function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('');
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const isAdmin = authStatus === 'authenticated' && user?.globalRole === 'admin';
@@ -91,7 +94,7 @@ export function AdminUsersPage() {
         }
 
         setData(null);
-        setError(userActionError(requestError, 'Не удалось загрузить пользователей'));
+        setError(requestError);
       });
 
     return () => {
@@ -119,7 +122,17 @@ export function AdminUsersPage() {
     confirmation: string,
     successMessage: string,
   ): Promise<void> {
-    if (!window.confirm(confirmation)) {
+    const destructive = Boolean(
+      input.status === 'blocked' || input.revokeSessions || input.globalRole !== undefined,
+    );
+    const confirmed = await confirm({
+      title: 'Подтвердите действие с пользователем',
+      message: confirmation,
+      confirmLabel: 'Подтвердить',
+      tone: destructive ? 'danger' : 'default',
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -147,7 +160,7 @@ export function AdminUsersPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <p className="muted">Проверяем сессию…</p>
+          <LoadingState label="Проверяем сессию…" compact />
         </div>
       </section>
     );
@@ -157,11 +170,15 @@ export function AdminUsersPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Нужен вход</h1>
-          <p className="lead">Администрирование доступно только после входа.</p>
-          <Link className="button" to="/login">
-            Войти
-          </Link>
+          <ForbiddenState
+            title="Нужен вход"
+            description="Администрирование доступно только после входа."
+            action={
+              <Link className="button" to="/login">
+                Войти
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -171,11 +188,15 @@ export function AdminUsersPage() {
     return (
       <section className="auth-page">
         <div className="auth-card">
-          <h1 className="auth-title">Доступ запрещён</h1>
-          <p className="lead">Раздел доступен только администраторам платформы.</p>
-          <Link className="button" to="/">
-            На главную
-          </Link>
+          <ForbiddenState
+            title="Доступ запрещён"
+            description="Раздел доступен только администраторам платформы."
+            action={
+              <Link className="button" to="/">
+                На главную
+              </Link>
+            }
+          />
         </div>
       </section>
     );
@@ -249,16 +270,37 @@ export function AdminUsersPage() {
           </div>
         </form>
 
-        {message ? <p className="alert alert--success">{message}</p> : null}
-        {error ? <p className="alert alert--error">{error}</p> : null}
+        {message ? <Alert tone="success">{message}</Alert> : null}
+        {error && data ? (
+          <Alert tone="error">{userActionError(error, 'Не удалось обновить пользователя')}</Alert>
+        ) : null}
+        {error && data === null ? (
+          <ErrorState
+            title={errorTitle(error, 'Не удалось загрузить пользователей')}
+            message={userActionError(error, 'Не удалось загрузить пользователей')}
+            onRetry={() => {
+              setError(null);
+              setReloadToken((value) => value + 1);
+            }}
+          />
+        ) : null}
 
-        {data === null && !error ? <p className="muted">Загружаем пользователей…</p> : null}
+        {data === null && !error ? <LoadingState label="Загружаем пользователей…" /> : null}
 
         {data && data.items.length === 0 ? (
-          <div className="empty-state">
-            <h2>Пользователи не найдены</h2>
-            <p className="muted">Измените поисковый запрос или сбросьте фильтры.</p>
-          </div>
+          <EmptyState
+            title="Пользователи не найдены"
+            description="Измените поисковый запрос или сбросьте фильтры."
+            action={
+              <button
+                className="button button--secondary button--small"
+                type="button"
+                onClick={resetFilters}
+              >
+                Сбросить фильтры
+              </button>
+            }
+          />
         ) : null}
 
         {data && data.items.length > 0 ? (

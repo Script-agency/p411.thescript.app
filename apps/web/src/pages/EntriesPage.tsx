@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import {
-  ApiError,
   fetchCategories,
   fetchEntries,
   type CategoryNode,
@@ -10,6 +9,7 @@ import {
   type EntryListResponse,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { EmptyState, ErrorState, LoadingState } from '../components/states';
 import { CopyTextButton } from '../entries/CopyTextButton';
 import { EntryCard } from '../entries/EntryCard';
 import { EntryFiltersPanel } from '../entries/EntryFiltersPanel';
@@ -22,6 +22,8 @@ import {
   type EntryFilters,
 } from '../entries/entry-filters';
 import { useMediaQuery } from '../entries/useMediaQuery';
+import { Alert } from '../ui/Alert';
+import { errorTitle, userErrorMessage } from '../ui/errors';
 
 const PAGE_SIZE = 10;
 
@@ -32,7 +34,8 @@ export function EntriesPage() {
   const filters = useMemo(() => parseEntryFilters(new URLSearchParams(filterKey)), [filterKey]);
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1);
   const [data, setData] = useState<EntryListResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -91,15 +94,13 @@ export function EntriesPage() {
         }
 
         setData(null);
-        setError(
-          requestError instanceof ApiError ? requestError.message : 'Не удалось загрузить записи',
-        );
+        setError(requestError);
       });
 
     return () => {
       active = false;
     };
-  }, [filters, page]);
+  }, [filters, page, reloadToken]);
 
   const activeFilterCount = countActiveEntryFilters(filters);
   const categoryNames = useMemo(
@@ -288,7 +289,9 @@ export function EntriesPage() {
           </div>
         ) : null}
 
-        {categoriesError ? <p className="alert alert--error">{categoriesError}</p> : null}
+        {categoriesError ? (
+          <Alert tone="error">{categoriesError}. Повторите попытку позже.</Alert>
+        ) : null}
 
         {activeChips.length > 0 ? (
           <div className="active-filters" aria-label="Активные фильтры">
@@ -310,37 +313,48 @@ export function EntriesPage() {
           </div>
         ) : null}
 
-        {error ? <p className="alert alert--error">{error}</p> : null}
-        {data === null && !error ? <p className="muted">Загружаем записи…</p> : null}
+        {error ? (
+          <ErrorState
+            title={errorTitle(error, 'Не удалось загрузить записи')}
+            message={userErrorMessage(error, 'Не удалось загрузить записи')}
+            onRetry={() => {
+              setError(null);
+              setReloadToken((value) => value + 1);
+            }}
+          />
+        ) : null}
+        {data === null && !error ? <LoadingState label="Загружаем записи…" /> : null}
 
         {data && data.items.length === 0 ? (
-          <div className="empty-state">
-            <h2>{activeFilterCount > 0 ? 'Ничего не найдено' : 'Записей нет'}</h2>
-            <p className="muted">
-              {activeFilterCount > 0
+          <EmptyState
+            title={activeFilterCount > 0 ? 'Ничего не найдено' : 'Записей нет'}
+            description={
+              activeFilterCount > 0
                 ? 'Попробуйте изменить или снять часть фильтров.'
-                : 'Опубликованные материалы появятся здесь.'}
-            </p>
-            {activeFilterCount > 0 ? (
-              <div className="entry-actions">
-                <button
-                  className="button button--secondary button--small"
-                  type="button"
-                  onClick={resetFilters}
-                >
-                  Снять фильтры
-                </button>
-                <button
-                  className="button button--secondary button--small"
-                  type="button"
-                  disabled
-                  title="Доступно после подключения ИИ"
-                >
-                  Спросить ИИ
-                </button>
-              </div>
-            ) : null}
-          </div>
+                : 'Опубликованные материалы появятся здесь.'
+            }
+            action={
+              activeFilterCount > 0 ? (
+                <>
+                  <button
+                    className="button button--secondary button--small"
+                    type="button"
+                    onClick={resetFilters}
+                  >
+                    Снять фильтры
+                  </button>
+                  <button
+                    className="button button--secondary button--small"
+                    type="button"
+                    disabled
+                    title="Доступно после подключения ИИ"
+                  >
+                    Спросить ИИ
+                  </button>
+                </>
+              ) : undefined
+            }
+          />
         ) : null}
 
         {data && data.items.length > 0 ? (
