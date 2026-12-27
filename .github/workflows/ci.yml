@@ -118,12 +118,24 @@ jobs:
 
       - name: Prepare image names
         id: images
+        env:
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          repo=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
+          owner=$(echo "$REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          repo=$(echo "$REPOSITORY_NAME" | tr '[:upper:]' '[:lower:]')
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            ref="pr-${PR_NUMBER}"
+          else
+            ref="$REF_NAME"
+          fi
           echo "api=ghcr.io/${owner}/${repo}-api" >> "$GITHUB_OUTPUT"
           echo "worker=ghcr.io/${owner}/${repo}-worker" >> "$GITHUB_OUTPUT"
           echo "web=ghcr.io/${owner}/${repo}-web" >> "$GITHUB_OUTPUT"
+          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -142,11 +154,10 @@ jobs:
           context: .
           file: docker/api.Dockerfile
           target: runtime
-          push: ${{ github.event_name == 'push' }}
           load: true
           tags: |
             ${{ steps.images.outputs.api }}:${{ github.sha }}
-            ${{ steps.images.outputs.api }}:${{ github.ref_name }}
+            ${{ steps.images.outputs.api }}:${{ steps.images.outputs.ref }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -156,11 +167,10 @@ jobs:
           context: .
           file: docker/api.Dockerfile
           target: runtime
-          push: ${{ github.event_name == 'push' }}
           load: true
           tags: |
             ${{ steps.images.outputs.worker }}:${{ github.sha }}
-            ${{ steps.images.outputs.worker }}:${{ github.ref_name }}
+            ${{ steps.images.outputs.worker }}:${{ steps.images.outputs.ref }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -170,17 +180,16 @@ jobs:
           context: .
           file: docker/web.Dockerfile
           target: runtime
-          push: ${{ github.event_name == 'push' }}
           load: true
           build-args: VITE_API_URL=/api/v1
           tags: |
             ${{ steps.images.outputs.web }}:${{ github.sha }}
-            ${{ steps.images.outputs.web }}:${{ github.ref_name }}
+            ${{ steps.images.outputs.web }}:${{ steps.images.outputs.ref }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Scan API image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.api }}:${{ github.sha }}
           format: sarif
@@ -190,7 +199,7 @@ jobs:
           exit-code: '0'
 
       - name: Scan worker image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.worker }}:${{ github.sha }}
           format: sarif
@@ -200,7 +209,7 @@ jobs:
           exit-code: '0'
 
       - name: Scan web image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.web }}:${{ github.sha }}
           format: sarif
@@ -230,6 +239,20 @@ jobs:
             fi
           done
           exit "$found"
+
+      - name: Push images to GitHub Container Registry
+        if: github.event_name == 'push' && success()
+        env:
+          IMAGE_API: ${{ steps.images.outputs.api }}
+          IMAGE_WORKER: ${{ steps.images.outputs.worker }}
+          IMAGE_WEB: ${{ steps.images.outputs.web }}
+          IMAGE_REF: ${{ steps.images.outputs.ref }}
+          IMAGE_SHA: ${{ github.sha }}
+        run: |
+          for image in "$IMAGE_API" "$IMAGE_WORKER" "$IMAGE_WEB"; do
+            docker push "${image}:${IMAGE_SHA}"
+            docker push "${image}:${IMAGE_REF}"
+          done
 
   e2e:
     name: E2E (Playwright)
@@ -318,7 +341,6 @@ jobs:
       E2E_API_URL: http://localhost:3000/api/v1
       E2E_MAILPIT_URL: http://localhost:8025
       E2E_BROWSER_CHANNEL: chrome
-      PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/pw/node_modules/playwright-core
 
     steps:
       - name: Checkout
@@ -368,6 +390,8 @@ jobs:
           exit 1
 
       - name: Run E2E suite
+        env:
+          PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/pw/node_modules/playwright-core
         run: pnpm test:e2e
 
       - name: Upload E2E report
