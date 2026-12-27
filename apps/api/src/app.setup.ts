@@ -79,6 +79,7 @@ export function configureApp(app: INestApplication, config: ConfigService<Env, t
       'Authorization',
       'Content-Type',
       'Idempotency-Key',
+      'X-Captcha-Token',
       'X-CSRF-Token',
       'X-Request-Id',
     ],

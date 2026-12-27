@@ -186,6 +186,17 @@ describe('API foundation (e2e)', () => {
     expect(normalizedExposedHeaders).toEqual(
       expect.arrayContaining(['content-disposition', 'retry-after', 'x-request-id']),
     );
+
+    const preflight = await request(app.getHttpServer())
+      .options('/api/v1/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type,x-captcha-token');
+
+    expect(preflight.status).toBe(204);
+    expect(String(preflight.headers['access-control-allow-headers']).toLowerCase()).toContain(
+      'x-captcha-token',
+    );
   });
 
   it('issues a readable CSRF cookie', async () => {
