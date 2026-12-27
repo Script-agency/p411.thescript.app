@@ -362,6 +362,41 @@ describe('Auth sessions (e2e)', () => {
     expect(refresh.status).toBe(401);
   });
 
+  it('keeps logout idempotent and clears the cookie without a valid access token', async () => {
+    const email = uniqueEmail();
+    await registerUser(email);
+    const session = await login(email);
+
+    const withoutAccess = await request(app.getHttpServer())
+      .post('/api/v1/auth/logout')
+      .set('Cookie', [`refresh_token=${session.refreshToken}`, `csrf_token=${session.csrfToken}`])
+      .set('x-csrf-token', session.csrfToken);
+
+    expect(withoutAccess.status).toBe(204);
+    expect(
+      (Array.isArray(withoutAccess.headers['set-cookie'])
+        ? withoutAccess.headers['set-cookie']
+        : [withoutAccess.headers['set-cookie']]
+      ).some(
+        (cookie: unknown) =>
+          typeof cookie === 'string' &&
+          cookie.startsWith('refresh_token=;') &&
+          cookie.includes('Path=/api/v1/auth'),
+      ),
+    ).toBe(true);
+
+    const expiredAccess = await request(app.getHttpServer())
+      .post('/api/v1/auth/logout')
+      .set('Authorization', 'Bearer expired-or-invalid-token')
+      .set('Cookie', [`refresh_token=${session.refreshToken}`, `csrf_token=${session.csrfToken}`])
+      .set('x-csrf-token', session.csrfToken);
+
+    expect(expiredAccess.status).toBe(204);
+
+    const anonymous = await request(app.getHttpServer()).post('/api/v1/auth/logout');
+    expect(anonymous.status).toBe(204);
+  });
+
   it('revokes all sessions with logout-all', async () => {
     const email = uniqueEmail();
     await registerUser(email);

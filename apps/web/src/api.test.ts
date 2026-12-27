@@ -12,6 +12,7 @@ import {
   fetchAdminTags,
   hideEntry,
   login,
+  logout,
   mergeTags,
   refreshSession,
   renameTag,
@@ -174,6 +175,25 @@ describe('refreshSession', () => {
         user,
       }),
     );
+  });
+});
+
+describe('logout', () => {
+  it('calls the idempotent logout endpoint without a refresh retry', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ accessToken: 'token-1', user } satisfies AuthResponse))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: '' });
+
+    await login('user@example.com', 'password');
+    await logout();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`${apiBaseUrl}/auth/logout`);
+    const headers = fetchMock.mock.calls[1]?.[1]?.headers as Headers;
+    expect(headers.get('Authorization')).toBe('Bearer token-1');
   });
 });
 

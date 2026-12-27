@@ -667,19 +667,9 @@ async function requestRefreshSession(): Promise<AuthResponse | null> {
 
 async function logoutRequest(path: '/auth/logout' | '/auth/logout-all'): Promise<void> {
   try {
+    // The API logout is idempotent and clears the refresh cookie even when the
+    // access token is expired or already revoked, so no refresh retry is needed.
     await rawRequest<void>(path, { method: 'POST' }, getAccessToken());
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) {
-      throw error;
-    }
-
-    const refreshed = await refreshSession();
-
-    if (!refreshed) {
-      throw error;
-    }
-
-    await rawRequest<void>(path, { method: 'POST' }, refreshed.accessToken);
   } finally {
     setAccessToken(null);
   }

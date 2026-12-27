@@ -12,7 +12,11 @@ import { and, eq } from 'drizzle-orm';
 
 import { refreshSessions, users } from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
-import { IS_OPTIONAL_AUTH_KEY, IS_PUBLIC_KEY } from './access.decorators';
+import {
+  IS_OPTIONAL_AUTH_KEY,
+  IS_PUBLIC_KEY,
+  OPTIONAL_AUTH_IGNORE_INVALID_KEY,
+} from './access.decorators';
 import type { AccessTokenPayload, AuthenticatedRequest, Database } from './auth.types';
 import { publicUserColumns } from './auth.types';
 
@@ -39,6 +43,12 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    const ignoreInvalidToken =
+      isOptional &&
+      this.reflector.getAllAndOverride<boolean>(OPTIONAL_AUTH_IGNORE_INVALID_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
     const authorization = request.headers.authorization;
 
     if (isOptional && !authorization) {
@@ -46,6 +56,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (!authorization?.startsWith('Bearer ')) {
+      if (ignoreInvalidToken) {
+        return true;
+      }
+
       throw new UnauthorizedException({
         code: 'UNAUTHORIZED',
         detail: 'Access token is missing',
@@ -55,6 +69,10 @@ export class JwtAuthGuard implements CanActivate {
     const token = authorization.slice('Bearer '.length).trim();
 
     if (!token) {
+      if (ignoreInvalidToken) {
+        return true;
+      }
+
       throw new UnauthorizedException({
         code: 'UNAUTHORIZED',
         detail: 'Access token is missing',
@@ -66,6 +84,10 @@ export class JwtAuthGuard implements CanActivate {
     try {
       payload = await this.jwt.verifyAsync<AccessTokenPayload>(token);
     } catch {
+      if (ignoreInvalidToken) {
+        return true;
+      }
+
       throw new UnauthorizedException({
         code: 'UNAUTHORIZED',
         detail: 'Access token is invalid or expired',
@@ -73,6 +95,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string') {
+      if (ignoreInvalidToken) {
+        return true;
+      }
+
       throw new UnauthorizedException({
         code: 'UNAUTHORIZED',
         detail: 'Access token is invalid',
@@ -94,6 +120,10 @@ export class JwtAuthGuard implements CanActivate {
       .limit(1);
 
     if (!record || record.session.revokedAt || record.session.expiresAt <= new Date()) {
+      if (ignoreInvalidToken) {
+        return true;
+      }
+
       throw new UnauthorizedException({
         code: 'UNAUTHORIZED',
         detail: 'Session is invalid or revoked',
@@ -101,6 +131,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (record.user.status !== 'active') {
+      if (ignoreInvalidToken) {
+        return true;
+      }
+
       throw new ForbiddenException({
         code: 'ACCOUNT_BLOCKED',
         detail: 'Account is blocked',
@@ -108,6 +142,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (!record.user.emailVerifiedAt) {
+      if (ignoreInvalidToken) {
+        return true;
+      }
+
       throw new ForbiddenException({
         code: 'EMAIL_NOT_VERIFIED',
         detail: 'Email is not verified',

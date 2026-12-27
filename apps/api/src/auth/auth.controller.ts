@@ -18,7 +18,7 @@ import {
 } from '../common/security/auth-cookies';
 import type { AuditRequestContext } from '../audit/audit.service';
 import type { Env } from '../config/env.schema';
-import { Public } from './access.decorators';
+import { OptionalAuth, Public } from './access.decorators';
 import { AuthService, type RegisterResult } from './auth.service';
 import type { AuthResponse, AuthenticatedRequest } from './auth.types';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -153,6 +153,7 @@ export class AuthController {
     }
   }
 
+  @OptionalAuth({ ignoreInvalidToken: true })
   @Post('logout')
   @HttpCode(204)
   async logout(
@@ -161,17 +162,16 @@ export class AuthController {
   ): Promise<void> {
     const auth = request.auth;
 
-    if (!auth) {
-      throw new UnauthorizedException({
-        code: 'UNAUTHORIZED',
-        detail: 'Access token is missing',
-      });
+    try {
+      if (auth) {
+        await this.authService.logout(auth.user.id, auth.sessionId, this.getAuditContext(request));
+      }
+    } finally {
+      this.clearRefreshCookie(response);
     }
-
-    await this.authService.logout(auth.user.id, auth.sessionId, this.getAuditContext(request));
-    this.clearRefreshCookie(response);
   }
 
+  @OptionalAuth({ ignoreInvalidToken: true })
   @Post('logout-all')
   @HttpCode(204)
   async logoutAll(
@@ -180,15 +180,13 @@ export class AuthController {
   ): Promise<void> {
     const auth = request.auth;
 
-    if (!auth) {
-      throw new UnauthorizedException({
-        code: 'UNAUTHORIZED',
-        detail: 'Access token is missing',
-      });
+    try {
+      if (auth) {
+        await this.authService.logoutAll(auth.user.id, this.getAuditContext(request));
+      }
+    } finally {
+      this.clearRefreshCookie(response);
     }
-
-    await this.authService.logoutAll(auth.user.id, this.getAuditContext(request));
-    this.clearRefreshCookie(response);
   }
 
   private getAuditContext(request: Request): AuditRequestContext {
