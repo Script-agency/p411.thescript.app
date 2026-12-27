@@ -255,6 +255,32 @@ describe('Profile settings (e2e)', () => {
 
     expect(empty.status).toBe(400);
     expect(empty.body.code).toBe('EMPTY_PROFILE_UPDATE');
+
+    const externalAvatar = await request(app.getHttpServer())
+      .patch('/api/v1/me')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({ avatarUrl: 'https://tracker.example/avatar.png' });
+
+    expect(externalAvatar.status).toBe(400);
+    expect(externalAvatar.body.code).toBe('VALIDATION_ERROR');
+
+    const foreignAvatar = await request(app.getHttpServer())
+      .patch('/api/v1/me')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({
+        avatarUrl: '/api/v1/avatars/22222222-2222-4222-8222-222222222222?v=1234567890',
+      });
+
+    expect(foreignAvatar.status).toBe(400);
+    expect(foreignAvatar.body.code).toBe('AVATAR_URL_NOT_ALLOWED');
+
+    const ownAvatar = await request(app.getHttpServer())
+      .patch('/api/v1/me')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({ avatarUrl: `/api/v1/avatars/${session.userId}?v=1234567890` });
+
+    expect(ownAvatar.status).toBe(200);
+    expect(ownAvatar.body.avatarUrl).toBe(`/api/v1/avatars/${session.userId}?v=1234567890`);
   });
 
   it('uploads, serves and validates an avatar', async () => {
@@ -280,7 +306,25 @@ describe('Profile settings (e2e)', () => {
 
     expect(avatar.status).toBe(200);
     expect(avatar.headers['content-type']).toContain('image/png');
+    expect(avatar.headers['x-content-type-options']).toBe('nosniff');
+    expect(avatar.headers['cache-control']).toBe('public, max-age=3600');
     expect(avatar.body.length).toBeGreaterThan(0);
+
+    const versioned = await request(app.getHttpServer()).get(
+      `/api/v1/avatars/${session.userId}?v=1234567890`,
+    );
+    expect(versioned.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+
+    const fakePng = await request(app.getHttpServer())
+      .post('/api/v1/me/avatar')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .attach('avatar', Buffer.from('not really a png'), {
+        filename: 'avatar.png',
+        contentType: 'image/png',
+      });
+
+    expect(fakePng.status).toBe(400);
+    expect(fakePng.body.code).toBe('AVATAR_INVALID_SIGNATURE');
 
     const invalid = await request(app.getHttpServer())
       .post('/api/v1/me/avatar')

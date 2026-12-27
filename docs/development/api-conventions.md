@@ -51,6 +51,8 @@
 | `EMPTY_PROFILE_UPDATE` | 400 | PATCH профиля не содержит полей |
 | `AVATAR_REQUIRED` | 400 | Файл аватара не передан |
 | `AVATAR_INVALID_TYPE` | 400 | Тип файла аватара не JPEG/PNG/WebP |
+| `AVATAR_INVALID_SIGNATURE` | 400 | Содержимое файла не соответствует заявленному типу изображения |
+| `AVATAR_URL_NOT_ALLOWED` | 400 | `avatarUrl` не ссылается на загруженный аватар текущего пользователя |
 | `EMPTY_ENTRY_UPDATE` | 400 | PATCH записи не содержит полей |
 | `INVALID_CATEGORY` | 400 | Указанная категория не существует |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Отсутствует Idempotency-Key для создания записи |

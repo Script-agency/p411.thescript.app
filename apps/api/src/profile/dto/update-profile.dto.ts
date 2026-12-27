@@ -3,11 +3,13 @@ import {
   IsIn,
   IsOptional,
   IsString,
-  IsUrl,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
+
+import { AVATAR_URL_MAX_LENGTH, AVATAR_URL_PATTERN } from '../profile.avatar-validation';
 
 export type UserTheme = 'system' | 'light' | 'dark';
 
@@ -20,8 +22,12 @@ export class UpdateProfileDto {
   displayName?: string;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
-  @MaxLength(2000)
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(AVATAR_URL_MAX_LENGTH)
+  @Matches(AVATAR_URL_PATTERN, {
+    message: 'avatarUrl must reference an uploaded avatar',
+  })
   avatarUrl?: string;
 
   @IsOptional()

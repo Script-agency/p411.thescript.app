@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Query,
   Res,
 } from '@nestjs/common';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
@@ -43,6 +44,7 @@ export class AvatarController {
   @Get(':userId')
   async getAvatar(
     @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Query('v') version: string | undefined,
     @Res() response: Response,
   ): Promise<void> {
     try {
@@ -58,7 +60,11 @@ export class AvatarController {
       }
 
       response.setHeader('Content-Type', result.ContentType ?? 'application/octet-stream');
-      response.setHeader('Cache-Control', 'public, max-age=3600');
+      response.setHeader('X-Content-Type-Options', 'nosniff');
+      response.setHeader(
+        'Cache-Control',
+        version ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+      );
       await pipeline(result.Body as Readable, response);
     } catch (error) {
       if (isS3NotFound(error)) {

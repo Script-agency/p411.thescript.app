@@ -2343,8 +2343,9 @@ components:
           maxLength: 100
         avatarUrl:
           type: string
-          format: uri
-          maxLength: 2000
+          maxLength: 120
+          pattern: '^/api/v1/avatars/[0-9a-fA-F-]{36}(\\?v=[0-9]{1,20})?$'
+          description: Only the current user's uploaded avatar URL is allowed.
         jobTitle:
           type: [string, 'null']
           maxLength: 120

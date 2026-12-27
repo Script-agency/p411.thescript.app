@@ -16,6 +16,7 @@ import { DRIZZLE, S3_CLIENT } from '../infrastructure/infrastructure.tokens';
 import type { Database, PublicUser } from '../auth/auth.types';
 import { publicUserColumns } from '../auth/auth.types';
 import type { UpdateProfileDto } from './dto/update-profile.dto';
+import { isAvatarSignatureValid, isAvatarUrlForUser } from './profile.avatar-validation';
 import { AVATAR_MIME_EXTENSIONS, MAX_AVATAR_SIZE_BYTES, getAvatarKey } from './profile.constants';
 
 @Injectable()
@@ -40,7 +41,16 @@ export class ProfileService {
     }
 
     if (dto.avatarUrl !== undefined) {
-      values.avatarUrl = dto.avatarUrl.trim();
+      const avatarUrl = dto.avatarUrl.trim();
+
+      if (!isAvatarUrlForUser(avatarUrl, userId)) {
+        throw new BadRequestException({
+          code: 'AVATAR_URL_NOT_ALLOWED',
+          detail: 'avatarUrl must reference the current user uploaded avatar',
+        });
+      }
+
+      values.avatarUrl = avatarUrl;
     }
 
     if (dto.jobTitle !== undefined) {
@@ -104,6 +114,13 @@ export class ProfileService {
         },
         HttpStatus.PAYLOAD_TOO_LARGE,
       );
+    }
+
+    if (!file.buffer || !isAvatarSignatureValid(file.buffer, file.mimetype)) {
+      throw new BadRequestException({
+        code: 'AVATAR_INVALID_SIGNATURE',
+        detail: 'Avatar content does not match its declared image type',
+      });
     }
 
     await this.s3.send(
