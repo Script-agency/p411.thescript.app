@@ -118,6 +118,7 @@ export const envSchema = z
       .default(15 * 60),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
     ATTACHMENT_URL_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(300),
+    ATTACHMENT_URL_SECRET: optionalString,
 
     DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
     REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),
@@ -184,6 +185,18 @@ export const envSchema = z
         code: 'custom',
         path: ['COOKIE_SECURE'],
         message: 'COOKIE_SECURE must be true when WEB_ORIGIN includes an HTTPS origin',
+      });
+    }
+
+    if (
+      env.ATTACHMENT_URL_SECRET !== undefined &&
+      env.ATTACHMENT_URL_SECRET.trim().length > 0 &&
+      env.ATTACHMENT_URL_SECRET.length < 32
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ATTACHMENT_URL_SECRET'],
+        message: 'ATTACHMENT_URL_SECRET must be at least 32 characters when set',
       });
     }
   });

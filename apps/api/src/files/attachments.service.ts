@@ -26,6 +26,7 @@ import type { EntryActor } from '../entries/entries.types';
 import { DRIZZLE, S3_CLIENT } from '../infrastructure/infrastructure.tokens';
 import { QueueProducerService } from '../queue/queue-producer.service';
 import { SYSTEM_JOB_NAMES } from '../queue/queue.constants';
+import { deriveAttachmentSigningKey } from './attachment-url-signing';
 import { FilePolicyService } from './file-policy.service';
 import { validateUploadedFile } from './file-policy';
 import { removeTempUpload } from './temp-upload.storage';
@@ -461,7 +462,12 @@ export class AttachmentsService {
   }
 
   private sign(attachmentId: string, expires: number, viewer: string): string {
-    return createHmac('sha256', this.config.get('JWT_ACCESS_SECRET', { infer: true }))
+    const key = deriveAttachmentSigningKey(
+      this.config.get('ATTACHMENT_URL_SECRET', { infer: true }),
+      this.config.get('JWT_ACCESS_SECRET', { infer: true }),
+    );
+
+    return createHmac('sha256', key)
       .update(`${attachmentId}:${expires}:${viewer}`)
       .digest('base64url');
   }

@@ -104,6 +104,7 @@ API и worker стартуют только после успешного зав
 - `SMTP_HOST` — на `mailpit`, `SMTP_PORT=1025`;
 - `SMTP_USER`, `SMTP_PASSWORD` — опциональная SMTP-аутентификация (задаются парой);
 - `MAIL_TOKEN_ENCRYPTION_KEY` — опциональный ключ шифрования токенов в email-очереди;
+- `ATTACHMENT_URL_SECRET` — опциональный отдельный ключ HMAC для ссылок вложений (≥32 символов; при пустом значении выводится через HKDF из `JWT_ACCESS_SECRET`);
 - `CLAMAV_HOST` — на `clamav`.
 
 Пароли и учётные данные берутся из локального `.env` или значений по умолчанию. `JWT_ACCESS_SECRET` и `COOKIE_SECURE` обязательны явно: Compose не подставляет небезопасные значения (`:?`), а API в production отклоняет dev/test-значение `JWT_ACCESS_SECRET` и требует `COOKIE_SECURE=true`, если `WEB_ORIGIN` содержит HTTPS-origin. Поэтому для `pnpm stack:up` замените локальный dev-секрет из `.env.example` на уникальную строку ≥32 символов; для stage нужны отдельные секреты. Письма в Docker-профиле отправляет контейнер `worker` в Mailpit; admin-UI журнала доставки нет, записи доступны в таблице `mail_deliveries`. Подробнее — [Email-сервис и шаблоны](../development/email.md).

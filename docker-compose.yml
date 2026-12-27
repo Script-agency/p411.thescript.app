@@ -23,6 +23,7 @@ x-app-environment: &app-environment
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set a unique JWT_ACCESS_SECRET of at least 32 characters}
   JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
   REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+  ATTACHMENT_URL_SECRET: ${ATTACHMENT_URL_SECRET:-}
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DATABASE_URL: postgresql://${POSTGRES_USER:-authority}:${POSTGRES_PASSWORD:-authority_dev_password}@postgres:5432/${POSTGRES_DB:-authority}
   REDIS_URL: redis://redis:6379

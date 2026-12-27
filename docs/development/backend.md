@@ -25,6 +25,7 @@ API загружает `.env` через `@nestjs/config` и валидируе�
 
 - `SMTP_USER`, `SMTP_PASSWORD` — SMTP-аутентификация; задаются только парой;
 - `MAIL_TOKEN_ENCRYPTION_KEY` — отдельный ключ (минимум 32 символа) для шифрования токенов в email-очереди; если не задан, используется производный ключ из `JWT_ACCESS_SECRET`;
+- `ATTACHMENT_URL_SECRET` — отдельный ключ HMAC (минимум 32 символа) для подписанных ссылок вложений; если не задан, ключ выводится через HKDF из `JWT_ACCESS_SECRET` с доменным разделением;
 - `SENTRY_DSN`;
 - `SENTRY_ENVIRONMENT`;
 - `SENTRY_TRACES_SAMPLE_RATE`.

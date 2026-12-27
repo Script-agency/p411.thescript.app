@@ -210,6 +210,18 @@ describe('validateEnv', () => {
     ).not.toThrow();
   });
 
+  it('validates optional ATTACHMENT_URL_SECRET', () => {
+    expect(validateEnv({ ...validEnv(), ATTACHMENT_URL_SECRET: '' }).ATTACHMENT_URL_SECRET).toBe(
+      undefined,
+    );
+    expect(
+      validateEnv({ ...validEnv(), ATTACHMENT_URL_SECRET: 'a'.repeat(32) }).ATTACHMENT_URL_SECRET,
+    ).toHaveLength(32);
+    expect(() => validateEnv({ ...validEnv(), ATTACHMENT_URL_SECRET: 'too-short' })).toThrow(
+      /ATTACHMENT_URL_SECRET/,
+    );
+  });
+
   it('defaults and bounds ENTRY_PURGE_POLL_INTERVAL_MS', () => {
     expect(validateEnv(validEnv()).ENTRY_PURGE_POLL_INTERVAL_MS).toBe(60_000);
     expect(

@@ -101,7 +101,7 @@
 
 | ID | Что исправляем | Основные файлы | Документация | Коммит | Статус |
 |---|---|---|---|---|---|
-| **M-01** | Отдельный ключ HMAC для подписанных ссылок вложений (HKDF/`ATTACHMENT_URL_SECRET`), не использовать raw `JWT_ACCESS_SECRET` | `files/attachments.service.ts`, `config/env.schema.ts`, `.env.example` | `docs/security/file-uploads.md`, `docs/development/backend.md`, `docs/operations/docker.md` | `fix(files): вывести отдельный ключ для подписи ссылок вложений` | не начато |
+| **M-01** | Отдельный ключ HMAC для подписанных ссылок вложений (HKDF/`ATTACHMENT_URL_SECRET`), не использовать raw `JWT_ACCESS_SECRET` | `files/attachments.service.ts`, `config/env.schema.ts`, `.env.example` | `docs/security/file-uploads.md`, `docs/development/backend.md`, `docs/operations/docker.md` | `fix(files): вывести отдельный ключ для подписи ссылок вложений` | выполнено |
 | **M-02** | Проверка сигнатур аватаров (JPEG/PNG/WebP), ограничение `avatarUrl`; явный `nosniff`/корректный кеш | `profile/profile.service.ts`, `profile/avatar.controller.ts`, `dto/update-profile.dto.ts`, тесты профиля | `docs/security/file-uploads.md`, `docs/development/profile.md`, `docs/security/security-baseline.md` | `fix(profile): проверять сигнатуры аватаров и ограничить avatarUrl` | не начато |
 | **M-03** | Добавить `X-Captcha-Token` в CORS `allowedHeaders`; тест preflight | `app.setup.ts`, `test/app.e2e-spec.ts` | `docs/development/auth.md`, `docs/development/rate-limiting.md` | `fix(auth): разрешить заголовок X-Captcha-Token в CORS` | не начато |
 | **M-04** | Валидировать UUID sessionId в refresh-токене; malformed cookie → 401 + очистка, не 500 | `auth/auth.service.ts`, `auth/auth.controller.ts`, тесты сессий | `docs/development/sessions.md`, `docs/security/security-baseline.md` | `fix(auth): возвращать 401 вместо 500 для некорректного refresh-cookie` | не начато |
@@ -172,7 +172,7 @@
 - [x] H-04b: потоковое сканирование ClamAV
 - [x] H-05: автоматическая инициализация поискового индекса
 - [x] H-06: восстановление зависших outbox-событий
-- [ ] M-01: отдельный ключ HMAC для вложений
+- [x] M-01: отдельный ключ HMAC для вложений
 - [ ] M-02: проверка сигнатур аватаров и ограничение `avatarUrl`
 - [ ] M-03: `X-Captcha-Token` в CORS
 - [ ] M-04: malformed refresh-cookie → 401
