@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { ForbiddenException } from '@nestjs/common';
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 
-import { REFRESH_COOKIE_NAME } from './auth-cookies';
+import { REFRESH_COOKIE_MAX_AGE_MS, REFRESH_COOKIE_NAME } from './auth-cookies';
 
 export const CSRF_COOKIE_NAME = 'csrf_token';
 export const CSRF_HEADER_NAME = 'x-csrf-token';
@@ -27,6 +27,7 @@ export function getCsrfCookieOptions(secure: boolean): CookieOptions {
     secure,
     sameSite: 'lax',
     path: '/',
+    maxAge: REFRESH_COOKIE_MAX_AGE_MS,
   };
 }
 
@@ -57,6 +58,12 @@ export function createCsrfMiddleware(secure: boolean): RequestHandler {
       const headerToken = request.get(CSRF_HEADER_NAME);
 
       if (!headerToken || !csrfTokensMatch(headerToken, csrfToken)) {
+        // Issue a fresh readable token in the rejection response so the SPA can
+        // retry a failed refresh after losing or invalidating the CSRF cookie.
+        if (cookieToken) {
+          response.cookie(CSRF_COOKIE_NAME, createCsrfToken(), getCsrfCookieOptions(secure));
+        }
+
         next(
           new ForbiddenException({
             code: 'CSRF_TOKEN_INVALID',

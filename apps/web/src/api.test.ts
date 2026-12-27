@@ -86,6 +86,46 @@ describe('refreshSession', () => {
     expect(second?.accessToken).toBe('fresh-token');
   });
 
+  it('retries refresh with a freshly issued CSRF cookie after a browser restart', async () => {
+    let cookie = '';
+    let attempts = 0;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      attempts += 1;
+      const headers = new Headers(init?.headers);
+
+      if (attempts === 1) {
+        expect(headers.get('X-CSRF-Token')).toBeNull();
+        cookie = 'csrf_token=restored-csrf';
+        return jsonResponse({ code: 'CSRF_TOKEN_INVALID', detail: 'CSRF token is missing' }, 403);
+      }
+
+      expect(headers.get('X-CSRF-Token')).toBe('restored-csrf');
+      return jsonResponse({ accessToken: 'restored-token', user } satisfies AuthResponse);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', {
+      get cookie() {
+        return cookie;
+      },
+    });
+
+    const result = await refreshSession();
+
+    expect(result?.accessToken).toBe('restored-token');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry refresh after an invalid refresh token', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ code: 'INVALID_REFRESH_TOKEN', detail: 'Invalid refresh token' }, 401),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('document', { cookie: 'csrf_token=csrf' });
+
+    await expect(refreshSession()).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('coordinates refresh across tabs and broadcasts the new access token', async () => {
     const postMessage = vi.fn();
     const storage = new Map();

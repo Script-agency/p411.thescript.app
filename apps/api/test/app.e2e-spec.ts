@@ -200,6 +200,7 @@ describe('API foundation (e2e)', () => {
     expect(csrfCookie).not.toContain('HttpOnly');
     expect(csrfCookie).toContain('SameSite=Lax');
     expect(csrfCookie).toContain('Path=/');
+    expect(csrfCookie).toContain('Max-Age=2592000');
   });
 
   it('rejects cookie-authenticated writes without a CSRF token', async () => {

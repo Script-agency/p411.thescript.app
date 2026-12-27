@@ -1,4 +1,13 @@
-import { Body, Controller, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 
@@ -118,22 +127,30 @@ export class AuthController {
   ): Promise<AuthResponse> {
     const rawToken = request.cookies?.[REFRESH_COOKIE_NAME];
 
-    if (typeof rawToken !== 'string' || rawToken.length === 0) {
-      throw new UnauthorizedException({
-        code: 'INVALID_REFRESH_TOKEN',
-        detail: 'Refresh token is missing',
-      });
+    try {
+      if (typeof rawToken !== 'string' || rawToken.length === 0) {
+        throw new UnauthorizedException({
+          code: 'INVALID_REFRESH_TOKEN',
+          detail: 'Refresh token is missing',
+        });
+      }
+
+      const result = await this.authService.refreshSession(
+        rawToken,
+        request.ip ?? 'unknown',
+        request.get('user-agent') ?? null,
+      );
+
+      this.setRefreshCookie(response, result.refreshToken, result.refreshExpiresAt);
+
+      return result.response;
+    } catch (error) {
+      if (error instanceof UnauthorizedException || error instanceof ForbiddenException) {
+        this.clearRefreshCookie(response);
+      }
+
+      throw error;
     }
-
-    const result = await this.authService.refreshSession(
-      rawToken,
-      request.ip ?? 'unknown',
-      request.get('user-agent') ?? null,
-    );
-
-    this.setRefreshCookie(response, result.refreshToken, result.refreshExpiresAt);
-
-    return result.response;
   }
 
   @Post('logout')

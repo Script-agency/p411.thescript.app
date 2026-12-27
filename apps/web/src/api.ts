@@ -638,7 +638,24 @@ async function refreshSessionAcrossTabs(): Promise<AuthResponse | null> {
 
 async function requestRefreshSession(): Promise<AuthResponse | null> {
   try {
-    const response = await rawRequest<AuthResponse>('/auth/refresh', { method: 'POST' }, null);
+    let response: AuthResponse;
+
+    try {
+      response = await rawRequest<AuthResponse>('/auth/refresh', { method: 'POST' }, null);
+    } catch (error) {
+      if (
+        !(error instanceof ApiError) ||
+        error.status !== 403 ||
+        error.code !== 'CSRF_TOKEN_INVALID'
+      ) {
+        throw error;
+      }
+
+      // After a browser restart a persistent refresh cookie may survive while
+      // the CSRF cookie is gone. The 403 response issues a fresh CSRF cookie,
+      // so retry once with the now-readable token.
+      response = await rawRequest<AuthResponse>('/auth/refresh', { method: 'POST' }, null);
+    }
 
     setAccessToken(response.accessToken);
     return response;

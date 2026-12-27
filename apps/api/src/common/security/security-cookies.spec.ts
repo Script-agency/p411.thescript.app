@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getRefreshCookieOptions } from './auth-cookies';
+import { REFRESH_COOKIE_MAX_AGE_MS, getRefreshCookieOptions } from './auth-cookies';
 import { createCsrfToken, csrfTokensMatch, getCsrfCookieOptions } from './csrf';
 
 describe('security cookies', () => {
@@ -13,13 +13,15 @@ describe('security cookies', () => {
     });
   });
 
-  it('uses a readable CSRF cookie', () => {
+  it('keeps the CSRF cookie for the same lifetime as the refresh cookie', () => {
     expect(getCsrfCookieOptions(false)).toMatchObject({
       httpOnly: false,
       secure: false,
       sameSite: 'lax',
       path: '/',
+      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
     });
+    expect(getRefreshCookieOptions(false).maxAge).toBe(REFRESH_COOKIE_MAX_AGE_MS);
   });
 
   it('generates and compares CSRF tokens', () => {

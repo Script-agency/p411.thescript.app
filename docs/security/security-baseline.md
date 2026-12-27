@@ -1,6 +1,6 @@
 # Security baseline
 
-Актуально на **26.12.2026**. Документ фиксирует текущее состояние безопасности репозитория. Он не является подтверждением готовности к промышленной эксплуатации.
+Актуально на **28.12.2026**. Документ фиксирует текущее состояние безопасности репозитория. Он не является подтверждением готовности к промышленной эксплуатации.
 
 ## 1. Текущий статус
 
@@ -22,8 +22,8 @@
 | CSP для SPA | Nginx-конфигурация без `unsafe-inline`/`unsafe-eval` для скриптов |
 | Pre-paint темы без inline-скриптов | Внешний `/theme-init.js` из `public`, подключён до модуля приложения; CSP `script-src 'self'` не расширялся (UX-02) |
 | Тема в браузере | В `localStorage['authority.theme']` только предпочтение темы (`dark`/`light`/`system`), не секрет и не персональные данные; для авторизованного источник истины — профиль, сохраняется через `PATCH /me` |
-| CSRF для cookie-сессий | Double-submit cookie `csrf_token` + `X-CSRF-Token`; проверка для небезопасных методов при наличии refresh-cookie |
-| Атрибуты refresh-cookie | `HttpOnly`, `Secure`, `SameSite=Lax`, path `/api/v1/auth` |
+| CSRF для cookie-сессий | Double-submit cookie `csrf_token` + `X-CSRF-Token`; проверка для небезопасных методов при наличии refresh-cookie; `csrf_token` живёт 30 дней (как refresh-cookie), при `CSRF_TOKEN_INVALID` перевыдаётся, SPA повторяет refresh один раз (`H-01`) |
+| Атрибуты refresh-cookie | `HttpOnly`, `Secure`, `SameSite=Lax`, path `/api/v1/auth`; cookie очищается при недействительном/отозванном refresh-токене (`H-01`) |
 | Ограничение тела запроса | JSON/form limit 1 MB, ответ 413 в Problem Details |
 | X-Powered-By отключён | Express adapter |
 | HTTPS, HSTS и редирект HTTP→HTTPS | Caddy-профиль `stage`; локально проверено на `localhost` |

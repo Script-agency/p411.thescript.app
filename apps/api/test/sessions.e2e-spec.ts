@@ -236,7 +236,7 @@ describe('Auth sessions (e2e)', () => {
     expect(invalid.status).toBe(401);
   });
 
-  it('requires CSRF protection for refresh', async () => {
+  it('requires CSRF protection for refresh and reissues a CSRF cookie after browser restart', async () => {
     const email = uniqueEmail();
     await registerUser(email);
     const session = await login(email);
@@ -247,6 +247,44 @@ describe('Auth sessions (e2e)', () => {
 
     expect(withoutCsrf.status).toBe(403);
     expect(withoutCsrf.body.code).toBe('CSRF_TOKEN_INVALID');
+    expect(extractCookie(withoutCsrf, 'csrf_token').length).toBeGreaterThan(0);
+
+    const setCookie = withoutCsrf.headers['set-cookie'];
+    const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+    const csrfCookie = cookies.find(
+      (value): value is string => typeof value === 'string' && value.startsWith('csrf_token='),
+    );
+
+    expect(csrfCookie).toContain('Max-Age=2592000');
+
+    const retry = await refreshWith(session.refreshToken, extractCookie(withoutCsrf, 'csrf_token'));
+
+    expect(retry.status).toBe(200);
+    expect(retry.body.accessToken).toBeTypeOf('string');
+  });
+
+  it('clears the refresh cookie when the refresh token is invalid', async () => {
+    const email = uniqueEmail();
+    await registerUser(email);
+    const session = await login(email);
+
+    const invalid = await refreshWith(
+      '11111111-1111-4111-8111-111111111111.invalid-secret',
+      session.csrfToken,
+    );
+
+    expect(invalid.status).toBe(401);
+    expect(invalid.body.code).toBe('INVALID_REFRESH_TOKEN');
+
+    const setCookie = invalid.headers['set-cookie'];
+    const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+    const refreshCookie = cookies.find(
+      (value): value is string => typeof value === 'string' && value.startsWith('refresh_token='),
+    );
+
+    expect(refreshCookie).toBeDefined();
+    expect(refreshCookie).toContain('refresh_token=;');
+    expect(refreshCookie).toContain('Path=/api/v1/auth');
   });
 
   it('rotates refresh token and revokes sessions on reuse', async () => {

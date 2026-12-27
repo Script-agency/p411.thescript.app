@@ -1,6 +1,6 @@
 # Вход и сессии
 
-Актуально на **23.12.2026**. Реализована backend- и frontend-часть задачи `ACC-02`.
+Актуально на **28.12.2026**. Реализована backend- и frontend-часть задачи `ACC-02`; сессия сохраняется после перезапуска браузера при CSRF-проверке (`H-01`).
 
 ## 1. Endpoints
 
@@ -38,9 +38,10 @@ Refresh-токен — непрозрачная строка `sessionId.secret`:
 - `secret` — 32 случайных байта в base64url;
 - в БД хранится только SHA-256-хеш секрета;
 - cookie `refresh_token` имеет `HttpOnly`, `Secure` (по `COOKIE_SECURE`), `SameSite=Lax`, path `/api/v1/auth`;
+- cookie `csrf_token` доступна JavaScript, `SameSite=Lax`, `Secure` (по `COOKIE_SECURE`), path `/` и имеет `Max-Age` 30 дней — как и refresh-cookie по умолчанию, поэтому переживает перезапуск браузера;
 - в `refresh_sessions` сохраняются `user_agent` и `ip` как информативные метаданные.
 
-Для modify-запросов с refresh-cookie (`refresh`, `logout`, `logout-all`) требуется CSRF-заголовок. `login` не требует CSRF, пока у клиента нет refresh-cookie; если cookie уже есть, CSRF-защита применяется ко всем небезопасным методам автоматически.
+Для modify-запросов с refresh-cookie (`refresh`, `logout`, `logout-all`) требуется CSRF-заголовок. `login` не требует CSRF, пока у клиента нет refresh-cookie; если cookie уже есть, CSRF-защита применяется ко всем небезопасным методам автоматически. При отсутствии или несовпадении CSRF-токена API возвращает `403 CSRF_TOKEN_INVALID` и выдаёт новую читаемую cookie `csrf_token`; SPA повторяет refresh один раз с новым токеном. Если refresh-токен недействителен, просрочен, отозван или аккаунт заблокирован/не подтверждён, API очищает refresh-cookie в ответе `401`/`403`.
 
 ## 4. Ротация и reuse detection
 
@@ -67,6 +68,8 @@ Refresh-токен — непрозрачная строка `sessionId.secret`:
 ## 6. Frontend
 
 - `AuthProvider` при загрузке страницы выполняет silent refresh по cookie;
+- если после перезапуска браузера refresh-cookie сохранилась, а CSRF-cookie отсутствует, `refreshSession` получает `403 CSRF_TOKEN_INVALID` с новой CSRF-cookie и автоматически повторяет запрос один раз;
+- при недействительном refresh-токене refresh не повторяется, access-токен очищается, а сервер удаляет refresh-cookie;
 - access-токен хранится в памяти;
 - `apiRequest` автоматически повторяет запрос после `401` один раз, предварительно обновив access-токен;
 - формы входа и выхода добавлены в SPA;
@@ -94,7 +97,8 @@ TRUST_PROXY=true
 - срок жизни access-токена;
 - атрибуты refresh-cookie и метаданные сессии;
 - отказ при неверном пароле и неподтверждённом email;
-- CSRF-защиту refresh;
+- CSRF-защиту refresh, перевыдачу CSRF-cookie и успешный повтор после «перезапуска браузера» (refresh-cookie без CSRF-cookie);
+- `Max-Age` CSRF-cookie и очистку refresh-cookie при недействительном refresh-токене;
 - ротацию refresh и reuse detection с отзывом всех сессий;
 - logout и logout-all;
 - немедленный отказ после блокировки пользователя.
@@ -104,4 +108,4 @@ TRUST_PROXY=true
 - login rate limiting и антибрутфорс остаются на `SEC-02`;
 - список активных сессий пока доступен только в БД, UI для него не реализован;
 - очистка просроченных строк `refresh_sessions` пока не автоматизирована;
-- access-токен хранится только в памяти вкладки; после перезагрузки сессия восстанавливается через refresh-cookie.
+- access-токен хранится только в памяти вкладки; после перезагрузки или перезапуска браузера сессия восстанавливается через refresh-cookie и persistent CSRF-cookie.
