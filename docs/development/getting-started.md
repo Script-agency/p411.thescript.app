@@ -136,6 +136,7 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 | `pnpm openapi:validate` | Проверить OpenAPI-спецификацию |
 | `pnpm ux:audit` | Проверить viewport, меню, skip-link и темы в браузерах (Playwright) |
 | `pnpm a11y:audit` | Проверить доступность страниц: встроенные DOM-проверки и axe-core при наличии |
+| `pnpm test:e2e` | Запустить E2E-сценарии MVP (Playwright или встроенный CDP fallback) |
 | `pnpm worker:dev` | Запустить worker в watch-режиме |
 | `pnpm worker:start` | Запустить собранный worker |
 | `pnpm test:queues` | Проверить очереди, retry, DLQ и рестарт worker |
@@ -151,6 +152,8 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 Для `pnpm ux:audit` нужен `playwright-core` и установленные браузеры; в офлайн-окружении путь передаётся через `PLAYWRIGHT_CORE_PATH`. Подробности и матрица браузеров — в [ui.md](ui.md).
 
 Для `pnpm a11y:audit` нужен `playwright-core` (`PLAYWRIGHT_CORE_PATH`) и при желании `axe-core` (`AXE_CORE_PATH`); без axe-core скрипт выполняет встроенные DOM-проверки доступности. Переменные `A11Y_BASE_URL`, `A11Y_PATHS`, `A11Y_EMAIL`/`A11Y_PASSWORD`, `A11Y_ADMIN_PATHS` и `A11Y_BROWSERS` описаны в [ui.md](ui.md).
+
+Для `pnpm test:e2e` нужны запущенные `pnpm dev`, `pnpm worker:dev` и инфраструктура; при наличии `playwright-core` используется Playwright, иначе встроенный CDP-драйвер. Фикстуры, переменные окружения, отчёты и ограничения описаны в [e2e.md](e2e.md).
 
 ## 6. Проверка после установки
 

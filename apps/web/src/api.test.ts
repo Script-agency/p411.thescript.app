@@ -85,6 +85,56 @@ describe('refreshSession', () => {
     expect(first?.accessToken).toBe('fresh-token');
     expect(second?.accessToken).toBe('fresh-token');
   });
+
+  it('coordinates refresh across tabs and broadcasts the new access token', async () => {
+    const postMessage = vi.fn();
+    const storage = new Map();
+
+    class FakeBroadcastChannel {
+      addEventListener() {
+        // Listener registration is enough for the single-tab test.
+      }
+
+      postMessage(message: unknown) {
+        postMessage(message);
+      }
+    }
+
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string): string | null => storage.get(key) ?? null,
+        setItem: (key: string, value: string): void => {
+          storage.set(key, String(value));
+        },
+      },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: async (_name: string, callback: () => Promise<unknown>) => callback(),
+      },
+    });
+    vi.stubGlobal('document', { cookie: '' });
+
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ accessToken: 'tab-fresh-token', user } satisfies AuthResponse),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await refreshSession();
+
+    expect(result?.accessToken).toBe('tab-fresh-token');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'refreshed',
+        accessToken: 'tab-fresh-token',
+        user,
+      }),
+    );
+  });
 });
 
 describe('apiRequest', () => {

@@ -230,3 +230,161 @@ jobs:
             fi
           done
           exit "$found"
+
+  e2e:
+    name: E2E (Playwright)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: authority
+          POSTGRES_PASSWORD: authority_dev_password
+          POSTGRES_DB: authority
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U authority -d authority"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: 'false'
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -s -f 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' > /dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
+
+    env:
+      NODE_ENV: test
+      API_PORT: 3000
+      WEB_ORIGIN: http://localhost:5173
+      VITE_API_URL: http://localhost:3000/api/v1
+      COOKIE_SECURE: 'false'
+      DATABASE_URL: postgresql://authority:authority_dev_password@localhost:5432/authority
+      REDIS_URL: redis://localhost:6379
+      ELASTICSEARCH_URL: http://localhost:9200
+      JWT_ACCESS_SECRET: e2e-access-secret-that-is-at-least-32-chars
+      JWT_ACCESS_TTL_SECONDS: 900
+      REFRESH_TOKEN_TTL_DAYS: 30
+      S3_ENDPOINT: http://localhost:9000
+      S3_BUCKET: authority
+      S3_ACCESS_KEY: e2e-access-key
+      S3_SECRET_KEY: e2e-secret-key
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_SECURE: 'false'
+      SMTP_FROM: noreply@authority.local
+      CLAMAV_HOST: localhost
+      CLAMAV_PORT: 3310
+      RATE_LIMIT_GLOBAL_PER_MINUTE: 10000
+      AUTH_RATE_LIMIT_REGISTER_PER_HOUR: 1000
+      AUTH_RATE_LIMIT_LOGIN_PER_HOUR: 1000
+      AUTH_RATE_LIMIT_RESEND_PER_HOUR: 100
+      AUTH_RATE_LIMIT_PASSWORD_FORGOT_PER_HOUR: 100
+      AUTH_RATE_LIMIT_PASSWORD_RESET_PER_HOUR: 100
+      AUTH_LOGIN_MAX_FAILURES: 100
+      AUTH_LOGIN_MAX_BLOCK_SECONDS: 1
+      E2E_BASE_URL: http://localhost:5173
+      E2E_API_URL: http://localhost:3000/api/v1
+      E2E_MAILPIT_URL: http://localhost:8025
+      E2E_BROWSER_CHANNEL: chrome
+      PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/pw/node_modules/playwright-core
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build applications
+        run: pnpm build
+
+      - name: Apply migrations and ensure search index
+        run: |
+          pnpm --filter @authority/api db:migrate
+          pnpm search:ensure
+
+      - name: Install Playwright core (CI only)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          npm install --prefix "$RUNNER_TEMP/pw" playwright-core@latest
+
+      - name: Start API, worker and SPA
+        run: |
+          pnpm --filter @authority/api start > api.log 2>&1 &
+          pnpm --filter @authority/api worker:start > worker.log 2>&1 &
+          pnpm --filter @authority/web exec vite preview --host 0.0.0.0 --port 5173 > web.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/v1/health/live >/dev/null && curl -fsS http://localhost:5173/ >/dev/null; then
+              echo "Services are ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Services did not start in time"
+          tail -n 100 api.log worker.log web.log
+          exit 1
+
+      - name: Run E2E suite
+        run: pnpm test:e2e
+
+      - name: Upload E2E report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: .tools/e2e-report
+          if-no-files-found: ignore
+
+      - name: Upload service logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-service-logs
+          path: |
+            api.log
+            worker.log
+            web.log
+          if-no-files-found: ignore

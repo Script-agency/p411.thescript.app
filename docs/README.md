@@ -11,6 +11,7 @@
 | Понять, что входит в MVP | [MVP Roadmap](mvp/MVP_ROADMAP.md) |
 | Найти ближайшие задачи | [Декомпозиция задач](issues.md) |
 | Запустить проект локально | [Быстрый старт](development/getting-started.md) |
+| Прогнать E2E-сценарии MVP | [E2E-тесты](development/e2e.md) |
 | Поднять PostgreSQL, Redis, Elasticsearch, S3, Mailpit и ClamAV | [Локальная инфраструктура](development/infrastructure.md) |
 | Понять конфигурацию, ошибки, логи и health API | [Backend foundation](development/backend.md) |
 | Посмотреть таблицы, связи и миграции БД | [Модель данных](database/schema.md) |
@@ -116,6 +117,7 @@ docs/
     0042-email-queue-templates-and-delivery-log.md
     0043-theme-tokens-and-prepaint.md
     0044-screen-states-errors-and-accessible-confirm.md
+    0045-e2e-playwright-with-cdp-fallback.md
   development/
     getting-started.md       установка, запуск и проверки
     infrastructure.md        Docker Compose и локальные зависимости
@@ -149,6 +151,7 @@ docs/
     search-suggest.md        автодополнение, популярные запросы и кеш
     search-ui.md             страница поиска, шапка и клавиатурная навигация
     attachments-ui.md        загрузка, список и скачивание вложений
+    e2e.md                   сквозные E2E-сценарии MVP, фикстуры, CI и отчёты
     repository-structure.md  назначение каталогов и пакетов
     conventions.md           правила кода, веток и коммитов
   database/
@@ -164,6 +167,8 @@ docs/
     markdown-and-xss.md      серверная и клиентская защита Markdown
     file-uploads.md          загрузка, антивирус и выдача вложений
     vulnerability-management.md  проверки CI и процесс устранения уязвимостей
+  reports/
+    QA-01-e2e-report.md      отчёт прогона E2E-тестов MVP
 ```
 
 ## Порядок чтения для нового разработчика

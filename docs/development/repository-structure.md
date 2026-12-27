@@ -21,7 +21,7 @@
 ├─ .husky/                  Git-хуки
 ├─ .vscode/                 настройки и рекомендации VS Code
 ├─ package.json             корневые скрипты и инструменты
-├─ scripts/                 Playwright-аудиты UX (`pnpm ux:audit`) и доступности (`pnpm a11y:audit`)
+├─ scripts/                 Playwright-аудиты UX (`pnpm ux:audit`), доступности (`pnpm a11y:audit`) и E2E (`pnpm test:e2e`, каталог `e2e/`)
 ├─ pnpm-workspace.yaml      список workspace-пакетов
 ├─ pnpm-lock.yaml           зафиксированные версии зависимостей
 ├─ tsconfig.base.json       общие настройки TypeScript
@@ -259,7 +259,8 @@ docs/
 │  ├─ 0041-entry-markdown-export.md
 │  ├─ 0042-email-queue-templates-and-delivery-log.md
 │  ├─ 0043-theme-tokens-and-prepaint.md
-│  └─ 0044-screen-states-errors-and-accessible-confirm.md
+│  ├─ 0044-screen-states-errors-and-accessible-confirm.md
+│  └─ 0045-e2e-playwright-with-cdp-fallback.md
 ├─ database/
 │  └─ schema.md             ER-диаграмма, словарь данных, миграции
 ├─ development/
@@ -292,6 +293,7 @@ docs/
 │  ├─ search-suggest.md
 │  ├─ search-ui.md
 │  ├─ attachments-ui.md
+│  ├─ e2e.md
 │  ├─ admin-users.md
 │  ├─ audit.md
 │  ├─ settings.md

@@ -317,6 +317,22 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 let refreshInFlight: Promise<AuthResponse | null> | null = null;
 
+const REFRESH_CHANNEL_NAME = 'authority.auth.refresh';
+const REFRESH_LOCK_NAME = 'authority.auth.refresh.lock';
+const REFRESH_BROADCAST_KEY = 'authority.refresh.broadcast-at';
+
+interface RefreshBroadcastMessage {
+  type: 'refreshed';
+  accessToken: string | null;
+  user: AuthUser | null;
+  at: number;
+}
+
+let refreshChannel: BroadcastChannel | null = null;
+let refreshChannelInitialized = false;
+let lastRefreshBroadcast: RefreshBroadcastMessage | null = null;
+const refreshBroadcastListeners = new Set<(message: RefreshBroadcastMessage) => void>();
+
 type SessionExpiredListener = () => void;
 const sessionExpiredListeners = new Set<SessionExpiredListener>();
 
@@ -463,12 +479,161 @@ export async function resetPassword(token: string, newPassword: string): Promise
 
 export function refreshSession(): Promise<AuthResponse | null> {
   if (!refreshInFlight) {
-    refreshInFlight = requestRefreshSession().finally(() => {
+    refreshInFlight = refreshSessionAcrossTabs().finally(() => {
       refreshInFlight = null;
     });
   }
 
   return refreshInFlight;
+}
+
+function getRefreshChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return null;
+  }
+
+  if (refreshChannelInitialized) {
+    return refreshChannel;
+  }
+
+  refreshChannelInitialized = true;
+
+  try {
+    refreshChannel = new BroadcastChannel(REFRESH_CHANNEL_NAME);
+    refreshChannel.addEventListener('message', (event: MessageEvent) => {
+      const message = event.data as RefreshBroadcastMessage | null;
+
+      if (!message || message.type !== 'refreshed' || typeof message.at !== 'number') {
+        return;
+      }
+
+      lastRefreshBroadcast = message;
+
+      // Keep already open tabs in sync without persisting the access token.
+      if (message.accessToken && message.user) {
+        setAccessToken(message.accessToken);
+      } else {
+        clearAccessToken();
+      }
+
+      for (const listener of [...refreshBroadcastListeners]) {
+        listener(message);
+      }
+    });
+  } catch {
+    refreshChannel = null;
+  }
+
+  return refreshChannel;
+}
+
+function publishRefreshResult(result: AuthResponse | null): void {
+  const message: RefreshBroadcastMessage = {
+    type: 'refreshed',
+    accessToken: result?.accessToken ?? null,
+    user: result?.user ?? null,
+    at: Date.now(),
+  };
+
+  lastRefreshBroadcast = message;
+
+  try {
+    window.localStorage.setItem(REFRESH_BROADCAST_KEY, String(message.at));
+  } catch {
+    // Storage may be unavailable; BroadcastChannel still delivers the message.
+  }
+
+  try {
+    refreshChannel?.postMessage(message);
+  } catch {
+    // Ignore channel errors: the current tab still has its own result.
+  }
+}
+
+function readLastBroadcastMarker(): number | null {
+  try {
+    const value = window.localStorage.getItem(REFRESH_BROADCAST_KEY);
+
+    if (!value) {
+      return null;
+    }
+
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function waitForRefreshBroadcast(
+  since: number,
+  timeoutMs = 2000,
+): Promise<RefreshBroadcastMessage | null> {
+  if (lastRefreshBroadcast && lastRefreshBroadcast.at >= since) {
+    return Promise.resolve(lastRefreshBroadcast);
+  }
+
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => {
+      refreshBroadcastListeners.delete(handleMessage);
+      resolve(
+        lastRefreshBroadcast && lastRefreshBroadcast.at >= since ? lastRefreshBroadcast : null,
+      );
+    }, timeoutMs);
+
+    function handleMessage(message: RefreshBroadcastMessage): void {
+      if (message.at < since) {
+        return;
+      }
+
+      window.clearTimeout(timer);
+      refreshBroadcastListeners.delete(handleMessage);
+      resolve(message);
+    }
+
+    refreshBroadcastListeners.add(handleMessage);
+  });
+}
+
+async function refreshSessionAcrossTabs(): Promise<AuthResponse | null> {
+  const channel = getRefreshChannel();
+
+  if (!channel) {
+    return requestRefreshSession();
+  }
+
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+
+  if (!locks || typeof locks.request !== 'function') {
+    const result = await requestRefreshSession();
+    publishRefreshResult(result);
+    return result;
+  }
+
+  const startedAt = Date.now();
+
+  return (await locks.request(REFRESH_LOCK_NAME, async () => {
+    const marker = readLastBroadcastMarker();
+
+    // Another tab refreshed the session while this tab was waiting for the lock.
+    if (marker !== null && marker >= startedAt - 25) {
+      const message = await waitForRefreshBroadcast(startedAt - 25);
+
+      if (message) {
+        if (message.accessToken && message.user) {
+          setAccessToken(message.accessToken);
+          return { accessToken: message.accessToken, user: message.user };
+        }
+
+        clearAccessToken();
+        return null;
+      }
+    }
+
+    const result = await requestRefreshSession();
+    publishRefreshResult(result);
+    return result;
+  })) as AuthResponse | null;
 }
 
 async function requestRefreshSession(): Promise<AuthResponse | null> {
