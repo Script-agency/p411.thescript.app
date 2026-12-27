@@ -537,7 +537,7 @@ export class AuthService {
       .limit(1);
 
     if (!record || !(await this.passwords.verify(record.passwordHash, dto.password))) {
-      await this.loginAttempts.recordFailure(emailHash);
+      await this.loginAttempts.recordFailure(emailHash, ip);
       await this.audit.record({
         actorId: record?.id ?? null,
         action: AUDIT_ACTIONS.AUTH_LOGIN_FAILED,
@@ -550,7 +550,7 @@ export class AuthService {
       throw invalidCredentials();
     }
 
-    await this.loginAttempts.reset(emailHash);
+    await this.loginAttempts.reset(emailHash, ip);
 
     if (record.status !== 'active') {
       await this.audit.record({

@@ -131,6 +131,58 @@ describe('Login protection (e2e)', () => {
     }
   });
 
+  it('does not let failures from one IP lock the account for another IP', async () => {
+    const email = uniqueEmail('ip-scope');
+    const attackerIp = '198.51.100.10';
+    const legitimateIp = '203.0.113.20';
+    await createVerifiedUser(email);
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .set('X-Forwarded-For', attackerIp)
+        .send({ email, password: 'WrongPass123!' });
+
+      expect(response.status).toBe(401);
+    }
+
+    const attackerBlocked = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', attackerIp)
+      .send({ email, password: PASSWORD });
+
+    expect(attackerBlocked.status).toBe(429);
+    expect(attackerBlocked.body.code).toBe('LOGIN_BLOCKED');
+
+    const legitimate = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', legitimateIp)
+      .send({ email, password: PASSWORD });
+
+    expect(legitimate.status).toBe(200);
+  });
+
+  it('does not globally lock an account during distributed failures from different IPs', async () => {
+    const email = uniqueEmail('distributed');
+    await createVerifiedUser(email);
+
+    for (let index = 0; index < 5; index += 1) {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .set('X-Forwarded-For', `198.51.100.${index + 1}`)
+        .send({ email, password: 'WrongPass123!' });
+
+      expect(response.status).toBe(401);
+    }
+
+    const legitimate = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', '203.0.113.99')
+      .send({ email, password: PASSWORD });
+
+    expect(legitimate.status).toBe(200);
+  });
+
   it('blocks unknown emails in the same way as existing ones', async () => {
     const email = uniqueEmail('unknown-login');
 
