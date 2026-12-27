@@ -92,7 +92,7 @@
 | **H-03** | Переработать антибрутфорс: не блокировать аккаунт глобально по одному email; раздельные лимиты email/IP; не продлевать блок бесконечно; тесты распределённого перебора | `auth/login-attempt.service.ts`, `auth/auth.service.ts`, `captcha.service.ts`, `test/login-protection.e2e-spec.ts` | `docs/development/rate-limiting.md`, `docs/development/auth.md`, `docs/security/vulnerability-management.md` | `fix(auth): предотвратить глобальную блокировку аккаунта при переборе пароля` | выполнено |
 | **H-04a** | Потоковая загрузка вложений в S3 без буферизации 100 МБ в памяти API (diskStorage/temp или streaming multipart); лимиты/тесты | `files/attachments.controller.ts`, `files/attachments.service.ts`, тесты вложений | `docs/security/file-uploads.md`, `docs/development/backend.md`, `docs/operations/docker.md` | `fix(files): загружать вложения в S3 потоково без буферизации в памяти` | выполнено |
 | **H-04b** | Потоковое сканирование ClamAV с backpressure, без `streamToBuffer` и без `socket.write` всего буфера; ограничить concurrency/память worker | `worker/system-jobs.processor.ts`, `files/clamav.service.ts`, тесты | `docs/development/queues.md`, `docs/security/file-uploads.md`, `docs/operations/docker.md` | `fix(worker): сканировать вложения потоково с backpressure` | выполнено |
-| **H-05** | Автоматический идемпотентный `ensureIndex` при старте API/worker (или init-job в compose); защита от автосоздания concrete-индекса `entries`; health-check индекса/алиаса; тест чистого окружения | `search/search-index.service.ts`, `search.module.ts`, `main.ts`/`worker.ts`, `docker-compose.yml`, интеграционные тесты поиска | `docs/development/search-index.md`, `docs/development/search-sync.md`, `docs/operations/docker.md`, `docs/adr/0029-search-index-and-analyzers.md`, `docs/project/status.md` | `fix(search): автоматически создавать поисковый индекс и алиас при старте` | не начато |
+| **H-05** | Автоматический идемпотентный `ensureIndex` при старте API/worker (или init-job в compose); защита от автосоздания concrete-индекса `entries`; health-check индекса/алиаса; тест чистого окружения | `search/search-index.service.ts`, `search.module.ts`, `main.ts`/`worker.ts`, `docker-compose.yml`, интеграционные тесты поиска | `docs/development/search-index.md`, `docs/development/search-sync.md`, `docs/operations/docker.md`, `docs/adr/0029-search-index-and-analyzers.md`, `docs/project/status.md` | `fix(search): автоматически создавать поисковый индекс и алиас при старте` | выполнено |
 | **H-06** | Восстановление зависших `processing`-событий outbox по lease/таймауту; миграция при необходимости; тест «падение между claim и process» | `search/search-outbox.processor.ts`, `database/schema.ts`, миграция `0009`, тесты `search-sync` | `docs/development/search-sync.md`, `docs/database/schema.md`, `docs/adr/0030-search-outbox-sync.md`, `docs/project/status.md` | `fix(search): восстанавливать зависшие outbox-события после падения worker` | не начато |
 
 ---
@@ -170,7 +170,7 @@
 - [x] H-03: антибрутфорс без глобальной блокировки
 - [x] H-04a: потоковая загрузка вложений
 - [x] H-04b: потоковое сканирование ClamAV
-- [ ] H-05: автоматическая инициализация поискового индекса
+- [x] H-05: автоматическая инициализация поискового индекса
 - [ ] H-06: восстановление зависших outbox-событий
 - [ ] M-01: отдельный ключ HMAC для вложений
 - [ ] M-02: проверка сигнатур аватаров и ограничение `avatarUrl`

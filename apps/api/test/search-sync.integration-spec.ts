@@ -21,7 +21,6 @@ import {
 import type { CreateEntryDto } from '../src/entries/dto/create-entry.dto';
 import { EntriesService } from '../src/entries/entries.service';
 import { ELASTICSEARCH_CLIENT, DRIZZLE } from '../src/infrastructure/infrastructure.tokens';
-import { SearchIndexService } from '../src/search/search-index.service';
 import type { SearchOutboxProcessor } from '../src/search/search-outbox.processor';
 import { TagsService } from '../src/tags/tags.service';
 import {
@@ -87,8 +86,8 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
     entriesService = apiApp.get(EntriesService);
     tagsService = apiApp.get(TagsService);
 
-    await apiApp.get(SearchIndexService).ensureIndex();
-
+    // SearchIndexService.onApplicationBootstrap creates the index and alias
+    // before the app context is ready; tests rely on that startup behavior.
     const [{ WorkerModule }, { SearchOutboxProcessor: SearchOutboxProcessorClass }] =
       await Promise.all([
         import('../src/worker/worker.module'),

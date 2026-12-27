@@ -28,7 +28,6 @@ import {
   REDIS_CLIENT,
 } from '../src/infrastructure/infrastructure.tokens';
 import { ENTRY_INDEX_ALIAS } from '../src/search/entry-index.definition';
-import { SearchIndexService } from '../src/search/search-index.service';
 import { POPULAR_QUERIES_KEY, type SearchResponse } from '../src/search/search.service';
 import type { SearchSuggestResponse } from '../src/search/search-suggestion.service';
 
@@ -93,7 +92,8 @@ describe.skipIf(!runSearchTests)('Search API (e2e)', () => {
     db = app.get(DRIZZLE);
     client = app.get(ELASTICSEARCH_CLIENT);
     redis = app.get(REDIS_CLIENT);
-    await app.get(SearchIndexService).ensureIndex();
+    // App startup runs SearchIndexService.onApplicationBootstrap, so the index
+    // and alias already exist here without an explicit ensure call.
 
     const suffix = randomUUID().slice(0, 8);
     const [user] = await db

@@ -133,7 +133,8 @@ pnpm stage:logs    # логи профилей app и stage
 - API и worker запускаются в отдельных контейнерах;
 - SPA доступна через Nginx;
 - `/api/v1/health/live` отвечает `200`;
-- `/api/v1/health/ready` отвечает `200`, все зависимости `up`;
+- `/api/v1/health/ready` отвечает `200`, все зависимости `up`, включая алиас поиска `entries` → `entries_v1`;
+- API и worker при старте автоматически идемпотентно создают поисковый шаблон/индекс/алиас (`SearchIndexService.onApplicationBootstrap`), без отдельного init-job;
 - Swagger UI и `/api/docs-json` доступны через Nginx;
 - задача `system.echo` обработана worker-контейнером;
 - HTTPS-профиль Caddy отдаёт SPA, редиректит HTTP на HTTPS и передаёт security-заголовки;
@@ -172,4 +173,5 @@ HTTPS-профиль `stage` с Caddy подготовлен и проверен
 - Runtime-образы API/worker содержат только production-зависимости (`prod-deps` stage), без npm/corepack и dev-инструментов; web использует `nginx:stable-alpine`, оба runtime-образа обновляют Alpine-пакеты при сборке.
 - Образы собираются под локальную/CI-площадку `linux/amd64`.
 - Stage-деплой и HTTPS reverse proxy не автоматизированы.
+- Поисковый индекс/алиас создаётся автоматически при старте API/worker; если в Elasticsearch обнаружен concrete-индекс `entries`, старт останавливается с ошибкой до устранения конфликта (`H-05`).
 - `docker compose --profile app up` требует остановить локальный `pnpm dev`, если он занимает порт `3000`.
