@@ -287,6 +287,27 @@ describe('Auth sessions (e2e)', () => {
     expect(refreshCookie).toContain('Path=/api/v1/auth');
   });
 
+  it('returns 401 and clears the cookie for a malformed refresh token', async () => {
+    const email = uniqueEmail();
+    await registerUser(email);
+    const session = await login(email);
+
+    const malformed = await refreshWith('not-a-uuid.invalid-secret', session.csrfToken);
+
+    expect(malformed.status).toBe(401);
+    expect(malformed.body.code).toBe('INVALID_REFRESH_TOKEN');
+
+    const setCookie = malformed.headers['set-cookie'];
+    const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+    const refreshCookie = cookies.find(
+      (value): value is string => typeof value === 'string' && value.startsWith('refresh_token='),
+    );
+
+    expect(refreshCookie).toBeDefined();
+    expect(refreshCookie).toContain('refresh_token=;');
+    expect(refreshCookie).toContain('Path=/api/v1/auth');
+  });
+
   it('rotates refresh token and revokes sessions on reuse', async () => {
     const email = uniqueEmail();
     await registerUser(email);

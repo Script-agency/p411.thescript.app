@@ -101,6 +101,9 @@ function createRefreshToken(sessionId: string): { token: string; tokenHash: stri
   };
 }
 
+const REFRESH_SESSION_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function parseRefreshToken(token: string): ParsedRefreshToken | null {
   const separatorIndex = token.indexOf('.');
 
@@ -108,8 +111,14 @@ function parseRefreshToken(token: string): ParsedRefreshToken | null {
     return null;
   }
 
+  const sessionId = token.slice(0, separatorIndex);
+
+  if (!REFRESH_SESSION_ID_PATTERN.test(sessionId)) {
+    return null;
+  }
+
   return {
-    sessionId: token.slice(0, separatorIndex),
+    sessionId,
     secret: token.slice(separatorIndex + 1),
   };
 }

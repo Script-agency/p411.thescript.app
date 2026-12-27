@@ -51,7 +51,7 @@
 | Rate limit регистрации/resend | Redis fixed-window: регистрация по IP, resend по хешу email |
 | Регистрация не выдаёт сессию до подтверждения email | `email_verified_at` заполняется только после verify; вход проверяет это |
 | Access-токен | JWT до 15 минут, подписан `JWT_ACCESS_SECRET`, содержит `sub` и `sid`; хранится только в памяти SPA |
-| Refresh-сессия | `refresh_token` в HttpOnly/Secure/SameSite cookie, в БД только SHA-256-хеш секрета, срок по умолчанию 30 дней |
+| Refresh-сессия | `refresh_token` в HttpOnly/Secure/SameSite cookie, в БД только SHA-256-хеш секрета, срок по умолчанию 30 дней; формат `sessionId.secret` проверяет UUID `sessionId`, malformed cookie даёт `401` с очисткой без `500` (`M-04`) |
 | Ротация refresh | Секрет меняется при каждом refresh; старый токен после ротации вызывает отзыв всех сессий и запись в лог |
 | Отзыв сессий | `logout` и `logout-all` отзывают сессии; access-токен перестаёт проходить guard сразу |
 | Проверка пользователя | Глобальный guard на каждом защищённом запросе проверяет активность сессии, `users.status` и подтверждение email; публичный доступ объявляется явно |

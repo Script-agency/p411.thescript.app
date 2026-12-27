@@ -104,7 +104,7 @@
 | **M-01** | Отдельный ключ HMAC для подписанных ссылок вложений (HKDF/`ATTACHMENT_URL_SECRET`), не использовать raw `JWT_ACCESS_SECRET` | `files/attachments.service.ts`, `config/env.schema.ts`, `.env.example` | `docs/security/file-uploads.md`, `docs/development/backend.md`, `docs/operations/docker.md` | `fix(files): вывести отдельный ключ для подписи ссылок вложений` | выполнено |
 | **M-02** | Проверка сигнатур аватаров (JPEG/PNG/WebP), ограничение `avatarUrl`; явный `nosniff`/корректный кеш | `profile/profile.service.ts`, `profile/avatar.controller.ts`, `dto/update-profile.dto.ts`, тесты профиля | `docs/security/file-uploads.md`, `docs/development/profile.md`, `docs/security/security-baseline.md` | `fix(profile): проверять сигнатуры аватаров и ограничить avatarUrl` | выполнено |
 | **M-03** | Добавить `X-Captcha-Token` в CORS `allowedHeaders`; тест preflight | `app.setup.ts`, `test/app.e2e-spec.ts` | `docs/development/auth.md`, `docs/development/rate-limiting.md` | `fix(auth): разрешить заголовок X-Captcha-Token в CORS` | выполнено |
-| **M-04** | Валидировать UUID sessionId в refresh-токене; malformed cookie → 401 + очистка, не 500 | `auth/auth.service.ts`, `auth/auth.controller.ts`, тесты сессий | `docs/development/sessions.md`, `docs/security/security-baseline.md` | `fix(auth): возвращать 401 вместо 500 для некорректного refresh-cookie` | не начато |
+| **M-04** | Валидировать UUID sessionId в refresh-токене; malformed cookie → 401 + очистка, не 500 | `auth/auth.service.ts`, `auth/auth.controller.ts`, тесты сессий | `docs/development/sessions.md`, `docs/security/security-baseline.md` | `fix(auth): возвращать 401 вместо 500 для некорректного refresh-cookie` | выполнено |
 | **M-05** | Идемпотентный logout с очисткой refresh-cookie даже при истёкшем access/refresh | `auth/auth.controller.ts`, `apps/web/src/api.ts`, тесты | `docs/development/auth.md`, `docs/development/sessions.md` | `fix(auth): всегда очищать refresh-cookie при выходе` | не начато |
 | **M-06a** | Синхронизировать `viewsCount` с поисковым индексом (отдельное событие/debounce) | `entries/entries.service.ts`, `search/search-outbox.processor.ts`, `search/search-indexer.service.ts`, тесты | `docs/development/search-sync.md`, `docs/development/search-api.md` | `fix(search): синхронизировать просмотры записей с поисковым индексом` | не начато |
 | **M-06b** | Убрать хардкод 30 дней в `restoreUntil` поисковой выдачи; брать из настроек | `search/search.service.ts`, тесты | `docs/development/search-api.md`, `docs/development/settings.md` | `fix(search): учитывать настройку срока восстановления в выдаче` | не начато |
@@ -175,7 +175,7 @@
 - [x] M-01: отдельный ключ HMAC для вложений
 - [x] M-02: проверка сигнатур аватаров и ограничение `avatarUrl`
 - [x] M-03: `X-Captcha-Token` в CORS
-- [ ] M-04: malformed refresh-cookie → 401
+- [x] M-04: malformed refresh-cookie → 401
 - [ ] M-05: logout всегда очищает refresh-cookie
 - [ ] M-06a: синхронизация просмотров с поиском
 - [ ] M-06b: `restoreUntil` из настроек в поиске

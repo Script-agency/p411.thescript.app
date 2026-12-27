@@ -41,7 +41,7 @@ Refresh-токен — непрозрачная строка `sessionId.secret`:
 - cookie `csrf_token` доступна JavaScript, `SameSite=Lax`, `Secure` (по `COOKIE_SECURE`), path `/` и имеет `Max-Age` 30 дней — как и refresh-cookie по умолчанию, поэтому переживает перезапуск браузера;
 - в `refresh_sessions` сохраняются `user_agent` и `ip` как информативные метаданные.
 
-Для modify-запросов с refresh-cookie (`refresh`, `logout`, `logout-all`) требуется CSRF-заголовок. `login` не требует CSRF, пока у клиента нет refresh-cookie; если cookie уже есть, CSRF-защита применяется ко всем небезопасным методам автоматически. При отсутствии или несовпадении CSRF-токена API возвращает `403 CSRF_TOKEN_INVALID` и выдаёт новую читаемую cookie `csrf_token`; SPA повторяет refresh один раз с новым токеном. Если refresh-токен недействителен, просрочен, отозван или аккаунт заблокирован/не подтверждён, API очищает refresh-cookie в ответе `401`/`403`.
+Для modify-запросов с refresh-cookie (`refresh`, `logout`, `logout-all`) требуется CSRF-заголовок. `login` не требует CSRF, пока у клиента нет refresh-cookie; если cookie уже есть, CSRF-защита применяется ко всем небезопасным методам автоматически. При отсутствии или несовпадении CSRF-токена API возвращает `403 CSRF_TOKEN_INVALID` и выдаёт новую читаемую cookie `csrf_token`; SPA повторяет refresh один раз с новым токеном. Если refresh-токен недействителен, просрочен, отозван, имеет некорректный формат (`sessionId` не UUID) или аккаунт заблокирован/не подтверждён, API возвращает `401 INVALID_REFRESH_TOKEN` и очищает refresh-cookie; некорректный формат не приводит к `500` (`M-04`).
 
 ## 4. Ротация и reuse detection
 
@@ -98,7 +98,7 @@ TRUST_PROXY=true
 - атрибуты refresh-cookie и метаданные сессии;
 - отказ при неверном пароле и неподтверждённом email;
 - CSRF-защиту refresh, перевыдачу CSRF-cookie и успешный повтор после «перезапуска браузера» (refresh-cookie без CSRF-cookie);
-- `Max-Age` CSRF-cookie и очистку refresh-cookie при недействительном refresh-токене;
+- `Max-Age` CSRF-cookie и очистку refresh-cookie при недействительном refresh-токене, включая malformed cookie (`M-04`);
 - ротацию refresh и reuse detection с отзывом всех сессий;
 - logout и logout-all;
 - немедленный отказ после блокировки пользователя.
