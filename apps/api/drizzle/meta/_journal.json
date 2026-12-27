@@ -64,6 +64,13 @@
       "when": 1798500000000,
       "tag": "0008_entries_trgm_search_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0009_outbox_processing_lease",
+      "breakpoints": true
     }
   ]
 }

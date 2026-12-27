@@ -273,6 +273,76 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
     );
   });
 
+  it('recovers a processing event after the worker lease expires', async () => {
+    const [event] = await db
+      .insert(outboxEvents)
+      .values({
+        eventType: 'category.updated',
+        aggregateType: 'category',
+        aggregateId: 'stale-category',
+        payload: {
+          categoryId: 'stale-category',
+          affectedEntryIds: [],
+          version: Date.now(),
+        },
+        status: 'processing',
+        attempts: 1,
+        availableAt: new Date(),
+        lockedUntil: new Date(Date.now() - 60_000),
+      })
+      .returning();
+
+    if (!event) {
+      throw new Error('Outbox event was not created');
+    }
+
+    createdOutboxEventIds.push(event.id);
+
+    const [processed] = await waitFor(
+      () => db.select().from(outboxEvents).where(eq(outboxEvents.id, event.id)),
+      (rows) => rows[0]?.status === 'processed',
+    );
+
+    expect(processed).toMatchObject({
+      status: 'processed',
+      attempts: 2,
+      lockedUntil: null,
+    });
+  });
+
+  it('does not reclaim a processing event while its lease is still active', async () => {
+    const [event] = await db
+      .insert(outboxEvents)
+      .values({
+        eventType: 'category.updated',
+        aggregateType: 'category',
+        aggregateId: 'active-category',
+        payload: {
+          categoryId: 'active-category',
+          affectedEntryIds: [],
+          version: Date.now(),
+        },
+        status: 'processing',
+        attempts: 1,
+        availableAt: new Date(),
+        lockedUntil: new Date(Date.now() + 60_000),
+      })
+      .returning();
+
+    if (!event) {
+      throw new Error('Outbox event was not created');
+    }
+
+    createdOutboxEventIds.push(event.id);
+    await sleep(POLL_INTERVAL_MS * 3);
+
+    const [unchanged] = await db.select().from(outboxEvents).where(eq(outboxEvents.id, event.id));
+    expect(unchanged).toMatchObject({
+      status: 'processing',
+      attempts: 1,
+    });
+  });
+
   it('moves an exhausted outbox event to the dead-letter queue', async () => {
     const [event] = await db
       .insert(outboxEvents)

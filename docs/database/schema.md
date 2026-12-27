@@ -1,6 +1,6 @@
 # Модель данных PostgreSQL
 
-Актуально на **27.12.2026**. Схема реализована через Drizzle ORM, миграции лежат в `apps/api/drizzle`.
+Актуально на **28.12.2026**. Схема реализована через Drizzle ORM, миграции лежат в `apps/api/drizzle`.
 
 ## 1. Границы схемы
 
@@ -67,7 +67,7 @@ erDiagram
 | `comments` | `entry_id`, `author_id`, `body_md`, `status`, `deleted_at` | FK на запись и автора, индексы entry/author/status |
 | `audit_logs` | `actor_id`, `action`, `target_type`, `target_id`, `metadata`, `ip`, `user_agent` | FK на пользователя с `SET NULL`, индексы actor/target/date |
 | `settings` | `key`, `value`, `updated_by`, `updated_at` | PK по `key`, FK на пользователя с `SET NULL` |
-| `outbox_events` | `event_type`, `aggregate_type`, `aggregate_id`, `payload`, `status`, `attempts`, `available_at`, `processed_at`, `last_error` | Индексы status/available, aggregate, created_at, check неотрицательных попыток |
+| `outbox_events` | `event_type`, `aggregate_type`, `aggregate_id`, `payload`, `status`, `attempts`, `available_at`, `locked_until`, `processed_at`, `last_error` | Индексы status/available, aggregate, created_at, check неотрицательных попыток; `locked_until` — lease обработки `processing` для восстановления после падения worker (`H-06`, миграция `0009`) |
 | `mail_deliveries` | `type`, `recipient`, `status`, `attempts`, `last_error`, `provider_message_id`, `last_attempt_at`, `sent_at` | Журнал доставки писем; индексы `(status, created_at)`, `recipient`, `type`; токены, ссылки и тела писем не хранятся |
 
 ## 5. Миграции
@@ -89,6 +89,7 @@ pnpm --filter @authority/api test:db
 - миграция `0006` добавляет таблицу `mail_deliveries` и индексы журнала доставки писем;
 - миграция `0007` меняет `DEFAULT` колонки `users.theme` на `'dark'`; существующие значения, включая явный `system`, не переписываются;
 - миграция `0008` включает расширение `pg_trgm` и создаёт GIN-индексы `entries_title_trgm_idx` и `entries_description_trgm_idx` для `ILIKE` в `GET /entries?q=...` (ручная SQL-миграция, см. ADR-0046);
+- миграция `0009` добавляет nullable-колонку `outbox_events.locked_until` для lease обработки outbox-событий (`H-06`); существующие зависшие `processing`-строки с `NULL` восстанавливаются обработчиком автоматически;
 - `db:migrate` применяет миграции к базе из `DATABASE_URL`.
 - `test:db` создаёт временную базу, применяет миграции с нуля и проверяет схему.
 
@@ -110,7 +111,7 @@ pnpm --filter @authority/api test:db
 - проверяет набор таблиц и индексов;
 - проверяет регистронезависимую уникальность email;
 - проверяет ограничения длины и внешние ключи;
-- проверяет запись в outbox;
+- проверяет запись в outbox и наличие колонки `locked_until` (миграция `0009`);
 - снимает `EXPLAIN` для фильтра опубликованных записей и поиска пользователя по email и проверяет использование индексов.
 
 ## 7. Правила работы со схемой

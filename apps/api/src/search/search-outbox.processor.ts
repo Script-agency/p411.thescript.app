@@ -3,7 +3,7 @@ import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Queue } from 'bullmq';
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type Redis from 'ioredis';
 
 import type { Database } from '../auth/auth.types';
@@ -22,6 +22,7 @@ const BATCH_SIZE = 20;
 const MAX_ATTEMPTS = 5;
 const RETRY_BASE_MS = 1000;
 const RETRY_MAX_MS = 60_000;
+const PROCESSING_LEASE_MS = 5 * 60_000;
 
 // Suggestion cache is versioned in Redis; these events change which entries
 // and tags can appear in suggestions, so the version must be bumped after
@@ -138,12 +139,21 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
 
   private async claimBatch(): Promise<ClaimedOutboxEvent[]> {
     const now = new Date();
+    const lockedUntil = new Date(now.getTime() + PROCESSING_LEASE_MS);
 
     return this.db.transaction(async (transaction) => {
       const rows = await transaction
         .select()
         .from(outboxEvents)
-        .where(and(eq(outboxEvents.status, 'pending'), lte(outboxEvents.availableAt, now)))
+        .where(
+          or(
+            and(eq(outboxEvents.status, 'pending'), lte(outboxEvents.availableAt, now)),
+            and(
+              eq(outboxEvents.status, 'processing'),
+              or(isNull(outboxEvents.lockedUntil), lte(outboxEvents.lockedUntil, now)),
+            ),
+          ),
+        )
         .orderBy(asc(outboxEvents.createdAt), asc(outboxEvents.id))
         .limit(BATCH_SIZE)
         .for('update', { skipLocked: true });
@@ -158,11 +168,16 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
         .set({
           status: 'processing',
           attempts: sql`${outboxEvents.attempts} + 1`,
-          updatedAt: new Date(),
+          lockedUntil,
+          updatedAt: now,
         })
         .where(inArray(outboxEvents.id, ids));
 
-      return rows.map((row) => ({ ...row, attempts: row.attempts + 1 }));
+      return rows.map((row) => ({
+        ...row,
+        attempts: row.attempts + 1,
+        lockedUntil,
+      }));
     });
   }
 
@@ -214,9 +229,9 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
           throw new Error(`Unsupported outbox event: ${event.eventType}`);
       }
 
-      await this.markProcessed(event.id);
+      const processed = await this.markProcessed(event);
 
-      if (SUGGESTION_CACHE_EVENT_TYPES.has(event.eventType)) {
+      if (processed && SUGGESTION_CACHE_EVENT_TYPES.has(event.eventType)) {
         await this.bumpSuggestionCacheVersion(event.eventType);
       }
     } catch (error) {
@@ -269,74 +284,106 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
     return [];
   }
 
-  private async markProcessed(eventId: string): Promise<void> {
+  private async markProcessed(event: ClaimedOutboxEvent): Promise<boolean> {
     const now = new Date();
-    await this.db
+    const updated = await this.db
       .update(outboxEvents)
       .set({
         status: 'processed',
         processedAt: now,
+        lockedUntil: null,
         lastError: null,
         updatedAt: now,
       })
-      .where(eq(outboxEvents.id, eventId));
+      .where(
+        and(
+          eq(outboxEvents.id, event.id),
+          eq(outboxEvents.status, 'processing'),
+          eq(outboxEvents.attempts, event.attempts),
+        ),
+      )
+      .returning({ id: outboxEvents.id });
+
+    if (updated.length === 0) {
+      this.logger.warn(
+        { eventId: event.id, attempts: event.attempts },
+        'Outbox event claim was superseded by another worker',
+      );
+      return false;
+    }
+
+    return true;
   }
 
   private async markFailed(event: ClaimedOutboxEvent, error: unknown): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
     const now = new Date();
+    const exhausted = event.attempts >= MAX_ATTEMPTS;
+    const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.max(0, event.attempts - 1));
+    const updated = await this.db
+      .update(outboxEvents)
+      .set(
+        exhausted
+          ? {
+              status: 'failed',
+              lockedUntil: null,
+              lastError: message,
+              updatedAt: now,
+            }
+          : {
+              status: 'pending',
+              availableAt: new Date(now.getTime() + delay),
+              lockedUntil: null,
+              lastError: message,
+              updatedAt: now,
+            },
+      )
+      .where(
+        and(
+          eq(outboxEvents.id, event.id),
+          eq(outboxEvents.status, 'processing'),
+          eq(outboxEvents.attempts, event.attempts),
+        ),
+      )
+      .returning({ id: outboxEvents.id });
 
-    if (event.attempts >= MAX_ATTEMPTS) {
-      await this.db
-        .update(outboxEvents)
-        .set({
-          status: 'failed',
-          lastError: message,
-          updatedAt: now,
-        })
-        .where(eq(outboxEvents.id, event.id));
-
-      try {
-        await this.deadLetterQueue.add(
-          'dead-letter',
-          {
-            originalQueue: 'outbox_events',
-            originalJobId: event.id,
-            originalJobName: event.eventType,
-            data: event.payload,
-            failedReason: message,
-            attemptsMade: event.attempts,
-            failedAt: now.toISOString(),
-          },
-          {
-            jobId: createDeadLetterJobId(`outbox-${event.id}`),
-          },
-        );
-      } catch (deadLetterError) {
-        this.logger.error(
-          {
-            eventId: event.id,
-            err:
-              deadLetterError instanceof Error ? deadLetterError.message : String(deadLetterError),
-          },
-          'Failed to enqueue outbox event to dead-letter queue',
-        );
-      }
-
+    if (updated.length === 0) {
+      this.logger.warn(
+        { eventId: event.id, attempts: event.attempts },
+        'Outbox event failure was ignored because the claim was superseded',
+      );
       return;
     }
 
-    const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.max(0, event.attempts - 1));
+    if (!exhausted) {
+      return;
+    }
 
-    await this.db
-      .update(outboxEvents)
-      .set({
-        status: 'pending',
-        availableAt: new Date(now.getTime() + delay),
-        lastError: message,
-        updatedAt: now,
-      })
-      .where(eq(outboxEvents.id, event.id));
+    try {
+      await this.deadLetterQueue.add(
+        'dead-letter',
+        {
+          originalQueue: 'outbox_events',
+          originalJobId: event.id,
+          originalJobName: event.eventType,
+          data: event.payload,
+          failedReason: message,
+          attemptsMade: event.attempts,
+          failedAt: now.toISOString(),
+        },
+        {
+          jobId: createDeadLetterJobId(`outbox-${event.id}`),
+        },
+      );
+    } catch (deadLetterError) {
+      this.logger.error(
+        {
+          eventId: event.id,
+          err: deadLetterError instanceof Error ? deadLetterError.message : String(deadLetterError),
+        },
+        'Failed to enqueue outbox event to dead-letter queue',
+      );
+    }
   }
 
   private stringPayload(value: unknown): string | null {

@@ -22,6 +22,7 @@ type TestEvent = {
   status: 'pending' | 'processing' | 'processed' | 'failed';
   attempts: number;
   availableAt: Date;
+  lockedUntil: Date | null;
   processedAt: Date | null;
   lastError: string | null;
   createdAt: Date;
@@ -49,9 +50,12 @@ function createHarness(): Harness {
   const db = {
     update: vi.fn(() => ({
       set: vi.fn((values: Record<string, unknown>) => ({
-        where: vi.fn(async () => {
-          updates.push(values);
-        }),
+        where: vi.fn(() => ({
+          returning: vi.fn(async () => {
+            updates.push(values);
+            return [{ id: 'event-id' }];
+          }),
+        })),
       })),
     })),
   };
@@ -90,6 +94,7 @@ function createEvent(
     status: 'processing',
     attempts: 1,
     availableAt: now,
+    lockedUntil: null,
     processedAt: null,
     lastError: null,
     createdAt: now,

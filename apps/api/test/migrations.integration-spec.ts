@@ -220,16 +220,27 @@ describe.skipIf(!runDbTests)('database migrations integration', () => {
     ).rejects.toMatchObject({ code: '23503' });
   });
 
-  it('allows enqueueing outbox events', async () => {
-    const result = await testClient.query<{ id: string; status: string }>(
+  it('allows enqueueing outbox events with a processing lease column', async () => {
+    const columns = await testClient.query<{ column_name: string }>(
+      `SELECT column_name
+       FROM information_schema.columns
+       WHERE table_name = 'outbox_events' AND column_name = 'locked_until'`,
+    );
+    expect(columns.rows.map((row) => row.column_name)).toEqual(['locked_until']);
+
+    const result = await testClient.query<{
+      id: string;
+      status: string;
+      locked_until: Date | null;
+    }>(
       `INSERT INTO outbox_events
          (event_type, aggregate_type, aggregate_id, payload)
        VALUES ($1, $2, $3, $4)
-       RETURNING id, status`,
+       RETURNING id, status, locked_until`,
       ['entry.created', 'entry', '00000000-0000-0000-0000-000000000001', { entryId: 'test' }],
     );
 
-    expect(result.rows[0]).toMatchObject({ status: 'pending' });
+    expect(result.rows[0]).toMatchObject({ status: 'pending', locked_until: null });
   });
 
   it('uses indexes for typical filters', async () => {
