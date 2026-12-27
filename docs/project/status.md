@@ -271,7 +271,7 @@ pnpm stage:up
 - Глобальный rate limit считается по IP; UI-виджет капчи не добавлен, реализована backend-заготовка (целевой Yandex SmartCaptcha, альтернатива hCaptcha). Лимиты поиска, комментариев и будущих загрузок уточняются при реализации этих endpoint.
 - Sentry-отправка не проверялась с реальным DSN; проверены конфигурация и redaction.
 - Внешний stage-стенд и деплой ещё не настроены; HTTPS-профиль проверен локально. E2E на внешнем stage требуют `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` и `E2E_SKIP_DB_SEED=1`; в офлайн-окружении Playwright-ветка запускается только через CDP fallback, полноценный Playwright-прогон выполняет CI job `E2E (Playwright)`.
-- Локальный full-stack профиль `app` собирает и запускает API, worker, web и migrate; runtime-образ API пока содержит dev-зависимости.
+- Локальный full-stack профиль `app` собирает и запускает API, worker, web и migrate; runtime-образ API/worker содержит только production-зависимости (без npm/corepack и dev-инструментов), web — на `nginx:stable-alpine` с обновлением Alpine-пакетов.
 - Очереди содержат системные задачи (`system.echo`, `attachment.scan`), email-очередь `authority-mail` (`mail.send`) и общую DLQ; outbox-события поиска обрабатываются в worker через polling.
 - Письмо подтверждения при `ACC-01` ставится в очередь; при сбое SMTP задача повторяется и попадает в DLQ, пользователь создаётся, а письмо можно запросить повторно. При ошибке постановки в очередь регистрация также не откатывается (`ACC-08`).
 - Bull Board и Prometheus-экспорт метрик очередей не реализованы.

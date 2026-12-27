@@ -67,7 +67,8 @@ Nginx проксирует `/api/` в сервис `api:3000` и отдаёт SP
 `docker/api.Dockerfile`:
 
 - build stage устанавливает зависимости, собирает `packages/shared` и `apps/api`;
-- runtime stage содержит собранный API, Drizzle-схему миграций и OpenAPI-контракт;
+- отдельный prod-deps stage устанавливает только production-зависимости API (`pnpm install --prod --filter @authority/api...`);
+- runtime stage — на `alpine:3.22` с `apk upgrade` и пакетом `nodejs` (без npm/corepack и dev-инструментов), содержит собранный API, production-зависимости, Drizzle-схему миграций и OpenAPI-контракт, запускается под пользователем `node`;
 - worker использует тот же образ с командой `node apps/api/dist/worker.js`.
 
 ### Web
@@ -75,7 +76,7 @@ Nginx проксирует `/api/` в сервис `api:3000` и отдаёт SP
 `docker/web.Dockerfile`:
 
 - собирает `apps/web` через Vite;
-- копирует статику в `nginx:1.27-alpine`;
+- копирует статику в `nginx:stable-alpine` с обновлением Alpine-пакетов (`apk upgrade --no-cache`);
 - использует конфигурацию `docker/nginx/default.conf`.
 
 ### Миграции
@@ -164,7 +165,7 @@ HTTPS-профиль `stage` с Caddy подготовлен и проверен
 
 ## 9. Ограничения
 
-- Runtime-образ API пока включает dev-зависимости; оптимизация размера образа не выполнялась.
+- Runtime-образы API/worker содержат только production-зависимости (`prod-deps` stage), без npm/corepack и dev-инструментов; web использует `nginx:stable-alpine`, оба runtime-образа обновляют Alpine-пакеты при сборке.
 - Образы собираются под локальную/CI-площадку `linux/amd64`.
 - Stage-деплой и HTTPS reverse proxy не автоматизированы.
 - `docker compose --profile app up` требует остановить локальный `pnpm dev`, если он занимает порт `3000`.

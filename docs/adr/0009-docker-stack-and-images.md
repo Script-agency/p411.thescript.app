@@ -30,7 +30,7 @@
 
 Ограничения:
 
-- runtime-образ API содержит dev-зависимости из-за копирования node_modules из build stage;
+- runtime-образ API/worker с 27.12.2026 собирается только с production-зависимостями (`prod-deps` stage) на `alpine:3.22` + `nodejs` без npm/corepack; web — на `nginx:stable-alpine` с `apk upgrade`; первоначально runtime-образ API копировал dev-зависимости из build stage;
 - stage-стенд и HTTPS ещё не настроены;
 - для публикации образов нужны права package write в GitHub;
 - локальный `docker compose --profile app up` занимает порты 3000 и 8080/8088.

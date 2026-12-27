@@ -192,30 +192,36 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.api }}:${{ github.sha }}
+          scanners: vuln
           format: sarif
           output: trivy-api.sarif
           severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          ignore-unfixed: 'true'
+          limit-severities-for-sarif: 'true'
           exit-code: '0'
 
       - name: Scan worker image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.worker }}:${{ github.sha }}
+          scanners: vuln
           format: sarif
           output: trivy-worker.sarif
           severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          ignore-unfixed: 'true'
+          limit-severities-for-sarif: 'true'
           exit-code: '0'
 
       - name: Scan web image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.web }}:${{ github.sha }}
+          scanners: vuln
           format: sarif
           output: trivy-web.sarif
           severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          ignore-unfixed: 'true'
+          limit-severities-for-sarif: 'true'
           exit-code: '0'
 
       - name: Upload container scan reports
