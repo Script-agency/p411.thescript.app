@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { validateEnv } from './env.schema';
 
+const PRODUCTION_JWT_ACCESS_SECRET = 'prod-7f0c2f7a4a5d4a6d90f2c9f7c3e1b5a2';
+
 function validEnv(): Record<string, string> {
   return {
     NODE_ENV: 'test',
@@ -102,6 +104,7 @@ describe('validateEnv', () => {
       validateEnv({
         ...validEnv(),
         NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: PRODUCTION_JWT_ACCESS_SECRET,
         WEB_ORIGIN: 'http://authority.example',
       }),
     ).toThrow(/WEB_ORIGIN/);
@@ -109,6 +112,7 @@ describe('validateEnv', () => {
       validateEnv({
         ...validEnv(),
         NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: PRODUCTION_JWT_ACCESS_SECRET,
         WEB_ORIGIN: 'https://authority.example,http://another.example',
       }),
     ).toThrow(/WEB_ORIGIN/);
@@ -116,6 +120,7 @@ describe('validateEnv', () => {
       validateEnv({
         ...validEnv(),
         NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: PRODUCTION_JWT_ACCESS_SECRET,
         WEB_ORIGIN: 'https://authority.example',
       }),
     ).not.toThrow();
@@ -123,6 +128,7 @@ describe('validateEnv', () => {
       validateEnv({
         ...validEnv(),
         NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: PRODUCTION_JWT_ACCESS_SECRET,
         WEB_ORIGIN: 'http://localhost:8080,http://127.0.0.1:8080,http://[::1]:8080',
       }),
     ).not.toThrow();
@@ -138,6 +144,69 @@ describe('validateEnv', () => {
     ).not.toThrow();
     expect(() =>
       validateEnv({ ...validEnv(), NODE_ENV: 'test', WEB_ORIGIN: 'http://authority.example' }),
+    ).not.toThrow();
+  });
+
+  it('rejects development and test JWT defaults in production', () => {
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://authority.example',
+        JWT_ACCESS_SECRET: 'dev-only-jwt-access-secret-change-me-please',
+      }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://authority.example',
+        JWT_ACCESS_SECRET: 'test-only-jwt-secret-please-change-1234567890',
+      }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://authority.example',
+        JWT_ACCESS_SECRET: PRODUCTION_JWT_ACCESS_SECRET,
+      }),
+    ).not.toThrow();
+  });
+
+  it('requires COOKIE_SECURE=true when WEB_ORIGIN contains HTTPS', () => {
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: PRODUCTION_JWT_ACCESS_SECRET,
+        WEB_ORIGIN: 'https://authority.example',
+        COOKIE_SECURE: 'false',
+      }),
+    ).toThrow(/COOKIE_SECURE/);
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'development',
+        WEB_ORIGIN: 'http://localhost:5173,https://authority.example',
+        COOKIE_SECURE: 'false',
+      }),
+    ).toThrow(/COOKIE_SECURE/);
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: PRODUCTION_JWT_ACCESS_SECRET,
+        WEB_ORIGIN: 'https://authority.example',
+        COOKIE_SECURE: 'true',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({
+        ...validEnv(),
+        WEB_ORIGIN: 'http://localhost:5173',
+        COOKIE_SECURE: 'false',
+      }),
     ).not.toThrow();
   });
 

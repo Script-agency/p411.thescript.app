@@ -10,6 +10,11 @@ const booleanString = (defaultValue: 'true' | 'false') =>
 
 const port = z.coerce.number().int().min(1).max(65535);
 
+const INSECURE_PRODUCTION_JWT_SECRETS = new Set([
+  'dev-only-jwt-access-secret-change-me-please',
+  'test-only-jwt-secret-please-change-1234567890',
+]);
+
 function isValidUrl(value: string): boolean {
   try {
     new URL(value);
@@ -17,6 +22,20 @@ function isValidUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function hasHttpsOrigin(originList: string): boolean {
+  return originList
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+    .some((origin) => {
+      try {
+        return new URL(origin).protocol === 'https:';
+      } catch {
+        return false;
+      }
+    });
 }
 
 function urlWithProtocols(protocols: string[], label: string) {
@@ -146,6 +165,25 @@ export const envSchema = z
         code: 'custom',
         path: ['WEB_ORIGIN'],
         message: 'WEB_ORIGIN must use HTTPS outside localhost in production',
+      });
+    }
+
+    if (
+      env.NODE_ENV === 'production' &&
+      INSECURE_PRODUCTION_JWT_SECRETS.has(env.JWT_ACCESS_SECRET)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'JWT_ACCESS_SECRET must not use a development or test default in production',
+      });
+    }
+
+    if (!env.COOKIE_SECURE && hasHttpsOrigin(env.WEB_ORIGIN)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COOKIE_SECURE'],
+        message: 'COOKIE_SECURE must be true when WEB_ORIGIN includes an HTTPS origin',
       });
     }
   });

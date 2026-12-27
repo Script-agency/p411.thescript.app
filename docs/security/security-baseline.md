@@ -15,6 +15,7 @@
 | Секреты не коммитятся | `.gitignore` исключает `.env`, `.env.*`, кроме `.env.example` |
 | Локальные пароли не являются production-секретами | Значения в `.env.example` предназначены только для разработки |
 | Шаблон окружения без секретов | `.env.example` |
+| Безопасные production-дефолты | В production запрещены dev/test-значения `JWT_ACCESS_SECRET`; при HTTPS-origin требуется `COOKIE_SECURE=true`; Compose требует явные `JWT_ACCESS_SECRET` и `COOKIE_SECURE` без небезопасных fallback-значений (`H-07`) |
 | CORS ограничен списком origin и разрешёнными заголовками | `apps/api/src/app.setup.ts`, `WEB_ORIGIN` |
 | Security-заголовки API | Helmet: CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` |
 | Строгая CSP для скриптов | `script-src 'self'`, без `unsafe-inline`/`unsafe-eval`; inline-стили разрешены только для Swagger UI |

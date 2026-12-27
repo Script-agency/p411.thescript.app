@@ -78,8 +78,8 @@ SPA в этом режиме доступна на `http://localhost:8080`, Swag
 
 | Группа | Основные переменные | Назначение |
 | --- | --- | --- |
-| Общие | `NODE_ENV`, `API_PORT`, `WEB_ORIGIN`, `COOKIE_SECURE`, `TRUST_PROXY`, `VITE_API_URL`, `LOG_LEVEL` | Режим, порт API, разрешённые origin SPA, атрибут Secure у cookie, доверие прокси, базовый URL API для SPA, уровень логов |
-| Аутентификация | `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS`, `MAIL_TOKEN_ENCRYPTION_KEY` | Подпись access-токена (≥32 символов), время жизни (≤15 мин), срок refresh-сессии, ключ шифрования токенов в очереди писем |
+| Общие | `NODE_ENV`, `API_PORT`, `WEB_ORIGIN`, `COOKIE_SECURE`, `TRUST_PROXY`, `VITE_API_URL`, `LOG_LEVEL` | Режим, порт API, разрешённые origin SPA, атрибут Secure у cookie (обязателен `true` при HTTPS-origin), доверие прокси, базовый URL API для SPA, уровень логов |
+| Аутентификация | `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS`, `MAIL_TOKEN_ENCRYPTION_KEY` | Подпись access-токена (≥32 символов; dev/test-значения запрещены в production), время жизни (≤15 мин), срок refresh-сессии, ключ шифрования токенов в очереди писем |
 | Rate limits и пароли | `RATE_LIMIT_GLOBAL_PER_MINUTE`, `AUTH_RATE_LIMIT_*`, `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_*_BLOCK_SECONDS`, `PASSWORD_RESET_TTL_MINUTES`, `EMAIL_VERIFICATION_TTL_MINUTES` | Глобальные и auth-лимиты, антибрутфорс, TTL токенов |
 | Базы и поиск | `DATABASE_URL`, `REDIS_URL`, `ELASTICSEARCH_URL`, `SEARCH_OUTBOX_POLL_INTERVAL_MS`, `ENTRY_PURGE_POLL_INTERVAL_MS` | Подключения PostgreSQL, Redis, Elasticsearch и интервалы фоновых задач |
 | Файлы | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_FORCE_PATH_STYLE`, `ATTACHMENT_URL_TTL_SECONDS` | Приватный S3/Silo и срок жизни подписанных ссылок |
@@ -90,6 +90,8 @@ SPA в этом режиме доступна на `http://localhost:8080`, Swag
 | Docker-профили | `POSTGRES_*`, `REDIS_PORT`, `ELASTICSEARCH_PORT`, `ES_JAVA_OPTS`, `S3_BUCKET`, `SMTP_PORT`, `MAILPIT_PORT`, `CLAMAV_PORT`, `WEB_PORT`, `WEB_ORIGIN_DOCKER`, `STAGE_*` | Порты/имена сервисов Compose, профили `app` и `stage` |
 
 Часть лимитов (размеры файлов, число тегов, окно восстановления, минимальная длина пароля) дублируется в настройках платформы `/admin/settings`: значение из БД имеет приоритет после первого запуска.
+
+Для Docker-профиля `app` контейнеры запускаются с `NODE_ENV=production`: замените локальный dev-секрет из `.env.example` на уникальный `JWT_ACCESS_SECRET` (≥32 символов) и явно задайте `COOKIE_SECURE` (`true` для HTTPS, `false` только для локального HTTP). Compose не подставляет эти значения по умолчанию и завершит валидацию с ошибкой, если они не заданы.
 
 ## Миграции и поисковый индекс
 

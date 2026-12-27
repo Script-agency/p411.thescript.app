@@ -1,6 +1,6 @@
 # Docker-развёртывание
 
-Актуально на **26.12.2026**. Документ описывает локальный и CI-вариант развёртывания приложения в Docker.
+Актуально на **28.12.2026**. Документ описывает локальный и CI-вариант развёртывания приложения в Docker.
 
 ## 1. Два режима Compose
 
@@ -102,7 +102,7 @@ API и worker стартуют только после успешного зав
 - `MAIL_TOKEN_ENCRYPTION_KEY` — опциональный ключ шифрования токенов в email-очереди;
 - `CLAMAV_HOST` — на `clamav`.
 
-Пароли и учётные данные берутся из локального `.env` или значений по умолчанию. Для stage нужны отдельные секреты. Письма в Docker-профиле отправляет контейнер `worker` в Mailpit; admin-UI журнала доставки нет, записи доступны в таблице `mail_deliveries`. Подробнее — [Email-сервис и шаблоны](../development/email.md).
+Пароли и учётные данные берутся из локального `.env` или значений по умолчанию. `JWT_ACCESS_SECRET` и `COOKIE_SECURE` обязательны явно: Compose не подставляет небезопасные значения (`:?`), а API в production отклоняет dev/test-значение `JWT_ACCESS_SECRET` и требует `COOKIE_SECURE=true`, если `WEB_ORIGIN` содержит HTTPS-origin. Поэтому для `pnpm stack:up` замените локальный dev-секрет из `.env.example` на уникальную строку ≥32 символов; для stage нужны отдельные секреты. Письма в Docker-профиле отправляет контейнер `worker` в Mailpit; admin-UI журнала доставки нет, записи доступны в таблице `mail_deliveries`. Подробнее — [Email-сервис и шаблоны](../development/email.md).
 
 ## 5. Команды
 
@@ -155,7 +155,7 @@ HTTPS-профиль `stage` с Caddy подготовлен и проверен
 
 После выбора площадки нужно:
 
-1. Настроить stage-сервер, DNS и `STAGE_DOMAIN`, выставить `WEB_ORIGIN_DOCKER=https://<домен>` и `COOKIE_SECURE=true`.
+1. Настроить stage-сервер, DNS и `STAGE_DOMAIN`, выставить `WEB_ORIGIN_DOCKER=https://<домен>`, `COOKIE_SECURE=true` и уникальный `JWT_ACCESS_SECRET` (не dev/test-значение).
 2. Добавить секреты `STAGE_HOST`, `STAGE_USER`, `STAGE_SSH_KEY`, `STAGE_APP_DIR` и переменные окружения stage.
 3. Развернуть образы из GHCR через Compose или оркестратор.
 4. Запустить миграции отдельным шагом.
