@@ -15,6 +15,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { and, desc, eq } from 'drizzle-orm';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import type { Readable } from 'node:stream';
 
 import type { Database } from '../auth/auth.types';
@@ -27,6 +28,7 @@ import { QueueProducerService } from '../queue/queue-producer.service';
 import { SYSTEM_JOB_NAMES } from '../queue/queue.constants';
 import { FilePolicyService } from './file-policy.service';
 import { validateUploadedFile } from './file-policy';
+import { removeTempUpload } from './temp-upload.storage';
 
 const ATTACHMENT_URL_PATH = '/api/v1/attachments';
 const GUEST_VIEWER = 'guest';
@@ -114,6 +116,19 @@ export class AttachmentsService {
     file: Express.Multer.File | undefined,
     rawIdempotencyKey: string | undefined,
   ): Promise<AttachmentResponse> {
+    try {
+      return await this.processUpload(actor, entryId, file, rawIdempotencyKey);
+    } finally {
+      await removeTempUpload(file).catch(() => undefined);
+    }
+  }
+
+  private async processUpload(
+    actor: EntryActor,
+    entryId: string,
+    file: Express.Multer.File | undefined,
+    rawIdempotencyKey: string | undefined,
+  ): Promise<AttachmentResponse> {
     const idempotencyKey = this.validateIdempotencyKey(rawIdempotencyKey);
     const entry = await this.findEntry(entryId);
 
@@ -148,7 +163,7 @@ export class AttachmentsService {
     }
 
     const policy = await this.policyService.getPolicy();
-    const validated = validateUploadedFile(file, policy);
+    const validated = await validateUploadedFile(file, policy);
     const requestHash = this.hashUploadRequest(entryId, validated);
     const existing = await this.findByIdempotencyKey(entryId, idempotencyKey);
 
@@ -164,7 +179,8 @@ export class AttachmentsService {
       new PutObjectCommand({
         Bucket: bucket,
         Key: storageKey,
-        Body: file?.buffer,
+        Body: file?.path ? createReadStream(file.path) : file?.buffer,
+        ContentLength: validated.sizeBytes,
         ContentType: 'application/octet-stream',
       }),
     );
@@ -388,7 +404,7 @@ export class AttachmentsService {
 
   private hashUploadRequest(
     entryId: string,
-    validated: ReturnType<typeof validateUploadedFile>,
+    validated: Awaited<ReturnType<typeof validateUploadedFile>>,
   ): string {
     return createHash('sha256')
       .update(

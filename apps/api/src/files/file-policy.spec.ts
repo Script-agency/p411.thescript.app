@@ -3,6 +3,9 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -49,9 +52,9 @@ function responseCode(error: unknown): unknown {
 }
 
 describe('file policy validation', () => {
-  it('accepts a real PNG, strips path traversal and computes a checksum', () => {
+  it('accepts a real PNG, strips path traversal and computes a checksum', async () => {
     const buffer = Buffer.concat([PNG_SIGNATURE, Buffer.from('image-data')]);
-    const validated = validateUploadedFile(
+    const validated = await validateUploadedFile(
       uploadFile(buffer, { originalname: '../../photo.png' }),
       DEFAULT_FILE_POLICY,
     );
@@ -66,18 +69,47 @@ describe('file policy validation', () => {
     expect(validated.checksum).toMatch(/^[a-f0-9]{64}$/);
   });
 
-  it('rejects extension, MIME and signature mismatches', () => {
+  it('validates a temp-file upload by streaming without a memory buffer', async () => {
+    const buffer = Buffer.concat([PNG_SIGNATURE, Buffer.from('image-data')]);
+    const directory = await mkdtemp(join(tmpdir(), 'authority-file-policy-'));
+    const path = join(directory, 'upload.upload');
+
+    try {
+      await writeFile(path, buffer);
+
+      const validated = await validateUploadedFile(
+        uploadFile(Buffer.alloc(0), {
+          buffer: undefined as unknown as Buffer,
+          path,
+          size: buffer.length,
+        }),
+        DEFAULT_FILE_POLICY,
+      );
+
+      expect(validated).toMatchObject({
+        fileName: 'photo.png',
+        sizeBytes: buffer.length,
+      });
+      expect(validated.checksum).toBe(
+        (await validateUploadedFile(uploadFile(buffer), DEFAULT_FILE_POLICY)).checksum,
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects extension, MIME and signature mismatches', async () => {
     const png = Buffer.concat([PNG_SIGNATURE, Buffer.from('image-data')]);
 
-    expect(() =>
+    await expect(
       validateUploadedFile(
         uploadFile(Buffer.from('text'), { originalname: 'file.exe', mimetype: 'text/plain' }),
         DEFAULT_FILE_POLICY,
       ),
-    ).toThrow(UnsupportedMediaTypeException);
+    ).rejects.toThrow(UnsupportedMediaTypeException);
 
     try {
-      validateUploadedFile(
+      await validateUploadedFile(
         uploadFile(png, { originalname: 'photo.png', mimetype: 'text/plain' }),
         DEFAULT_FILE_POLICY,
       );
@@ -87,7 +119,7 @@ describe('file policy validation', () => {
     }
 
     try {
-      validateUploadedFile(
+      await validateUploadedFile(
         uploadFile(Buffer.from('not a png'), {
           originalname: 'photo.png',
           mimetype: 'image/png',
@@ -100,11 +132,11 @@ describe('file policy validation', () => {
     }
   });
 
-  it('enforces the configured size limit', () => {
+  it('enforces the configured size limit', async () => {
     const policy: FilePolicy = { ...DEFAULT_FILE_POLICY, maxFileSizeBytes: 4 };
 
     try {
-      validateUploadedFile(uploadFile(PNG_SIGNATURE), policy);
+      await validateUploadedFile(uploadFile(PNG_SIGNATURE), policy);
       throw new Error('Expected size limit failure');
     } catch (error) {
       expect(responseCode(error)).toBe('FILE_TOO_LARGE');

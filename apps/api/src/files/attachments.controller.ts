@@ -22,6 +22,7 @@ import type { AuthenticatedRequest } from '../auth/auth.types';
 import type { EntryActor } from '../entries/entries.types';
 import { AttachmentsService, type AttachmentResponse } from './attachments.service';
 import { DEFAULT_MAX_ARCHIVE_SIZE_BYTES } from './file-policy';
+import { createTempUploadStorage } from './temp-upload.storage';
 
 function contentDisposition(fileName: string): string {
   const fallback = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_') || 'download';
@@ -53,6 +54,7 @@ export class AttachmentsController {
   @HttpCode(201)
   @UseInterceptors(
     FileInterceptor('file', {
+      storage: createTempUploadStorage(),
       limits: {
         fileSize: DEFAULT_MAX_ARCHIVE_SIZE_BYTES,
         files: 1,

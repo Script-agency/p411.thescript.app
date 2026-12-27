@@ -41,6 +41,28 @@ const fakeMail = {
   }),
 };
 
+async function bodyToBuffer(body: unknown): Promise<Buffer> {
+  if (Buffer.isBuffer(body)) {
+    return body;
+  }
+
+  if (
+    body !== null &&
+    typeof body === 'object' &&
+    typeof (body as AsyncIterable<Uint8Array>)[Symbol.asyncIterator] === 'function'
+  ) {
+    const chunks: Buffer[] = [];
+
+    for await (const chunk of body as AsyncIterable<Uint8Array | string>) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+
+    return Buffer.concat(chunks);
+  }
+
+  return Buffer.from(body as Uint8Array);
+}
+
 const fakeS3 = {
   send: vi.fn(async (command: unknown) => {
     if (command instanceof PutObjectCommand) {
@@ -50,7 +72,7 @@ const fakeS3 = {
         throw new Error('Invalid put object command');
       }
 
-      const buffer = Buffer.isBuffer(Body) ? Body : Buffer.from(Body as Uint8Array);
+      const buffer = await bodyToBuffer(Body);
       storedObjects.set(`${Bucket}/${Key}`, buffer);
       return {};
     }

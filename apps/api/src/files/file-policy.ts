@@ -4,6 +4,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 
 export type FileKind = 'image' | 'file' | 'archive';
 
@@ -288,11 +289,79 @@ function unsupportedFileType(): UnsupportedMediaTypeException {
   });
 }
 
-export function validateUploadedFile(
+type InspectedFile = {
+  sizeBytes: number;
+  checksum: string;
+  signatureMatches: boolean;
+};
+
+function inspectBufferContent(buffer: Buffer, signature: FileSignature): InspectedFile {
+  return {
+    sizeBytes: buffer.length,
+    checksum: createHash('sha256').update(buffer).digest('hex'),
+    signatureMatches: matchesSignature(buffer, signature),
+  };
+}
+
+async function inspectFileContent(path: string, signature: FileSignature): Promise<InspectedFile> {
+  const hash = createHash('sha256');
+  const header = Buffer.alloc(262);
+  let headerLength = 0;
+  let sizeBytes = 0;
+  let textHasNul = false;
+  let textValid = true;
+  const decoder = signature === 'text' ? new TextDecoder('utf-8', { fatal: true }) : null;
+
+  for await (const rawChunk of createReadStream(path)) {
+    const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+
+    sizeBytes += chunk.length;
+    hash.update(chunk);
+
+    if (headerLength < header.length) {
+      const copyLength = Math.min(chunk.length, header.length - headerLength);
+      chunk.copy(header, headerLength, 0, copyLength);
+      headerLength += copyLength;
+    }
+
+    if (decoder) {
+      if (chunk.includes(0)) {
+        textHasNul = true;
+      }
+
+      if (!textHasNul) {
+        try {
+          decoder.decode(chunk, { stream: true });
+        } catch {
+          textValid = false;
+        }
+      }
+    }
+  }
+
+  if (decoder && textValid && !textHasNul) {
+    try {
+      decoder.decode();
+    } catch {
+      textValid = false;
+    }
+  }
+
+  const headerBuffer = header.subarray(0, headerLength);
+
+  return {
+    sizeBytes,
+    checksum: hash.digest('hex'),
+    signatureMatches:
+      signature === 'text' ? !textHasNul && textValid : matchesSignature(headerBuffer, signature),
+  };
+}
+
+export async function validateUploadedFile(
   file: Express.Multer.File | undefined,
   policy: FilePolicy,
-): ValidatedUpload {
-  if (!file || !file.buffer || file.size <= 0) {
+): Promise<ValidatedUpload> {
+  if (!file || file.size <= 0 || (!file.buffer && !file.path)) {
     throw new BadRequestException({
       code: 'FILE_REQUIRED',
       detail: 'File is required',
@@ -333,7 +402,25 @@ export function validateUploadedFile(
     });
   }
 
-  if (!matchesSignature(file.buffer, rule.signature)) {
+  const inspected = file.path
+    ? await inspectFileContent(file.path, rule.signature)
+    : inspectBufferContent(file.buffer, rule.signature);
+
+  if (inspected.sizeBytes <= 0) {
+    throw new BadRequestException({
+      code: 'FILE_REQUIRED',
+      detail: 'File is required',
+    });
+  }
+
+  if (inspected.sizeBytes > limit) {
+    throw new PayloadTooLargeException({
+      code: 'FILE_TOO_LARGE',
+      detail: `File exceeds the ${Math.floor(limit / (1024 * 1024))} MB limit`,
+    });
+  }
+
+  if (!inspected.signatureMatches) {
     throw new BadRequestException({
       code: 'FILE_SIGNATURE_MISMATCH',
       detail: 'File content does not match its extension',
@@ -345,7 +432,7 @@ export function validateUploadedFile(
     extension,
     kind: rule.kind,
     mimeType,
-    sizeBytes: file.size,
-    checksum: createHash('sha256').update(file.buffer).digest('hex'),
+    sizeBytes: inspected.sizeBytes,
+    checksum: inspected.checksum,
   };
 }
