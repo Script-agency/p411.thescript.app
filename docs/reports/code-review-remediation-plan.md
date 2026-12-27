@@ -85,7 +85,7 @@
 
 | ID | Что исправляем | Основные файлы | Документация | Коммит | Статус |
 |---|---|---|---|---|---|
-| **C-01** | Убрать `dangerouslySetInnerHTML` для сырых `title`/`snippet`; безопасный React-рендер `<mark>`-подсветки; тест с `<img onerror>`/`<script>` и пустым `q` | `apps/web/src/search/SearchResultCard.tsx`, `SearchResultCard.test.tsx`, при необходимости `apps/api/src/search/search.service.ts` | `docs/security/markdown-and-xss.md`, `docs/security/security-baseline.md`, `docs/development/search-ui.md`, `docs/security/vulnerability-management.md` | `fix(search): устранить HTML-инъекцию в карточке результатов поиска` | не начато |
+| **C-01** | Убрать `dangerouslySetInnerHTML` для сырых `title`/`snippet`; безопасный React-рендер `<mark>`-подсветки; тест с `<img onerror>`/`<script>` и пустым `q` | `apps/web/src/search/SearchResultCard.tsx`, `SearchResultCard.test.tsx`, при необходимости `apps/api/src/search/search.service.ts` | `docs/security/markdown-and-xss.md`, `docs/security/security-baseline.md`, `docs/development/search-ui.md`, `docs/security/vulnerability-management.md` | `fix(search): устранить HTML-инъекцию в карточке результатов поиска` | выполнено |
 | **H-01** | Согласовать TTL CSRF-cookie с refresh-cookie или выдавать CSRF-токен отдельно; повтор refresh при `CSRF_TOKEN_INVALID`; очистка refresh при невалидности; тест «рестарт браузера» | `common/security/csrf.ts`, `auth-cookies.ts`, `apps/web/src/api.ts`, `AuthContext.tsx`, тесты API/web | `docs/development/auth.md`, `docs/development/sessions.md`, `docs/security/security-baseline.md`, `docs/adr/0010-security-headers-csrf-https.md`, `docs/security/vulnerability-management.md` | `fix(auth): сохранять сессию после перезапуска браузера при CSRF-проверке` | не начато |
 | **H-02** | Включить переподключение Redis (backoff), reconnect в rate-limit/login-attempt/settings, не ронять все запросы 500 при кратком сбое; тест сценария рестарта Redis | `infrastructure.module.ts`, `rate-limit.service.ts`, `api-rate-limit.guard.ts`, `login-attempt.service.ts`, `settings.service.ts` | `docs/development/rate-limiting.md`, `docs/development/infrastructure.md`, `docs/security/security-baseline.md`, `docs/project/status.md` | `fix(infra): переподключать Redis и не ронять API при временном сбое` | не начато |
 | **H-07** | Запретить дефолтный `JWT_ACCESS_SECRET` в production; требовать `COOKIE_SECURE=true` для HTTPS-origin; ужесточить compose (`:?` вместо дефолтов) | `config/env.schema.ts`, `env.schema.spec.ts`, `docker-compose.yml`, `.env.example` | `docs/operations/docker.md`, `docs/security/security-baseline.md`, `docs/security/vulnerability-management.md`, `docs/development/settings.md`, `readme.md` | `fix(config): запретить небезопасные значения по умолчанию в production` | не начато |
@@ -163,7 +163,7 @@
 ## 9. Чек-лист прогресса
 
 - [x] Этап 0: трекер плана создан
-- [ ] C-01: HTML/XSS в поисковой выдаче
+- [x] C-01: HTML/XSS в поисковой выдаче
 - [ ] H-01: CSRF/сессия после перезапуска браузера
 - [ ] H-02: переподключение Redis
 - [ ] H-07: безопасные дефолты production

@@ -18,6 +18,7 @@
 | CORS ограничен списком origin и разрешёнными заголовками | `apps/api/src/app.setup.ts`, `WEB_ORIGIN` |
 | Security-заголовки API | Helmet: CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` |
 | Строгая CSP для скриптов | `script-src 'self'`, без `unsafe-inline`/`unsafe-eval`; inline-стили разрешены только для Swagger UI |
+| Безопасная подсветка поисковой выдачи | `SearchResultCard` рендерит только парные `<mark>` React-элементами без `dangerouslySetInnerHTML`; сырые `title`/`snippet` и сущности Elasticsearch экранируются React (`C-01`) |
 | CSP для SPA | Nginx-конфигурация без `unsafe-inline`/`unsafe-eval` для скриптов |
 | Pre-paint темы без inline-скриптов | Внешний `/theme-init.js` из `public`, подключён до модуля приложения; CSP `script-src 'self'` не расширялся (UX-02) |
 | Тема в браузере | В `localStorage['authority.theme']` только предпочтение темы (`dark`/`light`/`system`), не секрет и не персональные данные; для авторизованного источник истины — профиль, сохраняется через `PATCH /me` |

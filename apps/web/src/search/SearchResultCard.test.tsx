@@ -36,13 +36,17 @@ const item: SearchResultItem = {
   highlights: { title: ['<mark>Rust</mark> ownership'] },
 };
 
+function renderCard(candidate: SearchResultItem): string {
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <SearchResultCard item={candidate} />
+    </MemoryRouter>,
+  );
+}
+
 describe('SearchResultCard', () => {
   it('renders metadata, title and highlighted snippet', () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <SearchResultCard item={item} />
-      </MemoryRouter>,
-    );
+    const html = renderCard(item);
 
     expect(html).toContain('<mark>Rust</mark> ownership');
     expect(html).toContain('<mark>ownership</mark>');
@@ -50,5 +54,46 @@ describe('SearchResultCard', () => {
     expect(html).toContain('Просмотров: 7');
     expect(html).toContain('/entries/entry-1');
     expect(html).toContain('/search?tags=rust');
+  });
+
+  it('escapes raw title and snippet when there is no query highlight', () => {
+    const html = renderCard({
+      ...item,
+      title: '<img src=x onerror="alert(1)"><script>alert(1)</script>',
+      snippet: '<script>alert("xss")</script><img src=x onerror=alert(1)>',
+      highlights: {},
+    });
+
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('<script');
+    expect(html).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+    expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+  });
+
+  it('renders only mark tags and keeps encoded HTML from Elasticsearch as text', () => {
+    const html = renderCard({
+      ...item,
+      highlights: {
+        title: ['&lt;img src=x onerror=alert(1)&gt; <mark>Rust</mark>'],
+      },
+      snippet: '&lt;script&gt;alert(1)&lt;/script&gt; and <mark>ownership</mark>',
+    });
+
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('<script');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; <mark>Rust</mark>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; and <mark>ownership</mark>');
+  });
+
+  it('does not execute raw markup inside fallback fields even if it looks like highlight tags', () => {
+    const html = renderCard({
+      ...item,
+      title: '<mark onmouseover="alert(1)">Rust</mark>',
+      snippet: 'Description',
+      highlights: {},
+    });
+
+    expect(html).not.toContain('<mark onmouseover');
+    expect(html).toContain('&lt;mark onmouseover=&quot;alert(1)&quot;&gt;Rust&lt;/mark&gt;');
   });
 });
