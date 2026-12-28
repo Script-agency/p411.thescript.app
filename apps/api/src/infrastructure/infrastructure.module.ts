@@ -71,10 +71,10 @@ class ClientsLifecycleService implements OnApplicationShutdown {
       useFactory: (config: ConfigService<Env, true>): Pool => {
         const pool = new Pool({
           connectionString: config.get('DATABASE_URL', { infer: true }),
-          max: 5,
-          connectionTimeoutMillis: 2000,
-          idleTimeoutMillis: 10000,
-          query_timeout: 2000,
+          max: config.get('DATABASE_POOL_MAX', { infer: true }),
+          connectionTimeoutMillis: config.get('DATABASE_CONNECTION_TIMEOUT_MS', { infer: true }),
+          idleTimeoutMillis: config.get('DATABASE_IDLE_TIMEOUT_MS', { infer: true }),
+          query_timeout: config.get('DATABASE_QUERY_TIMEOUT_MS', { infer: true }),
           application_name: 'authority-api',
         });
 

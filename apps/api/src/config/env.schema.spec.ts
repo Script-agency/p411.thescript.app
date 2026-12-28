@@ -222,6 +222,31 @@ describe('validateEnv', () => {
     );
   });
 
+  it('configures PostgreSQL pool and query timeouts with safe bounds', () => {
+    const defaults = validateEnv(validEnv());
+    expect(defaults.DATABASE_POOL_MAX).toBe(10);
+    expect(defaults.DATABASE_CONNECTION_TIMEOUT_MS).toBe(5000);
+    expect(defaults.DATABASE_IDLE_TIMEOUT_MS).toBe(30000);
+    expect(defaults.DATABASE_QUERY_TIMEOUT_MS).toBe(15000);
+
+    const configured = validateEnv({
+      ...validEnv(),
+      DATABASE_POOL_MAX: '25',
+      DATABASE_CONNECTION_TIMEOUT_MS: '1000',
+      DATABASE_IDLE_TIMEOUT_MS: '10000',
+      DATABASE_QUERY_TIMEOUT_MS: '60000',
+    });
+    expect(configured.DATABASE_POOL_MAX).toBe(25);
+    expect(configured.DATABASE_QUERY_TIMEOUT_MS).toBe(60000);
+
+    expect(() => validateEnv({ ...validEnv(), DATABASE_POOL_MAX: '0' })).toThrow(
+      /DATABASE_POOL_MAX/,
+    );
+    expect(() => validateEnv({ ...validEnv(), DATABASE_QUERY_TIMEOUT_MS: '50' })).toThrow(
+      /DATABASE_QUERY_TIMEOUT_MS/,
+    );
+  });
+
   it('defaults and bounds ENTRY_PURGE_POLL_INTERVAL_MS', () => {
     expect(validateEnv(validEnv()).ENTRY_PURGE_POLL_INTERVAL_MS).toBe(60_000);
     expect(

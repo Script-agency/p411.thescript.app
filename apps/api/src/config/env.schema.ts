@@ -121,6 +121,10 @@ export const envSchema = z
     ATTACHMENT_URL_SECRET: optionalString,
 
     DATABASE_URL: urlWithProtocols(['postgres:', 'postgresql:'], 'DATABASE_URL'),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    DATABASE_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(5000),
+    DATABASE_IDLE_TIMEOUT_MS: z.coerce.number().int().min(100).max(300_000).default(30_000),
+    DATABASE_QUERY_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(15_000),
     REDIS_URL: urlWithProtocols(['redis:', 'rediss:'], 'REDIS_URL'),
     ELASTICSEARCH_URL: urlWithProtocols(['http:', 'https:'], 'ELASTICSEARCH_URL'),
     SEARCH_OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).default(1000),

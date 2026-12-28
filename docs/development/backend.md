@@ -23,6 +23,7 @@ API загружает `.env` через `@nestjs/config` и валидируе�
 
 Необязательные:
 
+- `DATABASE_POOL_MAX` (по умолчанию 10), `DATABASE_CONNECTION_TIMEOUT_MS` (5000), `DATABASE_IDLE_TIMEOUT_MS` (30000), `DATABASE_QUERY_TIMEOUT_MS` (15000) — настройки пула PostgreSQL и таймаутов запросов (`M-14`);
 - `SMTP_USER`, `SMTP_PASSWORD` — SMTP-аутентификация; задаются только парой;
 - `MAIL_TOKEN_ENCRYPTION_KEY` — отдельный ключ (минимум 32 символа) для шифрования токенов в email-очереди; если не задан, используется производный ключ из `JWT_ACCESS_SECRET`;
 - `ATTACHMENT_URL_SECRET` — отдельный ключ HMAC (минимум 32 символа) для подписанных ссылок вложений; если не задан, ключ выводится через HKDF из `JWT_ACCESS_SECRET` с доменным разделением;

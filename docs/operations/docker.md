@@ -97,7 +97,7 @@ API и worker стартуют только после успешного зав
 
 Для контейнеров используется `x-app-environment` в `docker-compose.yml`:
 
-- `DATABASE_URL` указывает на `postgres:5432`;
+- `DATABASE_URL` указывает на `postgres:5432`; `DATABASE_POOL_MAX`, `DATABASE_CONNECTION_TIMEOUT_MS`, `DATABASE_IDLE_TIMEOUT_MS`, `DATABASE_QUERY_TIMEOUT_MS` передаются из env с дефолтами (`M-14`);
 - `REDIS_URL` — на `redis:6379`;
 - `ELASTICSEARCH_URL` — на `elasticsearch:9200`;
 - `S3_ENDPOINT` — на `minio:9000`;
