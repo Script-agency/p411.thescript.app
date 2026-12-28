@@ -248,10 +248,6 @@ export class EntriesService {
       conditions.push(eq(entries.isOfficialTemplate, query.isTemplate));
     }
 
-    if (query.roomId) {
-      conditions.push(eq(entries.roomId, query.roomId));
-    }
-
     const rawTags = (query.tags ?? (query.tag ? [query.tag] : []))
       .map((tag) => tag.trim())
       .filter(Boolean);

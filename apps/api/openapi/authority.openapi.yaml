@@ -590,12 +590,6 @@ paths:
           in: query
           schema:
             type: boolean
-        - name: roomId
-          in: query
-          description: Зарезервировано для комнат; публичная выдача всегда содержит только глобальные записи.
-          schema:
-            type: string
-            format: uuid
         - name: language
           in: query
           schema:
@@ -1322,12 +1316,6 @@ paths:
           in: query
           schema:
             type: boolean
-        - name: roomId
-          in: query
-          description: Зарезервированный фильтр; записи комнат пока не индексируются.
-          schema:
-            type: string
-            format: uuid
         - name: language
           in: query
           schema:

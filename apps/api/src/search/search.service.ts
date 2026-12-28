@@ -254,10 +254,6 @@ export class SearchService {
       filters.push({ term: { isOfficialTemplate: query.isTemplate } });
     }
 
-    if (query.roomId) {
-      filters.push({ term: { roomId: query.roomId } });
-    }
-
     const rawTags = (query.tags ?? (query.tag ? [query.tag] : []))
       .map((tag) => tag.trim())
       .filter(Boolean);

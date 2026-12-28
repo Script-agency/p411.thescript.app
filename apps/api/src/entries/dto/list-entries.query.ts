@@ -111,10 +111,6 @@ export class ListEntriesQueryDto {
   isTemplate?: boolean;
 
   @IsOptional()
-  @IsUUID()
-  roomId?: string;
-
-  @IsOptional()
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(50)

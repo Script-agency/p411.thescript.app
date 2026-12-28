@@ -1311,8 +1311,8 @@ describe('Entries CRUD (e2e)', () => {
       authorId: author.id,
       roomId: randomUUID(),
     });
-    expect(reservedRoom.status).toBe(200);
-    expect(reservedRoom.body.items).toHaveLength(0);
+    expect(reservedRoom.status).toBe(400);
+    expect(reservedRoom.body.code).toBe('VALIDATION_ERROR');
 
     const badRange = await request(app.getHttpServer()).get('/api/v1/entries').query({
       dateFrom: '2026-02-01',
