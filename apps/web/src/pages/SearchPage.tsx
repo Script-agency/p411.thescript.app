@@ -187,7 +187,7 @@ export function SearchPage() {
               type="button"
               onClick={resetFilters}
             >
-              Сбросить все
+              Сбросить фильтры
             </button>
           ) : null}
         </div>

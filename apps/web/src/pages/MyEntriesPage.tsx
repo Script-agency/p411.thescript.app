@@ -12,6 +12,7 @@ import {
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../components/states';
+import { usePlatformSettings } from '../settings/PlatformSettingsContext';
 import { EntryCard } from '../entries/EntryCard';
 import { canRestoreEntry, ENTRY_STATUS_LABELS, ENTRY_TYPE_LABELS } from '../entries/entry-ui';
 import { Alert } from '../ui/Alert';
@@ -20,6 +21,8 @@ import { errorTitle, userErrorMessage } from '../ui/errors';
 
 export function MyEntriesPage() {
   const { status: authStatus } = useAuth();
+  const { limits } = usePlatformSettings();
+  const restoreWindowDays = limits.restoreWindowDays;
   const confirm = useConfirm();
   const [data, setData] = useState<EntryListResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -80,7 +83,7 @@ export function MyEntriesPage() {
   async function handleDelete(entry: EntrySummary): Promise<void> {
     const confirmed = await confirm({
       title: 'Удаление записи',
-      message: `Удалить запись «${entry.title}»? Она будет скрыта; восстановить её можно в течение 30 дней.`,
+      message: `Удалить запись «${entry.title}»? Она будет скрыта; восстановить её можно в течение ${restoreWindowDays} дней.`,
       confirmLabel: 'Удалить',
       tone: 'danger',
     });
@@ -97,7 +100,7 @@ export function MyEntriesPage() {
       await deleteEntry(entry.id);
       setActionMessage({
         tone: 'success',
-        text: 'Запись удалена. Восстановить её можно в течение 30 дней.',
+        text: `Запись удалена. Восстановить её можно в течение ${restoreWindowDays} дней.`,
       });
       setReloadToken((value) => value + 1);
     } catch (requestError) {

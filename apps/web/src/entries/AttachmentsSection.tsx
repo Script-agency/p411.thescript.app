@@ -8,6 +8,7 @@ import {
   type AttachmentRecord,
 } from '../api';
 import { EmptyState, ErrorState, LimitExceededState, LoadingState } from '../components/states';
+import { usePlatformSettings } from '../settings/PlatformSettingsContext';
 import { Alert } from '../ui/Alert';
 import { describeApiError, userErrorMessage } from '../ui/errors';
 import {
@@ -23,6 +24,9 @@ type AttachmentsSectionProps = {
 };
 
 export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionProps) {
+  const { filePolicy } = usePlatformSettings();
+  const maxFileSizeMb = Math.max(1, Math.round(filePolicy.maxFileSizeBytes / (1024 * 1024)));
+  const maxArchiveSizeMb = Math.max(1, Math.round(filePolicy.maxArchiveSizeBytes / (1024 * 1024)));
   const [items, setItems] = useState<AttachmentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -195,7 +199,8 @@ export function AttachmentsSection({ entryId, canUpload }: AttachmentsSectionPro
             />
           </div>
           <p className="muted">
-            Изображения, PDF, текстовые и кодовые файлы; до 25 МБ, архивы — до 100 МБ.
+            Изображения, PDF, текстовые и кодовые файлы; до {maxFileSizeMb} МБ, архивы — до{' '}
+            {maxArchiveSizeMb} МБ.
           </p>
           {uploading ? (
             <div className="attachment-upload-state" aria-live="polite">

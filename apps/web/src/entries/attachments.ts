@@ -31,7 +31,7 @@ export function attachmentErrorMessage(error: unknown, fileName?: string): strin
   if (error instanceof ApiError) {
     switch (error.code) {
       case 'FILE_TOO_LARGE':
-        return `${prefix}превышен допустимый размер (25 МБ для файла, 100 МБ для архива).`;
+        return `${prefix}превышен допустимый размер.`;
       case 'UNSUPPORTED_FILE_TYPE':
         return `${prefix}тип файла не поддерживается.`;
       case 'FILE_MIME_NOT_ALLOWED':
