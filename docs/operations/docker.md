@@ -158,6 +158,14 @@ pnpm stage:logs    # логи профилей app и stage
 - `ghcr.io/<owner>/<repo>-worker`;
 - `ghcr.io/<owner>/<repo>-web`.
 
+В [CI workflow](../../.github/workflows/ci.yml) также добавлена job `smoke` (`timeout-minutes: 35`, `P3-4`):
+
+- поднимает полный стек `docker compose --profile app up -d --build` (PostgreSQL, Redis, Elasticsearch, Silo, Mailpit, ClamAV, migrate, API, worker, web);
+- проверяет, что `migrate` завершился с кодом `0`;
+- ждёт `200` от `/api/v1/health/ready` (PostgreSQL, Redis, Elasticsearch с алиасом `entries`, S3);
+- выполняет `node apps/api/dist/search/ensure-index.js` внутри API-контейнера (идемпотентный `search:ensure`: алиас `entries` существует, `created: false`), проверяет `/health/live`, Swagger JSON, SPA через Nginx и `/api/v1/health/ready` через прокси, а также статус и лог запуска worker;
+- при падении сохраняет `smoke-compose.log` в артефакт `smoke-service-logs`, затем всегда останавливает стек с `down -v --remove-orphans`.
+
 ## 8. Stage
 
 HTTPS-профиль `stage` с Caddy подготовлен и проверен локально: HTTP редиректит на HTTPS, TLS-сертификат локально внутренний, на реальном домене Caddy использует Let's Encrypt. Сам внешний stage ещё не развёрнут: не заданы хост, домен, SSH/registry credentials и способ размещения (облако или сервер заказчика).
