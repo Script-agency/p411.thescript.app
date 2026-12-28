@@ -106,7 +106,7 @@
 - `actorId` — точный UUID пользователя-актора;
 - `actor` — поиск по email или имени актора;
 - `action` — точное имя действия;
-- `targetType` — тип объекта;
+- `targetType` — тип объекта; UI предлагает `user`, `session`, `entry`, `comment`, `category`, `tag`, `settings` (`Low-4`);
 - `targetId` — идентификатор объекта;
 - `dateFrom`, `dateTo` — границы по `created_at`, ISO 8601; дата без времени для `dateTo` расширяется до конца дня UTC.
 

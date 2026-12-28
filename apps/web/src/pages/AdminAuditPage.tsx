@@ -227,6 +227,9 @@ export function AdminAuditPage() {
               <option value="session">Сессия</option>
               <option value="entry">Запись</option>
               <option value="comment">Комментарий</option>
+              <option value="category">Категория</option>
+              <option value="tag">Тег</option>
+              <option value="settings">Настройки</option>
             </select>
           </label>
 
