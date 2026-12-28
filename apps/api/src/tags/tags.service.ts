@@ -121,7 +121,7 @@ export class TagsService {
     }
 
     const name = dto.name !== undefined ? normalizeTagName(dto.name) : tag.name;
-    const slug = dto.slug !== undefined ? this.normalizeSlug(dto.slug) : slugify(name, 50);
+    const slug = dto.slug !== undefined ? this.normalizeSlug(dto.slug) : tag.slug;
 
     const { limits } = await this.settings.getSettings();
 
@@ -390,9 +390,19 @@ export class TagsService {
       'code' in error &&
       (error as { code?: unknown }).code === '23505'
     ) {
+      const constraint =
+        'constraint' in error ? String((error as { constraint?: unknown }).constraint ?? '') : '';
+
+      if (constraint.includes('slug')) {
+        throw new ConflictException({
+          code: 'TAG_SLUG_CONFLICT',
+          detail: 'Tag slug is already in use',
+        });
+      }
+
       throw new ConflictException({
         code: 'TAG_ALREADY_EXISTS',
-        detail: 'Tag with this name or slug already exists',
+        detail: 'Tag with this name already exists',
       });
     }
   }

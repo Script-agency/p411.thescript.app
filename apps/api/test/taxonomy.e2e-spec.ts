@@ -605,7 +605,7 @@ describe('Taxonomy (e2e)', () => {
       .set('User-Agent', TEST_USER_AGENT)
       .send({ name: renamedName });
     expect(renamed.status).toBe(200);
-    expect(renamed.body).toMatchObject({ id: source.id, name: renamedName });
+    expect(renamed.body).toMatchObject({ id: source.id, name: renamedName, slug: source.slug });
     createdTagIds.add(renamed.body.id as string);
 
     const renameAudit = await auditEventsFor(source.id, AUDIT_ACTIONS.TAG_RENAMED);
@@ -618,7 +618,7 @@ describe('Taxonomy (e2e)', () => {
       metadata: {
         tagId: source.id,
         name: renamedName,
-        slug: renamedName,
+        slug: source.slug,
         affectedEntryCount: 1,
         affectedEntryIds: [entry.id],
       },
@@ -630,7 +630,7 @@ describe('Taxonomy (e2e)', () => {
     expect(renameOutbox[0]?.payload).toMatchObject({
       tagId: source.id,
       name: renamedName,
-      slug: renamedName,
+      slug: source.slug,
       affectedEntryIds: [entry.id],
     });
 

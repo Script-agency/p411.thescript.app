@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, count, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import { AUDIT_ACTIONS } from '../audit/audit.actions';
 import {
@@ -203,6 +203,39 @@ export class CategoriesService {
 
     try {
       const updated = await this.db.transaction(async (transaction) => {
+        await transaction.execute(
+          sql`select pg_advisory_xact_lock(hashtext('authority:categories'))`,
+        );
+
+        if (dto.parentId !== undefined && dto.parentId !== null) {
+          const hierarchy = await transaction
+            .select({ id: categories.id, parentId: categories.parentId })
+            .from(categories);
+          let current: string | null = dto.parentId;
+          const visited = new Set<string>();
+
+          while (current) {
+            if (current === id || visited.has(current)) {
+              throw new ConflictException({
+                code: 'CATEGORY_CYCLE',
+                detail: 'Category cannot be moved into its own descendant',
+              });
+            }
+
+            visited.add(current);
+            const parent = hierarchy.find((item) => item.id === current);
+
+            if (!parent) {
+              throw new BadRequestException({
+                code: 'CATEGORY_PARENT_NOT_FOUND',
+                detail: 'Parent category does not exist',
+              });
+            }
+
+            current = parent.parentId;
+          }
+        }
+
         const [row] = await transaction
           .update(categories)
           .set(values)
