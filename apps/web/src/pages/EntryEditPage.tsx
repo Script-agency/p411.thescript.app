@@ -11,7 +11,7 @@ export function EntryEditPage() {
   const navigate = useNavigate();
   const { user, status: authStatus } = useAuth();
   const [entry, setEntry] = useState<EntryRecord | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ entryId: string; message: string } | null>(null);
 
   useEffect(() => {
     if (!id || authStatus !== 'authenticated') {
@@ -35,13 +35,15 @@ export function EntryEditPage() {
         }
 
         setEntry(null);
-        setError(
-          requestError instanceof ApiError && requestError.status === 404
-            ? 'Запись не найдена или недоступна'
-            : requestError instanceof ApiError
-              ? requestError.message
-              : 'Не удалось загрузить запись',
-        );
+        setError({
+          entryId: id,
+          message:
+            requestError instanceof ApiError && requestError.status === 404
+              ? 'Запись не найдена или недоступна'
+              : requestError instanceof ApiError
+                ? requestError.message
+                : 'Не удалось загрузить запись',
+        });
       });
 
     return () => {
@@ -77,13 +79,25 @@ export function EntryEditPage() {
     );
   }
 
-  if (error || !entry) {
+  const activeError = error && error.entryId === id ? error.message : null;
+
+  if (!activeError && (!entry || entry.id !== id)) {
+    return (
+      <section className="auth-page">
+        <div className="auth-card">
+          <LoadingState label="Загружаем запись…" compact />
+        </div>
+      </section>
+    );
+  }
+
+  if (activeError || !entry) {
     return (
       <section className="auth-page">
         <div className="auth-card">
           <ErrorState
             title="Запись недоступна"
-            message={error ?? 'Запись не найдена'}
+            message={activeError ?? 'Запись не найдена'}
             nextAction="Проверьте, что запись не удалена и у вас есть права на её просмотр."
             headingLevel={1}
             action={
@@ -174,6 +188,7 @@ export function EntryEditPage() {
         <h1 className="auth-title">Редактирование</h1>
 
         <EntryEditorForm
+          key={entry.id}
           mode="edit"
           initialValues={initialValues}
           allowPublish={entry.status === 'draft'}
