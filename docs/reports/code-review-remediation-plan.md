@@ -123,7 +123,7 @@
 | **M-09** | Единая максимальная длина slug тегов (50) в фильтрах, поиске и хранении | `docs/development/tags.md`, `docs/development/filters.md`, `docs/development/search-api.md` | `fix(tags): согласовать длину slug тегов между фильтрами и хранением` | выполнено |
 | **M-10** | Убрать/запретить `roomId` в публичных фильтрах до реализации комнат | `docs/development/filters.md`, `docs/development/search-api.md` | `fix(entries): убрать противоречивый roomId из публичных фильтров` | выполнено |
 | **M-11** | Включить `bodyMd` в hash идемпотентного создания записи | `docs/development/entries.md`, `docs/development/api-conventions.md` | `fix(entries): включать bodyMd в хеш идемпотентности` | выполнено |
-| **M-12** | Блокировка строки/условные UPDATE при переходах статусов записи | `docs/development/entries.md`, `docs/development/entry-page.md`, `docs/development/audit.md` | `fix(entries): защитить переходы статусов записи от гонок` | не начато |
+| **M-12** | Блокировка строки/условные UPDATE при переходах статусов записи | `docs/development/entries.md`, `docs/development/entry-page.md`, `docs/development/audit.md` | `fix(entries): защитить переходы статусов записи от гонок` | выполнено |
 | **M-13** | Nginx: сохранять `X-Forwarded-Proto` и `X-Request-Id` за Caddy/TLS | `docs/operations/docker.md`, `docs/adr/0009-docker-stack-and-images.md` | `fix(docker): сохранять X-Forwarded-Proto и X-Request-Id за reverse proxy` | не начато |
 | **M-14** | Настраиваемые пул PostgreSQL и `query_timeout` (env + дефолты) | `docs/development/backend.md`, `docs/development/performance.md`, `docs/operations/docker.md`, `.env.example` | `fix(api): сделать пул PostgreSQL и таймауты запросов настраиваемыми` | не начато |
 | **M-15** | Retention для failed/DLQ-задач, обслуживание DLQ и метрики | `docs/development/queues.md`, `docs/operations/docker.md`, `docs/project/status.md` | `fix(worker): ограничить хранение упавших задач и добавить обслуживание DLQ` | не начато |
@@ -187,7 +187,7 @@
 - [x] M-09: единая длина slug тегов
 - [x] M-10: убрать противоречивый `roomId`
 - [x] M-11: `bodyMd` в idempotency hash
-- [ ] M-12: блокировки переходов статусов записи
+- [x] M-12: блокировки переходов статусов записи
 - [ ] M-13: nginx proxy headers
 - [ ] M-14: настраиваемый пул PostgreSQL и таймауты
 - [ ] M-15: retention очередей и DLQ

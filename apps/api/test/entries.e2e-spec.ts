@@ -403,6 +403,24 @@ describe('Entries CRUD (e2e)', () => {
     expect(invalidCategory.body.code).toBe('INVALID_CATEGORY');
   });
 
+  it('serializes concurrent status transitions without duplicate outbox events', async () => {
+    const author = await createUser('transition-race-author');
+    const entry = await createEntry(author, { title: `Race ${randomUUID()}` });
+
+    const results = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/api/v1/entries/${entry.id}/publish`)
+        .set('Authorization', `Bearer ${author.accessToken}`),
+      request(app.getHttpServer())
+        .post(`/api/v1/entries/${entry.id}/publish`)
+        .set('Authorization', `Bearer ${author.accessToken}`),
+    ]);
+
+    expect(results.map((response) => response.status)).toEqual([200, 200]);
+    expect(await auditEventsFor(entry.id, AUDIT_ACTIONS.ENTRY_PUBLISHED)).toHaveLength(1);
+    expect(await outboxEventsFor(entry.id, 'entry.published')).toHaveLength(1);
+  });
+
   it('publishes entries and lists them with pagination and filters', async () => {
     const author = await createUser('list-author');
     const category = await createCategory('Entries list category');

@@ -23,6 +23,7 @@ import {
   inArray,
   isNull,
   lte,
+  ne,
   or,
   sql,
   type SQL,
@@ -655,7 +656,7 @@ export class EntriesService {
     const now = new Date();
 
     await this.db.transaction(async (transaction) => {
-      await transaction
+      const [row] = await transaction
         .update(entries)
         .set({
           status: 'deleted',
@@ -663,7 +664,12 @@ export class EntriesService {
           deletedAt: now,
           updatedAt: now,
         })
-        .where(eq(entries.id, id));
+        .where(and(eq(entries.id, id), ne(entries.status, 'deleted'), isNull(entries.deletedAt)))
+        .returning({ id: entries.id });
+
+      if (!row) {
+        return;
+      }
 
       await this.outbox.publish(transaction, {
         eventType: 'entry.deleted',
@@ -743,10 +749,39 @@ export class EntriesService {
           publishedAt: entry.publishedAt ?? now,
           updatedAt: now,
         })
-        .where(eq(entries.id, id))
+        .where(
+          and(
+            eq(entries.id, id),
+            eq(entries.status, 'draft'),
+            isNull(entries.deletedAt),
+            isNull(entries.roomId),
+          ),
+        )
         .returning();
 
       if (!row) {
+        const [current] = await transaction
+          .select()
+          .from(entries)
+          .where(eq(entries.id, id))
+          .limit(1);
+
+        if (!current) {
+          throw entryNotFound();
+        }
+
+        if (isDeleted(current)) {
+          throw entryDeleted();
+        }
+
+        if (current.status === 'hidden') {
+          throw entryNotPublishable();
+        }
+
+        if (current.status === 'published') {
+          return current;
+        }
+
         throw new Error('Entry was not published');
       }
 
@@ -813,10 +848,32 @@ export class EntriesService {
           publishedAt: null,
           updatedAt: now,
         })
-        .where(eq(entries.id, id))
+        .where(and(eq(entries.id, id), eq(entries.status, 'published'), isNull(entries.deletedAt)))
         .returning();
 
       if (!row) {
+        const [current] = await transaction
+          .select()
+          .from(entries)
+          .where(eq(entries.id, id))
+          .limit(1);
+
+        if (!current) {
+          throw entryNotFound();
+        }
+
+        if (isDeleted(current)) {
+          throw entryDeleted();
+        }
+
+        if (current.status === 'hidden') {
+          throw entryNotPublished();
+        }
+
+        if (current.status === 'draft') {
+          return current;
+        }
+
         throw new Error('Entry was not unpublished');
       }
 
@@ -878,10 +935,35 @@ export class EntriesService {
           status: 'hidden',
           updatedAt: now,
         })
-        .where(eq(entries.id, id))
+        .where(
+          and(
+            eq(entries.id, id),
+            eq(entries.status, 'published'),
+            isNull(entries.deletedAt),
+            isNull(entries.roomId),
+          ),
+        )
         .returning();
 
       if (!row) {
+        const [current] = await transaction
+          .select()
+          .from(entries)
+          .where(eq(entries.id, id))
+          .limit(1);
+
+        if (!current) {
+          throw entryNotFound();
+        }
+
+        if (isDeleted(current) || current.status === 'draft' || current.roomId !== null) {
+          throw entryNotHideable();
+        }
+
+        if (current.status === 'hidden') {
+          return current;
+        }
+
         throw new Error('Entry was not hidden');
       }
 
@@ -940,10 +1022,31 @@ export class EntriesService {
           publishedAt: entry.publishedAt ?? now,
           updatedAt: now,
         })
-        .where(eq(entries.id, id))
+        .where(
+          and(
+            eq(entries.id, id),
+            eq(entries.status, 'hidden'),
+            isNull(entries.deletedAt),
+            isNull(entries.roomId),
+          ),
+        )
         .returning();
 
       if (!row) {
+        const [current] = await transaction
+          .select()
+          .from(entries)
+          .where(eq(entries.id, id))
+          .limit(1);
+
+        if (!current) {
+          throw entryNotFound();
+        }
+
+        if (current.status !== 'hidden' || current.deletedAt || current.roomId !== null) {
+          throw entryNotHidden();
+        }
+
         throw new Error('Entry was not unhidden');
       }
 
@@ -1023,10 +1126,27 @@ export class EntriesService {
           deletedAt: null,
           updatedAt: now,
         })
-        .where(eq(entries.id, id))
+        .where(and(eq(entries.id, id), eq(entries.status, 'deleted')))
         .returning();
 
       if (!row) {
+        const [current] = await transaction
+          .select()
+          .from(entries)
+          .where(eq(entries.id, id))
+          .limit(1);
+
+        if (!current) {
+          throw entryNotFound();
+        }
+
+        if (current.status !== 'deleted' || !current.deletedAt) {
+          throw new ConflictException({
+            code: 'ENTRY_NOT_DELETED',
+            detail: 'Entry is not deleted',
+          });
+        }
+
         throw new Error('Entry was not restored');
       }
 
