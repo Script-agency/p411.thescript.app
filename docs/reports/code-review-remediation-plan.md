@@ -2,7 +2,7 @@
 
 - **Дата:** 28.12.2026
 - **Базовая точка:** ветка `dev`, HEAD `6e519b8` (`ci: фильтровать SARIF Trivy по high/critical и сократить runtime-образы`)
-- **Статус:** выполняется
+- **Статус:** выполнено (28.12.2026), все пункты P0–P3 закрыты локальными коммитами; push в `origin/dev` не выполнялся
 - **Режим работы:** локальные коммиты в `dev`; push в `origin/dev` — только по отдельной явной команде
 
 ---
@@ -144,7 +144,7 @@
 | 2 | Убрать дублирующую сборку API/worker в CI, добавить `timeout-minutes` docker job, выровнять Node 20→22 | `docs/operations/docker.md`, `docs/development/infrastructure.md`, `docs/project/status.md` | `ci: устранить дублирующую сборку и выровнять окружение Node` | выполнено |
 | 3 | Закрепить версии/теги образов и action’ов, `playwright-core`; зависимость обновлений через Dependabot | `docs/security/vulnerability-management.md`, `docs/operations/docker.md` | `ci: закрепить версии зависимостей и ужесточить supply-chain` | выполнено |
 | 4 | Добавить smoke-job `docker compose --profile app up` (миграции, API/worker/web, health, `search:ensure`) | `docs/operations/docker.md`, `docs/project/status.md` | `ci: добавить smoke-проверку полного Docker-стека` | выполнено |
-| 5 | Финальная актуализация статуса, changelog, acceptance-отчёта и трекера | `docs/project/status.md`, `docs/CHANGELOG.md`, `docs/reports/MVP-acceptance-report.md`, `docs/reports/code-review-remediation-plan.md` | `docs: актуализировать статус и отчёты после исправлений` | не начато |
+| 5 | Финальная актуализация статуса, changelog, acceptance-отчёта и трекера | `docs/project/status.md`, `docs/CHANGELOG.md`, `docs/reports/MVP-acceptance-report.md`, `docs/reports/code-review-remediation-plan.md` | `docs: актуализировать статус и отчёты после исправлений` | выполнено |
 
 ---
 
@@ -201,4 +201,12 @@
 - [x] P3-2: CI-окружение и timeout
 - [x] P3-3: закрепление версий зависимостей
 - [x] P3-4: smoke-проверка Docker Compose
-- [ ] P3-5: финальные доки и отчёты
+- [x] P3-5: финальные доки и отчёты
+
+---
+
+## 10. Итоги выполнения
+
+- Все находки P0 (9), P1 (11), P2 (`M-08`–`M-15`, `Low-1`–`Low-6`) и задачи P3 (регрессионные тесты, CI-окружение, supply-chain, Docker smoke, финальные отчёты) закрыты отдельными коммитами с обновлением документации и трекера.
+- Проверки на 28.12.2026: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm openapi:validate`, `docker compose config --quiet`; `pnpm test` — shared 2, web 237, api 245 passed / 31 skipped (интеграционные файлы без `RUN_*`); `pnpm test:db` — 8; `pnpm test:queues` — 9; `pnpm test:search` — 14; `pnpm test:e2e` — 7/7 passed.
+- Push в `origin/dev` не выполнялся: после отдельной явной команды нужно проверить новые прогоны GitHub Actions `CI` (включая job `smoke`) и `Security`.

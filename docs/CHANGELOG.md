@@ -2,6 +2,33 @@
 
 Формат основан на [Keep a Changelog 1.1](https://keepachangelog.com/ru/1.1.0/), версии — по [SemVer](https://semver.org/lang/ru/). В журнал включены реализованные требования MVP и известные ограничения.
 
+## [Unreleased] — 2026-12-28 — исправления по итогам код-ревью
+
+План исправлений выполнен полностью (P0/P1/P2/P3), подробности и трекер — [code-review-remediation-plan.md](reports/code-review-remediation-plan.md).
+
+### Безопасность
+- Устранён stored XSS в карточке результатов поиска: безопасный React-рендер `<mark>`-подсветки без `dangerouslySetInnerHTML`, экранирование сырых `title`/`snippet` (`C-01`).
+- CSRF-cookie согласован с refresh-cookie, SPA повторяет refresh с новым CSRF-токеном; malformed refresh-cookie возвращает `401` с очисткой, logout идемпотентно очищает cookie (`H-01`, `M-04`, `M-05`).
+- Redis переподключается с backoff, rate limiting/login-attempt/settings используют in-memory fallback и возвращаются к Redis после восстановления (`H-02`).
+- Запрещены dev/test `JWT_ACCESS_SECRET` и `COOKIE_SECURE=false` для HTTPS-origin в production; Compose требует явные секреты (`H-07`).
+- Антибрутфорс не блокирует аккаунт глобально: раздельные лимиты email/IP, блокировка пары email+IP (`H-03`).
+- Загрузка вложений и сканирование ClamAV потоковые (temp-файл/S3 → `zINSTREAM` с backpressure), без буферизации 100 МБ; отдельный ключ HMAC для ссылок вложений, проверка сигнатур аватаров и ограничение `avatarUrl` (`H-04a`, `H-04b`, `M-01`, `M-02`).
+- `X-Captcha-Token` разрешён в CORS; снижены user enumeration по времени и лишняя работа Argon2 для невалидного reset-токена; login-audit события очищаются worker-ом старше 365 дней (`M-03`, `Low-6`).
+- Ужесточён supply-chain: GitHub Actions закреплены на commit SHA, Docker-образы — на версии/digest, `playwright-core@1.66.1`; Dependabot отслеживает npm/actions/Docker (`P3-3`).
+
+### Надёжность и производительность
+- Поисковый индекс/алиас `entries_v1`/`entries` создаётся автоматически при старте API/worker, есть защита от concrete-индекса `entries` и health-check алиаса (`H-05`).
+- Восстановление зависших `processing`-событий outbox по lease после падения worker; синхронизированы просмотры записей (`H-06`, `M-06a`).
+- `restoreUntil` в поиске берётся из настроек (`M-06b`); cursor-пагинация поиска и защита от offset-лимитов (`M-07`).
+- Переходы статусов записей защищены от гонок; `bodyMd` входит в хеш идемпотентности; `ILIKE`-wildcards экранированы; длина slug тегов согласована; убран противоречивый `roomId` (`M-08`–`M-12`).
+- Настраиваемые пул PostgreSQL и таймауты запросов; retention failed/DLQ-задач и обслуживание DLQ; nginx сохраняет `X-Forwarded-Proto`/`X-Request-Id` за reverse proxy (`M-13`–`M-15`).
+- XHR-загрузка вложений обновляет access-токен при `401` с сохранением `Idempotency-Key`; `EntryEditPage` показывает загрузку и сбрасывает форму при смене записи; валидация пароля и тегов синхронизирована с настройками (`M-16`–`M-18`).
+- Исправлены гонки таксономии, slug тега сохраняется при переименовании, добавлены 404-роут, актуальная главная, исправления UI/ссылок и фильтр типов аудита (`Low-1`–`Low-5`).
+
+### Тестирование и CI
+- Добавлены регрессионные тесты по находкам P0/P1 и матрица покрытия (`P3-1`): XSS поиска, CSRF/сессии, Redis outage, outbox lease, чистый индекс, потоковая запись/сканирование, публичные лимиты настроек.
+- CI: убрана дублирующая сборка API/worker, job `docker` ограничена `timeout-minutes: 45`, Node.js выровнен на 22 (`P3-2`); добавлена smoke-job `Docker Compose smoke` с проверкой миграций, API/worker/web, health и `search:ensure` (`P3-4`).
+
 ## [0.1.0] — 2026-12-27 — MVP (этап 1)
 
 ### Добавлено
