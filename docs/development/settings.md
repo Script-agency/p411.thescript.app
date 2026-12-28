@@ -87,7 +87,7 @@ curl -X PATCH -H "Authorization: Bearer <access-token>" \
 | Модуль | Использование |
 | --- | --- |
 | `files` | `FilePolicyService.getFilePolicy()` возвращает `filePolicy` из настроек; от неё зависят белый список расширений и лимиты размеров вложений |
-| `entries` | `restoreWindowDays` определяет `restoreUntil` и проверку окна восстановления; `maxTagsPerEntry` и `maxTagLength` проверяются при создании и обновлении записи |
+| `entries` / `search` | `restoreWindowDays` определяет `restoreUntil` (включая поисковую сводку, `M-06b`) и проверку окна восстановления; `maxTagsPerEntry` и `maxTagLength` проверяются при создании и обновлении записи |
 | `tags` | переименование тега проверяет `maxTagLength` |
 | `auth` | `minPasswordLength` проверяется при регистрации, сбросе и смене пароля; ошибка возвращается как `VALIDATION_ERROR` с `errors` |
 | будущие комнаты | `maxRoomParticipants` и `maxRoomsPerUser` уже хранятся, но начнут применяться после реализации этапа комнат |

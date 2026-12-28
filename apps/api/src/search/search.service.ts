@@ -22,6 +22,7 @@ import {
   ELASTICSEARCH_CLIENT,
   REDIS_CLIENT,
 } from '../infrastructure/infrastructure.tokens';
+import { SettingsService } from '../settings/settings.service';
 import type { SearchQueryDto } from './dto/search.query';
 import { ENTRY_INDEX_ALIAS } from './entry-index.definition';
 
@@ -88,6 +89,7 @@ export class SearchService {
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(ELASTICSEARCH_CLIENT) private readonly client: Client,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly settings: SettingsService,
   ) {}
 
   async search(query: SearchQueryDto): Promise<SearchResponse> {
@@ -173,13 +175,15 @@ export class SearchService {
         highlights.title?.[0] ??
         excerpt(entry.description || entry.bodyMd);
 
+      const summary = await this.toEntrySummary(
+        entry,
+        metadata.tags.get(entry.id) ?? [],
+        metadata.categories.get(entry.categoryId ?? '') ?? null,
+        metadata.authors.get(entry.authorId) ?? this.unknownAuthor(entry.authorId),
+      );
+
       items.push({
-        ...this.toEntrySummary(
-          entry,
-          metadata.tags.get(entry.id) ?? [],
-          metadata.categories.get(entry.categoryId ?? '') ?? null,
-          metadata.authors.get(entry.authorId) ?? this.unknownAuthor(entry.authorId),
-        ),
+        ...summary,
         score: typeof hit._score === 'number' ? hit._score : null,
         snippet,
         highlights,
@@ -485,12 +489,19 @@ export class SearchService {
     };
   }
 
-  private toEntrySummary(
+  private async toEntrySummary(
     entry: Entry,
     entryTagsForEntry: Tag[],
     category: Pick<Category, 'id' | 'name' | 'slug' | 'sortOrder'> | null,
     author: Pick<User, 'id' | 'displayName' | 'avatarUrl' | 'jobTitle' | 'stack'>,
-  ): EntrySummaryResponse {
+  ): Promise<EntrySummaryResponse> {
+    let restoreUntil: Date | null = null;
+
+    if (entry.deletedAt) {
+      const { limits } = await this.settings.getSettings();
+      restoreUntil = new Date(entry.deletedAt.getTime() + limits.restoreWindowDays * 86_400_000);
+    }
+
     return {
       id: entry.id,
       type: entry.type,
@@ -509,9 +520,7 @@ export class SearchService {
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
       deletedAt: entry.deletedAt,
-      restoreUntil: entry.deletedAt
-        ? new Date(entry.deletedAt.getTime() + 30 * 24 * 60 * 60 * 1000)
-        : null,
+      restoreUntil,
       tags: entryTagsForEntry.map((tag) => ({
         id: tag.id,
         name: tag.name,
