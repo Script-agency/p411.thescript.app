@@ -6,7 +6,7 @@
 
 Запись в `outbox_events` выполняется в той же транзакции, что и изменение данных, через `OutboxService.publish`:
 
-- записи: `entry.created`, `entry.updated`, `entry.published`, `entry.unpublished`, `entry.hidden`, `entry.unhidden`, `entry.restored`, `entry.deleted`;
+- записи: `entry.created`, `entry.updated`, `entry.viewed`, `entry.published`, `entry.unpublished`, `entry.hidden`, `entry.unhidden`, `entry.restored`, `entry.deleted`; `entry.viewed` публикуется при уникальном просмотре и обновляет `viewsCount` в индексе (`M-06a`);
 - теги: `tag.renamed`, `tag.merged`, `tag.deleted` с `affectedEntryIds`;
 - категории: `category.created`, `category.updated`, `category.deleted`; для `updated` — записи категории и её потомков;
 - вложения: `attachment.scanned` после завершения проверки ClamAV.
@@ -54,6 +54,7 @@ pnpm test:search
 - создание, публикацию, обновление, снятие с публикации, скрытие, возврат и удаление записи;
 - попадание изменений в Elasticsearch и исчезновение из него неопубликованных/скрытых/удалённых документов;
 - переименование тега и обновление документа;
+- обновление `viewsCount` в индексе после уникального просмотра (`entry.viewed`);
 - обработку `category.created`/`category.updated`/`category.deleted`, включая записи потомков;
 - инкремент версии кеша подсказок после taxonomy-события;
 - фиксацию событий в outbox;
@@ -66,7 +67,6 @@ pnpm test:search
 
 - индексация выполняется polling-воркером, а не отдельным BullMQ repeatable-job;
 - поисковый API и UI реализованы в `SRCH-03`–`SRCH-05`;
-- изменения счётчика просмотров не публикуют отдельное событие;
 - lease `processing` фиксирован на 5 минутах; долгая обработка одного батча дольше lease может привести к повторному захвату события (индексация идемпотентна благодаря `external_gte`);
 - комнаты пока не индексируются;
 - содержимое архивов не извлекается;

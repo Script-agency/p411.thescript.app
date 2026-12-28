@@ -230,6 +230,12 @@ describe.skipIf(!runSyncTests)('Search outbox synchronization integration', () =
       (document) => document?.title === updatedTitle,
     );
 
+    await entriesService.getById(entry.id, null, 'view-sync-test-viewer');
+    await waitFor(
+      () => getIndexedDocument(entry.id),
+      (document) => document?.viewsCount === 1,
+    );
+
     // Hiding removes the document; unhiding brings it back.
     await entriesService.hide(admin, entry.id);
     await waitFor(

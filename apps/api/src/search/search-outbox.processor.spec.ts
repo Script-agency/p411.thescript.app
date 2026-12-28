@@ -190,6 +190,21 @@ describe('SearchOutboxProcessor taxonomy and entry lifecycle handling', () => {
     expect(harness.redis.incr).toHaveBeenCalledWith(SEARCH_SUGGEST_VERSION_KEY);
   });
 
+  it('reindexes view counter updates without bumping the suggestion cache', async () => {
+    const event = createEvent({
+      eventType: 'entry.viewed',
+      aggregateType: 'entry',
+      aggregateId: 'entry-1',
+      payload: { entryId: 'entry-1', version: 12 },
+    });
+
+    await harness.internals.processEvent(event);
+
+    expect(harness.indexer.indexEntry).toHaveBeenCalledWith('entry-1', 12);
+    expect(harness.updates).toEqual([expect.objectContaining({ status: 'processed' })]);
+    expect(harness.redis.incr).not.toHaveBeenCalled();
+  });
+
   it('does not bump the suggestion cache version for entry.updated', async () => {
     const event = createEvent({
       eventType: 'entry.updated',

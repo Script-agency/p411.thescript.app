@@ -190,6 +190,7 @@ export class SearchOutboxProcessor implements OnModuleInit, OnModuleDestroy {
       switch (event.eventType) {
         case 'entry.created':
         case 'entry.updated':
+        case 'entry.viewed':
         case 'entry.published':
         case 'entry.unpublished':
         case 'entry.hidden':

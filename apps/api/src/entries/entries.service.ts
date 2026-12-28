@@ -408,11 +408,25 @@ export class EntriesService {
     }
 
     if (viewerKey && isPublicEntry(entry) && (await this.recordView(entry.id, viewerKey))) {
-      const [updated] = await this.db
-        .update(entries)
-        .set({ viewsCount: sql`${entries.viewsCount} + 1` })
-        .where(eq(entries.id, entry.id))
-        .returning();
+      const viewedEntryId = entry.id;
+      const updated = await this.db.transaction(async (transaction) => {
+        const [row] = await transaction
+          .update(entries)
+          .set({ viewsCount: sql`${entries.viewsCount} + 1` })
+          .where(eq(entries.id, viewedEntryId))
+          .returning();
+
+        if (row) {
+          await this.outbox.publish(transaction, {
+            eventType: 'entry.viewed',
+            aggregateType: 'entry',
+            aggregateId: row.id,
+            payload: { entryId: row.id },
+          });
+        }
+
+        return row;
+      });
 
       if (updated) {
         entry = updated;

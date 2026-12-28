@@ -106,7 +106,7 @@
 | **M-03** | Добавить `X-Captcha-Token` в CORS `allowedHeaders`; тест preflight | `app.setup.ts`, `test/app.e2e-spec.ts` | `docs/development/auth.md`, `docs/development/rate-limiting.md` | `fix(auth): разрешить заголовок X-Captcha-Token в CORS` | выполнено |
 | **M-04** | Валидировать UUID sessionId в refresh-токене; malformed cookie → 401 + очистка, не 500 | `auth/auth.service.ts`, `auth/auth.controller.ts`, тесты сессий | `docs/development/sessions.md`, `docs/security/security-baseline.md` | `fix(auth): возвращать 401 вместо 500 для некорректного refresh-cookie` | выполнено |
 | **M-05** | Идемпотентный logout с очисткой refresh-cookie даже при истёкшем access/refresh | `auth/auth.controller.ts`, `apps/web/src/api.ts`, тесты | `docs/development/auth.md`, `docs/development/sessions.md` | `fix(auth): всегда очищать refresh-cookie при выходе` | выполнено |
-| **M-06a** | Синхронизировать `viewsCount` с поисковым индексом (отдельное событие/debounce) | `entries/entries.service.ts`, `search/search-outbox.processor.ts`, `search/search-indexer.service.ts`, тесты | `docs/development/search-sync.md`, `docs/development/search-api.md` | `fix(search): синхронизировать просмотры записей с поисковым индексом` | не начато |
+| **M-06a** | Синхронизировать `viewsCount` с поисковым индексом (отдельное событие/debounce) | `entries/entries.service.ts`, `search/search-outbox.processor.ts`, `search/search-indexer.service.ts`, тесты | `docs/development/search-sync.md`, `docs/development/search-api.md` | `fix(search): синхронизировать просмотры записей с поисковым индексом` | выполнено |
 | **M-06b** | Убрать хардкод 30 дней в `restoreUntil` поисковой выдачи; брать из настроек | `search/search.service.ts`, тесты | `docs/development/search-api.md`, `docs/development/settings.md` | `fix(search): учитывать настройку срока восстановления в выдаче` | не начато |
 | **M-07** | Cursor-пагинация в SearchPage (`nextCursor`) и защита от ES `max_result_window`/offset-лимитов | `apps/web/src/pages/SearchPage.tsx`, `search.service.ts`, тесты | `docs/development/search-ui.md`, `docs/development/search-api.md`, `docs/development/performance.md` | `fix(search): перевести пагинацию выдачи на cursor и ограничить offset` | не начато |
 | **M-16** | Синхронизировать валидацию пароля/тегов на фронте с настройками платформы | `RegisterPage.tsx`, `ResetPasswordPage.tsx`, `ProfilePage.tsx`, `EntryEditorForm.tsx`, `api.ts`, backend endpoint настроек при необходимости | `docs/development/settings.md`, `docs/development/auth.md`, `docs/development/entry-editor.md` | `fix(web): синхронизировать валидацию пароля и тегов с настройками платформы` | не начато |
@@ -177,7 +177,7 @@
 - [x] M-03: `X-Captcha-Token` в CORS
 - [x] M-04: malformed refresh-cookie → 401
 - [x] M-05: logout всегда очищает refresh-cookie
-- [ ] M-06a: синхронизация просмотров с поиском
+- [x] M-06a: синхронизация просмотров с поиском
 - [ ] M-06b: `restoreUntil` из настроек в поиске
 - [ ] M-07: cursor-пагинация поиска
 - [ ] M-16: валидация пароля/тегов из настроек
