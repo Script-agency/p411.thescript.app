@@ -16,6 +16,7 @@
 - Запускать миграции отдельным одноразовым сервисом до старта API и worker.
 - Использовать Nginx для SPA и proxy `/api/` на API.
 - Передавать `VITE_API_URL=/api/v1`, чтобы браузер обращался к API через тот же origin.
+- В Nginx сохранять входящие `X-Forwarded-Proto` и `X-Request-Id` (fallback на `$scheme`/`$request_id`), чтобы за Caddy/TLS API видел HTTPS-origin и исходный request id (`M-13`).
 - Собирать образы в CI и публиковать их в GHCR на push в `main`/`dev`.
 - Stage-деплой оставить отдельным шагом, так как площадка и доступы ещё не определены.
 
