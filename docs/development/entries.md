@@ -73,7 +73,7 @@
 `POST /entries` требует заголовок `Idempotency-Key` длиной 8–128 символов.
 
 - ключ ограничен автором;
-- в записи хранятся ключ и SHA-256 нормализованного тела запроса;
+- в записи хранятся ключ и SHA-256 нормализованного тела запроса, включая `bodyMd`, теги, категорию и язык (`M-11`);
 - повторный запрос с тем же ключом и тем же телом возвращает существующую запись с `201`;
 - тот же ключ с другим телом возвращает `409 IDEMPOTENCY_KEY_REUSED`;
 - уникальность обеспечивается партиальным индексом `(author_id, idempotency_key)`.
@@ -85,7 +85,7 @@
 Поддержаны:
 
 - `page`, `pageSize`/`limit` (1–100), `sort` (`createdAt`, `updatedAt`, `publishedAt`, `viewsCount` + `asc`/`desc`);
-- `categoryId` с учётом потомков, `tags` и `tagsMode=and|or`, `tag` для совместимости, `authorId`, `dateFrom`/`dateTo`, `type`, `language`, `isTemplate`, зарезервированный `roomId`;
+- `categoryId` с учётом потомков, `tags` и `tagsMode=and|or`, `tag` для совместимости, `authorId`, `dateFrom`/`dateTo`, `type`, `language`, `isTemplate`; `roomId` в публичных фильтрах отклоняется до этапа комнат (`M-10`);
 - `q` — простой поиск по `title` и `description` через `ILIKE` (ускорен GIN `pg_trgm`-индексами, миграция `0008`; полнотекстовый поиск — `GET /search` в Elasticsearch).
 
 Подробнее: [filters.md](filters.md).

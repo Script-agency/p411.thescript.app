@@ -315,6 +315,15 @@ describe('Entries CRUD (e2e)', () => {
     expect(reused.status).toBe(409);
     expect(reused.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
 
+    const reusedWithChangedBody = await request(app.getHttpServer())
+      .post('/api/v1/entries')
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .set('Idempotency-Key', key)
+      .send({ ...payload, bodyMd: '# Changed body' });
+
+    expect(reusedWithChangedBody.status).toBe(409);
+    expect(reusedWithChangedBody.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+
     const rows = await db.select({ id: entries.id }).from(entries).where(eq(entries.title, title));
 
     expect(rows).toHaveLength(1);
