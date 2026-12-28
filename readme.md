@@ -20,7 +20,7 @@
 
 ## Требования
 
-- **Node.js** 20 или новее (проверено на v24.20.0);
+- **Node.js** 20 или новее (проверено на v24.20.0; CI и Docker-образы используют Node.js 22);
 - **pnpm** 10.34.10 (зафиксировано в `packageManager`, удобно через `corepack enable`);
 - **Git**;
 - **Docker Desktop / Docker Engine** с Compose v2 — для PostgreSQL 16, Redis 7, Elasticsearch 8.15.3, S3-совместимого Silo, Mailpit и ClamAV;
@@ -80,16 +80,16 @@ SPA в этом режиме доступна на `http://localhost:8080`, Swag
 | --- | --- | --- |
 | Общие | `NODE_ENV`, `API_PORT`, `WEB_ORIGIN`, `COOKIE_SECURE`, `TRUST_PROXY`, `VITE_API_URL`, `LOG_LEVEL` | Режим, порт API, разрешённые origin SPA, атрибут Secure у cookie (обязателен `true` при HTTPS-origin), доверие прокси, базовый URL API для SPA, уровень логов |
 | Аутентификация | `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS`, `MAIL_TOKEN_ENCRYPTION_KEY` | Подпись access-токена (≥32 символов; dev/test-значения запрещены в production), время жизни (≤15 мин), срок refresh-сессии, ключ шифрования токенов в очереди писем |
-| Rate limits и пароли | `RATE_LIMIT_GLOBAL_PER_MINUTE`, `AUTH_RATE_LIMIT_*`, `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_*_BLOCK_SECONDS`, `PASSWORD_RESET_TTL_MINUTES`, `EMAIL_VERIFICATION_TTL_MINUTES` | Глобальные и auth-лимиты, антибрутфорс, TTL токенов |
-| Базы и поиск | `DATABASE_URL`, `REDIS_URL`, `ELASTICSEARCH_URL`, `SEARCH_OUTBOX_POLL_INTERVAL_MS`, `ENTRY_PURGE_POLL_INTERVAL_MS` | Подключения PostgreSQL, Redis, Elasticsearch и интервалы фоновых задач |
-| Файлы | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_FORCE_PATH_STYLE`, `ATTACHMENT_URL_TTL_SECONDS` | Приватный S3/Silo и срок жизни подписанных ссылок |
+| Rate limits и пароли | `RATE_LIMIT_GLOBAL_PER_MINUTE`, `AUTH_RATE_LIMIT_*`, `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_BASE_BLOCK_SECONDS`, `AUTH_LOGIN_MAX_BLOCK_SECONDS`, `AUTH_LOGIN_FAILURE_WINDOW_SECONDS`, `PASSWORD_RESET_TTL_MINUTES`, `EMAIL_VERIFICATION_TTL_MINUTES` | Глобальные и auth-лимиты, антибрутфорс (пара email+IP, backoff), TTL токенов |
+| Базы и поиск | `DATABASE_URL`, `DATABASE_POOL_MAX`, `DATABASE_CONNECTION_TIMEOUT_MS`, `DATABASE_IDLE_TIMEOUT_MS`, `DATABASE_QUERY_TIMEOUT_MS`, `REDIS_URL`, `ELASTICSEARCH_URL`, `SEARCH_OUTBOX_POLL_INTERVAL_MS`, `ENTRY_PURGE_POLL_INTERVAL_MS` | Подключение и пул PostgreSQL (`M-14`), Redis, Elasticsearch и интервалы фоновых задач |
+| Файлы | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_FORCE_PATH_STYLE`, `ATTACHMENT_URL_TTL_SECONDS`, `ATTACHMENT_URL_SECRET` | Приватный S3/Silo, срок жизни и отдельный ключ HMAC подписанных ссылок (`M-01`) |
 | Почта | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | SMTP-провайдер или Mailpit локально |
 | Антивирус | `CLAMAV_HOST`, `CLAMAV_PORT` | Проверка вложений |
 | Captcha | `CAPTCHA_PROVIDER`, `CAPTCHA_SECRET`, `CAPTCHA_VERIFY_URL` | Заготовка капчи (`none` по умолчанию) |
 | Наблюдаемость | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` | Sentry (отключён при пустом DSN) |
 | Docker-профили | `POSTGRES_*`, `REDIS_PORT`, `ELASTICSEARCH_PORT`, `ES_JAVA_OPTS`, `S3_BUCKET`, `SMTP_PORT`, `MAILPIT_PORT`, `CLAMAV_PORT`, `WEB_PORT`, `WEB_ORIGIN_DOCKER`, `STAGE_*` | Порты/имена сервисов Compose, профили `app` и `stage` |
 
-Часть лимитов (размеры файлов, число тегов, окно восстановления, минимальная длина пароля) дублируется в настройках платформы `/admin/settings`: значение из БД имеет приоритет после первого запуска.
+Часть лимитов (размеры файлов, число тегов, окно восстановления, минимальная длина пароля) хранится в настройках платформы `/admin/settings`: значение из БД имеет приоритет после первого запуска, а SPA получает актуальные лимиты и файловую политику через `GET /api/v1/settings/public` (`M-16`, `Low-3`).
 
 Для Docker-профиля `app` контейнеры запускаются с `NODE_ENV=production`: замените локальный dev-секрет из `.env.example` на уникальный `JWT_ACCESS_SECRET` (≥32 символов) и явно задайте `COOKIE_SECURE` (`true` для HTTPS, `false` только для локального HTTP). Compose не подставляет эти значения по умолчанию и завершит валидацию с ошибкой, если они не заданы.
 
@@ -102,7 +102,7 @@ pnpm --filter @authority/api test:db                         # проверит�
 pnpm search:ensure                                           # создать шаблон/индекс entries_v1 и алиас entries
 ```
 
-Миграции лежат в `apps/api/drizzle` и применяются Drizzle Kit; они forward-only, стратегия отката (резервная копия / отменяющая миграция / `pnpm infra:reset` локально) описана в [`docs/database/schema.md`](docs/database/schema.md). Миграция `0008` включает расширение `pg_trgm` и GIN-индексы для быстрого `q` в списке записей.
+Миграции лежат в `apps/api/drizzle` и применяются Drizzle Kit; они forward-only, стратегия отката (резервная копия / отменяющая миграция / `pnpm infra:reset` локально) описана в [`docs/database/schema.md`](docs/database/schema.md). Миграция `0008` включает расширение `pg_trgm` и GIN-индексы для быстрого `q` в списке записей, миграция `0009` добавляет lease `outbox_events.locked_until` для восстановления зависших событий.
 
 ## Команды
 
@@ -123,13 +123,13 @@ pnpm search:ensure                                           # создать ш
 
 ## Тесты и проверки
 
-| Проверка | Результат на 27.12.2026 |
+| Проверка | Результат на 28.12.2026 |
 | --- | --- |
-| `pnpm test` | shared — 2, web — 227, api — 195 тестов (29 интеграционных пропущены в общем прогоне) |
-| `pnpm test:db` / `test:queues` / `test:search` | 8 / 9 / 12 тестов |
+| `pnpm test` | shared — 2, web — 237, api — 245 passed / 31 skipped (интеграционные файлы без `RUN_*` пропущены в общем прогоне) |
+| `pnpm test:db` / `test:queues` / `test:search` | 8 / 9 / 14 тестов |
 | `pnpm test:e2e` | 7 сценариев, 7 passed (локально CDP fallback, в CI — Playwright) |
 | `pnpm perf:load` | 8 сценариев на 100 000 записей, все PASS (после миграции `0008`) |
-| `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm openapi:validate` | проходят |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm openapi:validate`, `docker compose config --quiet` | проходят |
 
 Интеграционные тесты и E2E требуют запущенные `pnpm infra:up`, `pnpm dev`, `pnpm worker:dev`. В офлайн-окружении `playwright-core`, `axe-core` и `k6` могут отсутствовать: E2E и нагрузочный прогон имеют встроенные fallback-раннеры, подробности — в [`docs/development/e2e.md`](docs/development/e2e.md), [`docs/development/performance.md`](docs/development/performance.md) и [`docs/development/ui.md`](docs/development/ui.md).
 
@@ -149,7 +149,6 @@ pnpm search:ensure                                           # создать ш
 ├─ docker-compose.yml      инфраструктура и профили app/stage
 ├─ .env.example            шаблон окружения без секретов
 ├─ CONTRIBUTING.md         правила работы с репозиторием
-├─ CHANGELOG.md            журнал изменений MVP
 └─ readme.md               этот файл
 ```
 
@@ -161,14 +160,17 @@ pnpm search:ensure                                           # создать ш
 - [`docs/Authority_TZ.md`](docs/Authority_TZ.md) — техническое задание v1.2;
 - [`docs/user-guide.md`](docs/user-guide.md) — руководство пользователя MVP;
 - [`docs/admin-guide.md`](docs/admin-guide.md) — руководство администратора MVP;
-- [`docs/CHANGELOG.md`](CHANGELOG.md) — журнал изменений;
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — журнал изменений;
 - [`docs/reports/MVP-acceptance-report.md`](docs/reports/MVP-acceptance-report.md) — отчёт о приёмке MVP;
+- [`docs/reports/code-review-remediation-plan.md`](docs/reports/code-review-remediation-plan.md) — трекер и итоги исправлений по код-ревью (P0–P3);
 - [`docs/reports/QA-01-e2e-report.md`](docs/reports/QA-01-e2e-report.md) и [`docs/reports/PERF-01-load-report.md`](docs/reports/PERF-01-load-report.md) — отчёты E2E и нагрузки;
 - [`docs/project/status.md`](docs/project/status.md) — текущий статус и известные ограничения.
 
 ## Границы MVP и известные ограничения
 
 Реализован этап 1: аккаунты и сессии, профиль и аватар, записи (статьи/сниппеты) с Markdown-предпросмотром, блоками кода и экспортом Markdown, категории/теги/фильтры, полнотекстовый поиск Elasticsearch и подсказки, комментарии, вложения с антивирусом, email-очередь и журнал доставки, администрирование пользователей/таксономии/настроек, журнал аудита, E2E и нагрузочные проверки.
+
+Исправления по итогам код-ревью (P0/P1/P2/P3) выполнены локальными коммитами: безопасность поиска/сессий/загрузок, устойчивость Redis, автоинициализация поискового индекса и восстановление outbox, supply-chain, регрессионные тесты и Docker smoke-job — см. [`docs/reports/code-review-remediation-plan.md`](docs/reports/code-review-remediation-plan.md).
 
 Вне MVP и на последующих этапах: комнаты и приглашения (`RM-*`), ИИ-ключи/чат/RAG (`AI-*`), корпоративные шаблоны (`TPL-*`), аналитика и дашборды (`AN-*`), архивы проектов, версии записей и истории правок. Внешние задачи перед приёмкой — защита ветки GitHub (`INF-01`), внешний stage/деплой (`INF-03`), публикация OpenAPI на stage (`ARC-02`) и дизайн-макеты/ассеты (`DES-01`). Подробный перечень ограничений — в [`docs/project/status.md`](docs/project/status.md) и [`docs/reports/MVP-acceptance-report.md`](docs/reports/MVP-acceptance-report.md).
 

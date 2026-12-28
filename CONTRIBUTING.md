@@ -2,7 +2,7 @@
 
 ## Требования
 
-- Node.js 20 или новее;
+- Node.js 20 или новее (CI и Docker-образы используют Node.js 22);
 - pnpm 10 или новее;
 - Git;
 - Docker Desktop или Docker Engine с Compose v2 — для PostgreSQL, Redis, Elasticsearch, S3-совместимого хранилища, Mailpit и ClamAV.

@@ -109,4 +109,5 @@
 - Внешний stage, резервное копирование, мониторинг/алерты и восстановление не настроены; локальные Docker-сервисы используют учебные пароли.
 - Офлайн-ограничения инструментов: `playwright-core`/`axe-core`/`k6` не входят в зависимости; E2E/нагрузка локально проверены встроенными CDP/Node-раннерами, Playwright-ветка и k6-сценарии готовы для CI/стенда.
 
+[Unreleased]: https://github.com/Script-agency/p411.thescript.app/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/Script-agency/p411.thescript.app/releases/tag/v0.1.0

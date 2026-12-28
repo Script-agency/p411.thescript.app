@@ -139,7 +139,8 @@ pnpm stage:logs    # логи профилей app и stage
 - Swagger UI и `/api/docs-json` доступны через Nginx;
 - задача `system.echo` обработана worker-контейнером;
 - HTTPS-профиль Caddy отдаёт SPA, редиректит HTTP на HTTPS и передаёт security-заголовки;
-- `/api/v1/health/ready` и Swagger UI доступны через HTTPS-прокси.
+- `/api/v1/health/ready` и Swagger UI доступны через HTTPS-прокси;
+- `docker compose config --quiet` проходит с digest-пинами образов; job `smoke` полного стека добавлен в CI и будет проверен в GitHub Actions после push (локально push не выполнялся).
 
 ## 7. CI и registry
 
@@ -182,7 +183,7 @@ HTTPS-профиль `stage` с Caddy подготовлен и проверен
 
 ## 9. Ограничения
 
-- Runtime-образы API/worker содержат только production-зависимости (`prod-deps` stage), без npm/corepack и dev-инструментов; web использует `nginx:stable-alpine`, оба runtime-образа обновляют Alpine-пакеты при сборке.
+- Runtime-образы API/worker содержат только production-зависимости (`prod-deps` stage), без npm/corepack и dev-инструментов; web использует `nginx:1.30.9-alpine` (digest-пин), оба runtime-образа обновляют Alpine-пакеты при сборке.
 - Образы собираются под локальную/CI-площадку `linux/amd64`.
 - Stage-деплой и HTTPS reverse proxy не автоматизированы.
 - Поисковый индекс/алиас создаётся автоматически при старте API/worker; если в Elasticsearch обнаружен concrete-индекс `entries`, старт останавливается с ошибкой до устранения конфликта (`H-05`).

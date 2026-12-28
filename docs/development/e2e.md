@@ -1,6 +1,6 @@
 # E2E-тесты MVP (QA-01)
 
-Актуально на **27.12.2026**. Документ описывает сквозные E2E-сценарии MVP, фикстуры, запуск локально и в CI, отчёты и ограничения офлайн-окружения.
+Актуально на **28.12.2026**. Документ описывает сквозные E2E-сценарии MVP, фикстуры, запуск локально и в CI, отчёты и ограничения офлайн-окружения.
 
 ## 1. Что покрывается
 
@@ -89,17 +89,17 @@
 - `.tools/e2e-report/report.md` — человекочитаемая сводка;
 - `.tools/e2e-report/screenshots/<id>-<n>.png` и `.html` — скриншот и DOM при падении сценария (в git не коммитятся, `.tools` в `.gitignore`).
 
-Арендованный в CI артефакт `e2e-report` содержит эти файлы. Сводка локального прогона 27.12.2026 приложена в [отчёте QA-01](../reports/QA-01-e2e-report.md).
+Арендованный в CI артефакт `e2e-report` содержит эти файлы. Сводка локального прогона 27.12.2026 и повторного прогона 28.12.2026 (7/7 passed) приложена в [отчёте QA-01](../reports/QA-01-e2e-report.md).
 
 ## 7. CI
 
 В `.github/workflows/ci.yml` добавлен job `E2E (Playwright)` (`needs: quality`):
 
-- сервисы `postgres:16-alpine`, `redis:7-alpine`, `elasticsearch:8.15.3`, `axllent/mailpit:latest`;
+- сервисы `postgres:16-alpine`, `redis:7-alpine`, `elasticsearch:8.15.3` (digest-пины) и `axllent/mailpit:v1.35.1` (digest-пин);
 - повышенные rate limits для тестовых аккаунтов;
 - сборка приложений (`pnpm build` с `VITE_API_URL=http://localhost:3000/api/v1`), миграции, `pnpm search:ensure`;
 - запуск API (`pnpm --filter @authority/api start`), worker (`worker:start`) и `vite preview` на `:5173`;
-- установка `playwright-core` в `$RUNNER_TEMP/pw`, запуск `pnpm test:e2e` с `PLAYWRIGHT_CORE_PATH` и `E2E_BROWSER_CHANNEL=chrome`;
+- установка закреплённого `playwright-core@1.66.1` в `$RUNNER_TEMP/pw`, запуск `pnpm test:e2e` с `PLAYWRIGHT_CORE_PATH` и `E2E_BROWSER_CHANNEL=chrome`;
 - артефакты `e2e-report` (всегда) и `e2e-service-logs` (при падении).
 
 ## 8. Межвкладочная координация refresh

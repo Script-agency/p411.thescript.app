@@ -178,7 +178,7 @@ API создаёт ленивое подключение ioredis с `retryStrate
 
 Если API или worker запускаются внутри `authority-net`, используются service names: `postgres`, `redis`, `elasticsearch`, `minio`, `mailpit`, `clamav`.
 
-Сейчас API и worker запускаются на хосте; контейнеризация приложений в MVP не обязательна.
+API и worker можно запускать на хосте (`pnpm dev`, `pnpm worker:dev`) или в Docker-профиле `app` (`pnpm stack:up`), который поднимает `migrate`, `api`, `worker` и `web`.
 
 ## 8. Безопасность локальной среды
 
@@ -193,11 +193,10 @@ API создаёт ленивое подключение ioredis с `retryStrate
 
 ## 9. Известные ограничения
 
-- Пока нет контейнеризации API и worker-процессов.
-- Backend использует инфраструктуру для `health/ready`, но доменные репозитории и worker ещё не подключены.
-- `health/ready` API пока не проверяет PostgreSQL, Redis, Elasticsearch и S3.
+- Локальный запуск по умолчанию использует `pnpm dev` и `pnpm worker:dev` на хосте; полный стек с API/worker/web/migrate поднимается через `pnpm stack:up` (профиль `app`).
+- `health/ready` проверяет PostgreSQL, Redis, Elasticsearch (включая алиас `entries`) и S3; при недоступности зависимости возвращается `503`.
 - Образы Mailpit, ClamAV и базовые образы Dockerfile закреплены версиями и digest (`P3-3`); Dependabot отслеживает Docker-образы в `docker-compose.yml` и `docker/`, а digest-пины сервисов внутри CI workflow обновляются при плановом пересмотре.
-- CI использует Node.js 22 (как и `node:22-alpine` в Dockerfile), образ API/worker собирается один раз с двумя тегами, job `docker` ограничена `timeout-minutes: 45` (`P3-2`).
+- CI использует Node.js 22 (как и `node:22.24.0-alpine` в Dockerfile), образ API/worker собирается один раз с двумя тегами, job `docker` ограничена `timeout-minutes: 45` (`P3-2`), job `smoke` проверяет полный Docker Compose стек (`P3-4`).
 - При первом запуске ClamAV требуется время на загрузку сигнатур.
 
 ## 10. Troubleshooting

@@ -2,6 +2,7 @@
 
 - **Статус:** принято
 - **Дата:** 23.12.2026
+- **Обновлено:** 28.12.2026 — образы и actions закреплены версиями/digest/SHA, CI использует Node.js 22, добавлены job `docker` с `timeout-minutes: 45` и job `smoke` полного Compose-стека (`P3-2`–`P3-4`)
 - **Связанные документы:** [Docker-развёртывание](../operations/docker.md), [Архитектурный обзор](../architecture/overview.md), [Рекомендации CI](../project/status.md)
 
 ## Контекст
@@ -31,7 +32,7 @@
 
 Ограничения:
 
-- runtime-образ API/worker с 27.12.2026 собирается только с production-зависимостями (`prod-deps` stage) на `alpine:3.22` + `nodejs` без npm/corepack; web — на `nginx:stable-alpine` с `apk upgrade`; первоначально runtime-образ API копировал dev-зависимости из build stage;
+- runtime-образ API/worker с 27.12.2026 собирается только с production-зависимостями (`prod-deps` stage) на `alpine:3.22.8` (digest-пин) + `nodejs` без npm/corepack; build на `node:22.24.0-alpine`; web — на `nginx:1.30.9-alpine` (digest-пин) с `apk upgrade`; первоначально runtime-образ API копировал dev-зависимости из build stage; образ API/worker собирается один раз с двумя тегами;
 - stage-стенд и HTTPS ещё не настроены;
 - для публикации образов нужны права package write в GitHub;
 - локальный `docker compose --profile app up` занимает порты 3000 и 8080/8088.
@@ -40,4 +41,4 @@
 
 - **Отдельный `apps/worker` и отдельный Dockerfile.** Пока отклонено: worker использует тот же код, конфигурацию и зависимости, что и API; достаточно другой команды запуска.
 - **Полный стек в базовом `docker compose up`.** Отклонено, чтобы сохранить быстрый запуск только инфраструктуры и не ломать локальный `pnpm dev`.
-- **Только CI-сборка без Compose.** Не даёт воспроизводимого локального full-stack сценария.
+- **Только CI-сборка без Compose.** Не даёт воспроизводимого локального full-stack сценария; закрыто добавлением job `smoke` с `docker compose --profile app up` (`P3-4`).

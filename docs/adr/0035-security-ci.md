@@ -2,6 +2,7 @@
 
 - **Статус:** принято
 - **Дата:** 24.12.2026
+- **Обновлено:** 28.12.2026 — actions закреплены на commit SHA, образы — на версии/digest, `playwright-core@1.66.1`, CI/Docker используют Node.js 22, добавлена job `smoke` (`P3-2`–`P3-4`)
 - **Связанные документы:** [Проверки безопасности](../security/vulnerability-management.md), [Security baseline](../security/security-baseline.md), [SEC-05](../issues.md)
 
 ## Контекст

@@ -1,6 +1,6 @@
 # Соглашения REST API
 
-Актуально на **27.12.2026**. Это правила для всех модулей `/api/v1`; машинный контракт находится в [`apps/api/openapi/authority.openapi.yaml`](../../apps/api/openapi/authority.openapi.yaml).
+Актуально на **28.12.2026**. Это правила для всех модулей `/api/v1`; машинный контракт находится в [`apps/api/openapi/authority.openapi.yaml`](../../apps/api/openapi/authority.openapi.yaml).
 
 ## 1. Версионирование и формат
 

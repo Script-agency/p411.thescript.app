@@ -12,6 +12,9 @@
 | `SystemJobsProcessor` | `apps/api/src/worker` | Обработчик системных задач и сканирования вложений |
 | `MailProcessor` | `apps/api/src/worker` | Обработчик отправки писем (`mail.send`) |
 | `DeadLetterService` | `apps/api/src/worker` | Перенос окончательно упавших задач в DLQ |
+| `DeadLetterMaintenanceService` | `apps/api/src/worker` | Очистка ожидающих DLQ-задач старше 30 дней (`M-15`) |
+| `ExpiredEntriesCleanupService` | `apps/api/src/worker` | Окончательная очистка записей после окна восстановления (`KB-07`) |
+| `LoginAuditCleanupService` | `apps/api/src/worker` | Удаление событий входов старше 365 дней (`Low-6`) |
 | `QueueMetricsService` | `apps/api/src/worker` | Снимки размеров очередей и возраста ожидания |
 | `worker.ts` | `apps/api/src/worker.ts` | Точка входа отдельного процесса worker |
 
@@ -108,7 +111,7 @@ API и SPA запускаются отдельно:
 pnpm dev
 ```
 
-Worker не поднимает HTTP-сервер. Он создаёт Nest application context, подключается к BullMQ и обрабатывает зарегистрированные очереди: системные задачи, сканирование вложений и отправку писем. Без запущенного worker письма остаются в очереди, а сканирование вложений не завершается.
+Worker не поднимает HTTP-сервер. Он создаёт Nest application context, подключается к BullMQ и обрабатывает зарегистрированные очереди: системные задачи, сканирование вложений и отправку писем; также работают периодические задачи `SearchOutboxProcessor`, `DeadLetterMaintenanceService`, `ExpiredEntriesCleanupService` и `LoginAuditCleanupService`. Без запущенного worker письма остаются в очереди, а сканирование вложений не завершается.
 
 При остановке процесса Nest закрывает worker, очереди и Redis-соединения. Задачи, находящиеся в Redis, сохраняются и обрабатываются после повторного запуска.
 
@@ -137,7 +140,7 @@ Worker не поднимает HTTP-сервер. Он создаёт Nest appli
 pnpm test:queues
 ```
 
-Unit-тесты `src/files/clamav.service.spec.ts` и `src/worker/system-jobs.processor.spec.ts` дополнительно проверяют потоковую передачу S3 → ClamAV, `zINSTREAM`-кадрирование, backpressure на медленном сокете и отсутствие `scanBuffer` в processor. `src/worker/dead-letter-maintenance.service.spec.ts` проверяет retention failed/DLQ-задач и удаление только просроченных DLQ-задач (`M-15`).
+Unit-тесты `src/files/clamav.service.spec.ts` и `src/worker/system-jobs.processor.spec.ts` дополнительно проверяют потоковую передачу S3 → ClamAV, `zINSTREAM`-кадрирование, backpressure на медленном сокете и отсутствие `scanBuffer` в processor. `src/worker/dead-letter-maintenance.service.spec.ts` проверяет retention failed/DLQ-задач и удаление только просроченных DLQ-задач (`M-15`), `src/worker/login-audit-cleanup.service.spec.ts` — удаление событий входов старше 365 дней (`Low-6`).
 
 Интеграционные тесты проверяют:
 

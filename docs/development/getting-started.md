@@ -1,10 +1,10 @@
 # Быстрый старт
 
-Актуально на **27.12.2026**.
+Актуально на **28.12.2026**.
 
 ## 1. Требования
 
-- Node.js 20 или новее;
+- Node.js 20 или новее (CI и Docker-образы используют Node.js 22);
 - pnpm 10 или новее;
 - Git;
 - Docker Desktop или Docker Engine с Compose v2 — для PostgreSQL, Redis, Elasticsearch, S3-совместимого хранилища, Mailpit и ClamAV.
@@ -18,7 +18,7 @@ pnpm --version
 
 Проект зафиксирован на:
 
-- Node.js `>=20`;
+- Node.js `>=20` (CI и Docker-образы — Node.js 22);
 - pnpm `10.34.10` в поле `packageManager`.
 
 ## 2. Установка зависимостей
@@ -132,6 +132,7 @@ SPA будет доступна на `http://localhost:8080` (порт можн�
 | `pnpm infra:reset` | Удалить контейнеры и тома |
 | `pnpm --filter @authority/api db:migrate` | Применить миграции БД |
 | `pnpm --filter @authority/api db:generate` | Сгенерировать миграцию по схеме |
+| `pnpm search:ensure` | Создать/проверить шаблон, индекс `entries_v1` и алиас `entries` |
 | `pnpm --filter @authority/api test:db` | Проверить миграции на чистой БД |
 | `pnpm openapi:validate` | Проверить OpenAPI-спецификацию |
 | `pnpm ux:audit` | Проверить viewport, меню, skip-link и темы в браузерах (Playwright) |
