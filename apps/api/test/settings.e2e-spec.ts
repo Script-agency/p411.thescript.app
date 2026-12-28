@@ -195,6 +195,11 @@ describe('Platform settings (e2e)', () => {
       restoreWindowDays: 30,
       minPasswordLength: 10,
     });
+
+    const publicSettings = await request(app.getHttpServer()).get('/api/v1/settings/public');
+
+    expect(publicSettings.status).toBe(200);
+    expect(publicSettings.body).toEqual(response.body);
   });
 
   it('updates settings, invalidates cache and records an audit event', async () => {
@@ -225,6 +230,15 @@ describe('Platform settings (e2e)', () => {
 
     expect(readAfterUpdate.status).toBe(200);
     expect(readAfterUpdate.body.limits).toMatchObject({
+      maxTagsPerEntry: 3,
+      maxTagLength: 20,
+      minPasswordLength: 12,
+    });
+
+    const publicAfterUpdate = await request(app.getHttpServer()).get('/api/v1/settings/public');
+
+    expect(publicAfterUpdate.status).toBe(200);
+    expect(publicAfterUpdate.body.limits).toMatchObject({
       maxTagsPerEntry: 3,
       maxTagLength: 20,
       minPasswordLength: 12,

@@ -113,7 +113,20 @@
 
 Сценарий `refresh-multitab` проверяет две одновременно открытые вкладки и перезагрузку; unit-тест в `apps/web/src/api.test.ts` проверяет публикацию результата refresh.
 
-## 9. Ограничения
+## 9. Регрессионные тесты находок код-ревью
+
+Сквозные сценарии E2E дополнены unit-, integration- и API/e2e-регрессиями по находкам P0/P1 (подробная матрица — в [vulnerability-management.md](../security/vulnerability-management.md)):
+
+- XSS поисковой выдачи — `apps/web/src/search/SearchResultCard.test.tsx`;
+- CSRF после рестарта браузера и malformed refresh-cookie — `apps/api/test/sessions.e2e-spec.ts`, `apps/web/src/api.test.ts`;
+- временный сбой Redis и восстановление — unit-тесты `rate-limit`, `login-attempt` и `settings`;
+- восстановление зависших outbox-событий и чистый поисковый индекс — `apps/api/test/search-sync.integration-spec.ts` (`pnpm test:search`) и `search-outbox.processor.spec.ts` / `search-index.service.spec.ts`;
+- потоковая загрузка и сканирование без буферизации файла целиком — `temp-upload.storage.spec.ts`, `attachments.service.spec.ts`, `clamav.service.spec.ts`, `system-jobs.processor.spec.ts`;
+- публичные лимиты настроек для UI — `apps/api/test/settings.e2e-spec.ts`.
+
+Новый сквозной браузерный сценарий для этих находок не добавлялся: они проверяются более быстрыми и детерминированными unit/API/e2e-тестами, а `pnpm test:e2e` по-прежнему покрывает пользовательские пути MVP (`P3-1`).
+
+## 10. Ограничения
 
 - CDP fallback работает только с Chromium-подобным браузером; Firefox/WebKit проверяются Playwright-веткой в CI.
 - Сценарии не покрывают загрузку вложений, восстановление пароля через UI после входа и мобильные viewport (это покрывается `pnpm ux:audit`/`a11y:audit` и API-тестами).

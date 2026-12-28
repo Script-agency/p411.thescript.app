@@ -212,6 +212,8 @@
 - Актуально на 27.12.2026: `/api/v1/health/ready` — `200`, PostgreSQL, Redis, Elasticsearch и S3 — `up`.
 - Нагрузочный прогон PERF-01 (100 000 записей, 8 сценариев, 10 с VU, 10 с на сценарий, локальный Node-раннер): все пороги PASS — `search` p95 1290 мс / p50 610 мс, `suggest` p95 26 мс, `entries` p95 76 мс / p99 84 мс (после миграции `0008` с GIN `pg_trgm`; до — p95 413 мс), `entry` p95 19 мс, `categories` p95 8 мс, `tags` p95 8 мс, `me` p95 11 мс, `login` p95 35 мс.
 
+Регрессионное покрытие находок код-ревью (`P3-1`) сведено в матрицу в [vulnerability-management.md](../security/vulnerability-management.md): XSS поиска, CSRF после рестарта, сбой Redis, malformed refresh, восстановление outbox, чистый поисковый индекс, потоковая загрузка/сканирование без полной буферизации и публичные лимиты настроек для UI. Дополнительно добавлены проверки `GET /api/v1/settings/public` и потоковой записи чанков загрузки на диск до завершения потока.
+
 На текущем состоянии репозитория успешно выполнялись (полный прогон с запущенной инфраструктурой 27.12.2026: `pnpm test` — shared 2, web 227, api 195, 29 интеграционных пропущено; `test:db` — 8, `test:queues` — 9, `test:search` — 12; `pnpm test:e2e` — 7/7 passed; `pnpm perf:load` — 8/8 passed на 100 000 записях; `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm openapi:validate`):
 
 ```bash
