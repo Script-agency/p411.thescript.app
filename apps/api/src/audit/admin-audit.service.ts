@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { and, count, desc, eq, gte, ilike, lte, or, type SQL } from 'drizzle-orm';
 
 import type { Database } from '../auth/auth.types';
+import { containsLikePattern } from '../common/database/like-pattern';
 import { auditLogs, users } from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
 import type { ListAuditQueryDto } from './dto/list-audit.query';
@@ -61,7 +62,7 @@ export class AdminAuditService {
     }
 
     if (actorSearch) {
-      const pattern = `%${actorSearch}%`;
+      const pattern = containsLikePattern(actorSearch);
       const actorCondition = or(ilike(users.email, pattern), ilike(users.displayName, pattern));
 
       if (actorCondition) {

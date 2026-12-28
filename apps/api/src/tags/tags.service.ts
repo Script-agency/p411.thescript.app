@@ -14,6 +14,7 @@ import {
   type AuditRequestContext,
 } from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
+import { containsLikePattern } from '../common/database/like-pattern';
 import { slugify } from '../common/text/slugify';
 import { entryTags, tags, type Tag } from '../database/schema';
 import { normalizeTagName } from '../entries/entries.utils';
@@ -55,7 +56,7 @@ export class TagsService {
         slug: tags.slug,
       })
       .from(tags)
-      .where(normalizedQuery ? ilike(tags.name, `%${normalizedQuery}%`) : undefined)
+      .where(normalizedQuery ? ilike(tags.name, containsLikePattern(normalizedQuery)) : undefined)
       .orderBy(asc(tags.name))
       .limit(limit);
 
@@ -64,7 +65,7 @@ export class TagsService {
 
   async listForAdmin(query?: string, limit = 200): Promise<{ items: AdminTagResponse[] }> {
     const normalizedQuery = query?.trim();
-    const pattern = normalizedQuery ? `%${normalizedQuery}%` : null;
+    const pattern = normalizedQuery ? containsLikePattern(normalizedQuery) : null;
 
     const rows = await this.db
       .select({

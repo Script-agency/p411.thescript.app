@@ -35,6 +35,7 @@ import {
   type AuditRequestContext,
 } from '../audit/audit.service';
 import type { Database } from '../auth/auth.types';
+import { containsLikePattern } from '../common/database/like-pattern';
 import { buildEntryMarkdownExport, type EntryMarkdownExport } from './entry-export';
 import { EntryPurgeService } from './entry-purge.service';
 import { assertSafeMarkdown } from './markdown-safety';
@@ -202,7 +203,7 @@ export class EntriesService {
     ];
 
     if (query.q) {
-      const pattern = `%${query.q}%`;
+      const pattern = containsLikePattern(query.q);
       conditions.push(or(ilike(entries.title, pattern), ilike(entries.description, pattern))!);
     }
 

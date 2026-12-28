@@ -4,6 +4,7 @@ import { and, asc, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
 import type Redis from 'ioredis';
 
 import type { Database } from '../auth/auth.types';
+import { escapeLikePattern } from '../common/database/like-pattern';
 import { entries, tags } from '../database/schema';
 import { slugifyTag } from '../entries/entries.utils';
 import {
@@ -38,10 +39,6 @@ type CompletionResponse = {
 
 const CACHE_TTL_SECONDS = 30;
 const POPULAR_QUERY_SCAN_LIMIT = 200;
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
 
 function allocateLimits(limit: number): {
   entryLimit: number;
@@ -248,8 +245,8 @@ export class SearchSuggestionService {
       return [];
     }
 
-    const namePrefix = `${escapeLike(q)}%`;
-    const slugPrefix = `${escapeLike(slugifyTag(q))}%`;
+    const namePrefix = `${escapeLikePattern(q)}%`;
+    const slugPrefix = `${escapeLikePattern(slugifyTag(q))}%`;
 
     return this.db
       .select({ id: tags.id, name: tags.name, slug: tags.slug })

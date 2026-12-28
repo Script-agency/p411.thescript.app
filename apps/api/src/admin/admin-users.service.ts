@@ -11,6 +11,7 @@ import { AUDIT_ACTIONS } from '../audit/audit.actions';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { publicUserColumns, type Database } from '../auth/auth.types';
+import { containsLikePattern } from '../common/database/like-pattern';
 import { refreshSessions, users } from '../database/schema';
 import { DRIZZLE } from '../infrastructure/infrastructure.tokens';
 import type { AdminUserListResponse, AdminUserResponse } from './admin-users.types';
@@ -58,7 +59,7 @@ export class AdminUsersService {
     const search = query.q?.trim();
 
     if (search) {
-      const pattern = `%${search}%`;
+      const pattern = containsLikePattern(search);
       const searchCondition = or(ilike(users.email, pattern), ilike(users.displayName, pattern));
 
       if (searchCondition) {
