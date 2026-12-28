@@ -141,7 +141,7 @@
 | # | Что делаем | Документация | Коммит | Статус |
 |---|---|---|---|---|
 | 1 | Регрессионные тесты по всем P0/P1-находкам (XSS поиска, CSRF после рестарта, Redis outage, malformed refresh, outbox recovery, чистый индекс, память загрузок) | `docs/security/vulnerability-management.md`, `docs/development/e2e.md`, `docs/project/status.md` | `test: добавить регрессионные тесты по находкам код-ревью` | выполнено |
-| 2 | Убрать дублирующую сборку API/worker в CI, добавить `timeout-minutes` docker job, выровнять Node 20→22 | `docs/operations/docker.md`, `docs/development/infrastructure.md`, `docs/project/status.md` | `ci: устранить дублирующую сборку и выровнять окружение Node` | не начато |
+| 2 | Убрать дублирующую сборку API/worker в CI, добавить `timeout-minutes` docker job, выровнять Node 20→22 | `docs/operations/docker.md`, `docs/development/infrastructure.md`, `docs/project/status.md` | `ci: устранить дублирующую сборку и выровнять окружение Node` | выполнено |
 | 3 | Закрепить версии/теги образов и action’ов, `playwright-core`; зависимость обновлений через Dependabot | `docs/security/vulnerability-management.md`, `docs/operations/docker.md` | `ci: закрепить версии зависимостей и ужесточить supply-chain` | не начато |
 | 4 | Добавить smoke-job `docker compose --profile app up` (миграции, API/worker/web, health, `search:ensure`) | `docs/operations/docker.md`, `docs/project/status.md` | `ci: добавить smoke-проверку полного Docker-стека` | не начато |
 | 5 | Финальная актуализация статуса, changelog, acceptance-отчёта и трекера | `docs/project/status.md`, `docs/CHANGELOG.md`, `docs/reports/MVP-acceptance-report.md`, `docs/reports/code-review-remediation-plan.md` | `docs: актуализировать статус и отчёты после исправлений` | не начато |
@@ -198,7 +198,7 @@
 - [x] Low-5: slug тега и гонки таксономии
 - [x] Low-6: user enumeration и reset-токен
 - [x] P3-1: регрессионные тесты
-- [ ] P3-2: CI-окружение и timeout
+- [x] P3-2: CI-окружение и timeout
 - [ ] P3-3: закрепление версий зависимостей
 - [ ] P3-4: smoke-проверка Docker Compose
 - [ ] P3-5: финальные доки и отчёты

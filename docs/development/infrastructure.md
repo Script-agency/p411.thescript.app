@@ -197,6 +197,7 @@ API создаёт ленивое подключение ioredis с `retryStrate
 - Backend использует инфраструктуру для `health/ready`, но доменные репозитории и worker ещё не подключены.
 - `health/ready` API пока не проверяет PostgreSQL, Redis, Elasticsearch и S3.
 - Образы `latest`/`stable` у Mailpit и ClamAV могут обновляться; для production и CI рекомендуется зафиксировать версии или digest.
+- CI использует Node.js 22 (как и `node:22-alpine` в Dockerfile), образ API/worker собирается один раз с двумя тегами, job `docker` ограничена `timeout-minutes: 45` (`P3-2`).
 - При первом запуске ClamAV требуется время на загрузку сигнатур.
 
 ## 10. Troubleshooting

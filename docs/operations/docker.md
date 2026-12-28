@@ -145,9 +145,11 @@ pnpm stage:logs    # логи профилей app и stage
 
 В [CI workflow](../../.github/workflows/ci.yml) добавлена job `docker`:
 
-- собирает API, worker и web образы;
+- собирает образ API/worker один раз (общий `docker/api.Dockerfile`, два тега) и отдельный web-образ, без дублирующей сборки worker (`P3-2`);
+- ограничена по времени (`timeout-minutes: 45`);
 - при push в `main` или `dev` публикует образы в GitHub Container Registry;
-- теги образов: `<sha>` и имя ветки.
+- теги образов: `<sha>` и имя ветки;
+- CI и security workflow используют Node.js 22, как и `node:22-alpine` в Dockerfile (`P3-2`).
 
 Образы:
 
