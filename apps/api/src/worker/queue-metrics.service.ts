@@ -16,6 +16,7 @@ export interface QueueMetricsSnapshot {
   mailOldestWaitingAgeMs: number | null;
   deadLetterQueue: string;
   deadLetterCounts: QueueJobCounts;
+  deadLetterOldestAgeMs: number | null;
   oldestWaitingAgeMs: number | null;
 }
 
@@ -48,13 +49,15 @@ export class QueueMetricsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getSnapshot(): Promise<QueueMetricsSnapshot> {
-    const [counts, mailCounts, deadLetterCounts, waiting, mailWaiting] = await Promise.all([
-      this.systemQueue.getJobCounts(),
-      this.mailQueue.getJobCounts(),
-      this.deadLetterQueue.getJobCounts(),
-      this.systemQueue.getWaiting(0, 0),
-      this.mailQueue.getWaiting(0, 0),
-    ]);
+    const [counts, mailCounts, deadLetterCounts, waiting, mailWaiting, deadLetterWaiting] =
+      await Promise.all([
+        this.systemQueue.getJobCounts(),
+        this.mailQueue.getJobCounts(),
+        this.deadLetterQueue.getJobCounts(),
+        this.systemQueue.getWaiting(0, 0),
+        this.mailQueue.getWaiting(0, 0),
+        this.deadLetterQueue.getWaiting(0, 0),
+      ]);
 
     const oldestWaiting = waiting[0];
     const oldestWaitingAgeMs = oldestWaiting
@@ -63,6 +66,10 @@ export class QueueMetricsService implements OnModuleInit, OnModuleDestroy {
     const oldestMailWaiting = mailWaiting[0];
     const mailOldestWaitingAgeMs = oldestMailWaiting
       ? Math.max(0, Date.now() - oldestMailWaiting.timestamp)
+      : null;
+    const oldestDeadLetter = deadLetterWaiting[0];
+    const deadLetterOldestAgeMs = oldestDeadLetter
+      ? Math.max(0, Date.now() - oldestDeadLetter.timestamp)
       : null;
 
     return {
@@ -74,6 +81,7 @@ export class QueueMetricsService implements OnModuleInit, OnModuleDestroy {
       mailOldestWaitingAgeMs,
       deadLetterQueue: DEAD_LETTER_QUEUE,
       deadLetterCounts,
+      deadLetterOldestAgeMs,
       oldestWaitingAgeMs,
     };
   }

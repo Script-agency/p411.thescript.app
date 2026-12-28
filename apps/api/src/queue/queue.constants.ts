@@ -54,6 +54,12 @@ export interface DeadLetterJobData {
   failedAt: string;
 }
 
+export const FAILED_JOB_RETENTION_SECONDS = 7 * 24 * 60 * 60;
+export const FAILED_JOB_RETENTION_COUNT = 1000;
+export const DEAD_LETTER_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+export const DEAD_LETTER_RETENTION_COUNT = 5000;
+export const DEAD_LETTER_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+
 export const DEFAULT_SYSTEM_JOB_OPTIONS: DefaultJobOptions = {
   attempts: 5,
   backoff: {
@@ -64,7 +70,10 @@ export const DEFAULT_SYSTEM_JOB_OPTIONS: DefaultJobOptions = {
     age: 24 * 60 * 60,
     count: 1000,
   },
-  removeOnFail: false,
+  removeOnFail: {
+    age: FAILED_JOB_RETENTION_SECONDS,
+    count: FAILED_JOB_RETENTION_COUNT,
+  },
 };
 
 export const DEFAULT_MAIL_JOB_OPTIONS: DefaultJobOptions = {
@@ -77,13 +86,22 @@ export const DEFAULT_MAIL_JOB_OPTIONS: DefaultJobOptions = {
     age: 7 * 24 * 60 * 60,
     count: 1000,
   },
-  removeOnFail: false,
+  removeOnFail: {
+    age: FAILED_JOB_RETENTION_SECONDS,
+    count: FAILED_JOB_RETENTION_COUNT,
+  },
 };
 
 export const DEAD_LETTER_JOB_OPTIONS: DefaultJobOptions = {
   attempts: 1,
-  removeOnComplete: false,
-  removeOnFail: false,
+  removeOnComplete: {
+    age: DEAD_LETTER_RETENTION_SECONDS,
+    count: DEAD_LETTER_RETENTION_COUNT,
+  },
+  removeOnFail: {
+    age: DEAD_LETTER_RETENTION_SECONDS,
+    count: DEAD_LETTER_RETENTION_COUNT,
+  },
 };
 
 export function createDeadLetterJobId(jobId: string): string {

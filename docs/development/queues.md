@@ -56,14 +56,14 @@ API и worker используют один Redis, но запускаются �
 - 5 попыток;
 - экспоненциальная задержка от 1000 мс;
 - успешные задачи хранятся до 24 часов, но не более 1000 штук;
-- упавшие задачи не удаляются автоматически.
+- упавшие задачи хранятся 7 дней, но не более 1000 штук (`M-15`).
 
 ### 3.2. Mail-задачи
 
 - 5 попыток;
 - экспоненциальная задержка от 5000 мс;
 - успешные задачи хранятся 7 дней, но не более 1000 штук;
-- упавшие задачи не удаляются автоматически;
+- упавшие задачи хранятся 7 дней, но не более 1000 штук (`M-15`);
 - временная ошибка SMTP переводит запись журнала в `retrying`, последняя — в `failed`.
 
 После последней неуспешной попытки `DeadLetterService` создаёт задачу в `authority-dead-letter` с данными:
@@ -77,6 +77,8 @@ API и worker используют один Redis, но запускаются �
 - время ошибки.
 
 Повторное событие `failed` не создаёт дубликат DLQ-задачи: job id DLQ детерминирован. Для mail-задач причина ошибки и payload не содержат открытых токенов: токен зашифрован, а ошибка санитизирована.
+
+DLQ-задачи ограничены retention-политикой (30 дней / до 5000 completed/failed), а `DeadLetterMaintenanceService` worker-а раз в час удаляет ожидающие DLQ-задачи старше 30 дней (при старте worker также выполняет очистку). В метрику очередей добавлен возраст самой старой DLQ-задачи (`deadLetterOldestAgeMs`) (`M-15`).
 
 ## 4. Идемпотентность
 
@@ -114,7 +116,7 @@ Worker не поднимает HTTP-сервер. Он создаёт Nest appli
 
 - В логах задач есть `queue`, `jobId`, `jobName`, `attemptsMade`, `durationMs` и `correlationId` из payload.
 - Для mail-задач логируются `deliveryId`, `type`, число попыток и санитизированная ошибка; токены, ссылки и тела писем не логируются.
-- `QueueMetricsService` раз в 60 секунд пишет снимок: количества waiting/active/delayed/completed/failed для системной и mail-очередей, возраст самой старой ожидающей задачи, размер DLQ и его счётчики.
+- `QueueMetricsService` раз в 60 секунд пишет снимок: количества waiting/active/delayed/completed/failed для системной и mail-очередей, возраст самой старой ожидающей задачи, размер DLQ, его счётчики и `deadLetterOldestAgeMs` (`M-15`).
 - `getSnapshot()` можно использовать для будущего admin-мониторинга и Prometheus-экспорта.
 - Bull Board пока не подключён: его публикация должна быть закрыта административной авторизацией.
 
@@ -135,7 +137,7 @@ Worker не поднимает HTTP-сервер. Он создаёт Nest appli
 pnpm test:queues
 ```
 
-Unit-тесты `src/files/clamav.service.spec.ts` и `src/worker/system-jobs.processor.spec.ts` дополнительно проверяют потоковую передачу S3 → ClamAV, `zINSTREAM`-кадрирование, backpressure на медленном сокете и отсутствие `scanBuffer` в processor.
+Unit-тесты `src/files/clamav.service.spec.ts` и `src/worker/system-jobs.processor.spec.ts` дополнительно проверяют потоковую передачу S3 → ClamAV, `zINSTREAM`-кадрирование, backpressure на медленном сокете и отсутствие `scanBuffer` в processor. `src/worker/dead-letter-maintenance.service.spec.ts` проверяет retention failed/DLQ-задач и удаление только просроченных DLQ-задач (`M-15`).
 
 Интеграционные тесты проверяют:
 
