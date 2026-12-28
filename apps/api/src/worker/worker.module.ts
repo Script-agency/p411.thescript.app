@@ -24,6 +24,7 @@ import {
 } from '../queue/queue.constants';
 import { DeadLetterMaintenanceService } from './dead-letter-maintenance.service';
 import { DeadLetterService } from './dead-letter.service';
+import { LoginAuditCleanupService } from './login-audit-cleanup.service';
 import { ExpiredEntriesCleanupService } from './expired-entries-cleanup.service';
 import { MailProcessor } from './mail.processor';
 import { QueueMetricsService } from './queue-metrics.service';
@@ -64,6 +65,7 @@ import { SystemJobsProcessor } from './system-jobs.processor';
   providers: [
     DeadLetterService,
     DeadLetterMaintenanceService,
+    LoginAuditCleanupService,
     SystemJobsProcessor,
     QueueMetricsService,
     SearchOutboxProcessor,

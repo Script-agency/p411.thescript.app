@@ -132,7 +132,7 @@
 | **Low-3** | Уточнить сброс фильтров поиска и тексты срока восстановления; лимиты вложений из настроек | `docs/development/search-ui.md`, `docs/development/my-entries.md`, `docs/development/attachments-ui.md` | `fix(web): уточнить сброс фильтров, сроки восстановления и лимиты вложений` | выполнено |
 | **Low-4** | Дополнить фильтр `targetType` в аудите (`category`, `tag`, `settings`) | `docs/development/audit.md`, `docs/admin-guide.md` | `fix(admin): дополнить фильтр типов объектов в журнале аудита` | выполнено |
 | **Low-5** | `tags.rename`: не менять slug, если передан только `name`; обработать гонки категорий/тегов | `docs/development/tags.md`, `docs/development/taxonomy.md` | `fix(taxonomy): сохранять slug при переименовании тега и обрабатывать конкурентные изменения` | выполнено |
-| **Low-6** | Тайминг user enumeration в логине; проверка токена до Argon2 в reset; очистка/retention аудита логинов | `docs/development/auth.md`, `docs/security/security-baseline.md`, `docs/development/audit.md` | `fix(auth): снизить user enumeration и оптимизировать проверку reset-токена` | не начато |
+| **Low-6** | Тайминг user enumeration в логине; проверка токена до Argon2 в reset; очистка/retention аудита логинов | `docs/development/auth.md`, `docs/security/security-baseline.md`, `docs/development/audit.md` | `fix(auth): снизить user enumeration и оптимизировать проверку reset-токена` | выполнено |
 
 ---
 
@@ -196,7 +196,7 @@
 - [x] Low-3: сброс фильтров, сроки, лимиты вложений
 - [x] Low-4: фильтр типов в аудите
 - [x] Low-5: slug тега и гонки таксономии
-- [ ] Low-6: user enumeration и reset-токен
+- [x] Low-6: user enumeration и reset-токен
 - [ ] P3-1: регрессионные тесты
 - [ ] P3-2: CI-окружение и timeout
 - [ ] P3-3: закрепление версий зависимостей

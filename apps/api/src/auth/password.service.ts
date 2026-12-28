@@ -8,6 +8,10 @@ const ARGON2_OPTIONS = {
   parallelism: 1,
 } as const;
 
+// A valid Argon2id hash used to equalize login timing for unknown emails.
+export const DUMMY_PASSWORD_HASH =
+  '$argon2id$v=19$m=19456,t=2,p=1$zV3BBgAhjhs4WmVw4yCRKw$MfE8OjoBeA+QyUkXqcfju9G6ey57j+J2Xzzro7onEiU';
+
 @Injectable()
 export class PasswordService {
   hash(password: string): Promise<string> {

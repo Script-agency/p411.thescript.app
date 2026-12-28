@@ -35,7 +35,7 @@ import { publicUserColumns } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import { LoginAttemptService } from './login-attempt.service';
-import { PasswordService } from './password.service';
+import { DUMMY_PASSWORD_HASH, PasswordService } from './password.service';
 
 export interface RegisterResult {
   user: PublicUser;
@@ -404,8 +404,21 @@ export class AuthService {
     }
 
     const now = new Date();
-    const passwordHash = await this.passwords.hash(newPassword);
     const tokenHash = hashToken(rawToken);
+    const [existingToken] = await this.db
+      .select({ usedAt: passwordResetTokens.usedAt, expiresAt: passwordResetTokens.expiresAt })
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.tokenHash, tokenHash))
+      .limit(1);
+
+    if (!existingToken || existingToken.usedAt || existingToken.expiresAt <= now) {
+      throw new BadRequestException({
+        code: 'PASSWORD_RESET_TOKEN_INVALID',
+        detail: 'Password reset token is invalid or expired',
+      });
+    }
+
+    const passwordHash = await this.passwords.hash(newPassword);
 
     await this.db.transaction(async (transaction) => {
       const [token] = await transaction
@@ -545,7 +558,12 @@ export class AuthService {
       .where(sql`lower(${users.email}) = ${email}`)
       .limit(1);
 
-    if (!record || !(await this.passwords.verify(record.passwordHash, dto.password))) {
+    const passwordMatches = await this.passwords.verify(
+      record?.passwordHash ?? DUMMY_PASSWORD_HASH,
+      dto.password,
+    );
+
+    if (!record || !passwordMatches) {
       await this.loginAttempts.recordFailure(emailHash, ip);
       await this.audit.record({
         actorId: record?.id ?? null,
