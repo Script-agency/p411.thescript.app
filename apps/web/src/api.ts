@@ -1181,67 +1181,97 @@ export function uploadAttachment(
   onProgress?: (percent: number) => void,
 ): Promise<AttachmentRecord> {
   return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
+    const formData = new FormData();
+    formData.append('file', file);
+    let settled = false;
 
-    request.open('POST', `${apiBaseUrl}/entries/${entryId}/attachments`);
-    request.withCredentials = true;
-    request.responseType = 'text';
-
-    const token = getAccessToken();
-
-    if (token) {
-      request.setRequestHeader('Authorization', `Bearer ${token}`);
-    }
-
-    const csrfToken = readCookie('csrf_token');
-
-    if (csrfToken) {
-      request.setRequestHeader('X-CSRF-Token', csrfToken);
-    }
-
-    request.setRequestHeader('Idempotency-Key', idempotencyKey);
-
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        onProgress?.(Math.round((event.loaded / event.total) * 100));
-      }
-    };
-
-    request.onload = () => {
-      let body: unknown;
-
-      try {
-        body = request.responseText ? JSON.parse(request.responseText) : null;
-      } catch {
-        body = null;
-      }
-
-      if (request.status >= 200 && request.status < 300) {
-        resolve(body as AttachmentRecord);
+    const finish = (callback: () => void) => {
+      if (settled) {
         return;
       }
 
-      const problem = body as ProblemDetails | null;
-      reject(
-        new ApiError(
+      settled = true;
+      callback();
+    };
+
+    const send = (token: string | null, allowRefresh: boolean): void => {
+      const request = new XMLHttpRequest();
+
+      request.open('POST', `${apiBaseUrl}/entries/${entryId}/attachments`);
+      request.withCredentials = true;
+      request.responseType = 'text';
+
+      if (token) {
+        request.setRequestHeader('Authorization', `Bearer ${token}`);
+      }
+
+      const csrfToken = readCookie('csrf_token');
+
+      if (csrfToken) {
+        request.setRequestHeader('X-CSRF-Token', csrfToken);
+      }
+
+      request.setRequestHeader('Idempotency-Key', idempotencyKey);
+
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress?.(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+
+      request.onload = () => {
+        let body: unknown;
+
+        try {
+          body = request.responseText ? JSON.parse(request.responseText) : null;
+        } catch {
+          body = null;
+        }
+
+        const problem = body as ProblemDetails | null;
+        const error = new ApiError(
           request.status,
           problem?.code ?? 'REQUEST_FAILED',
           problem?.detail ?? `Request failed with status ${request.status}`,
-        ),
-      );
+        );
+
+        if (request.status === 401 && allowRefresh) {
+          void refreshSession()
+            .then((refreshed) => {
+              if (!refreshed) {
+                notifySessionExpired();
+                finish(() => reject(error));
+                return;
+              }
+
+              send(refreshed.accessToken, false);
+            })
+            .catch(() => {
+              finish(() => reject(error));
+            });
+          return;
+        }
+
+        if (request.status >= 200 && request.status < 300) {
+          finish(() => resolve(body as AttachmentRecord));
+          return;
+        }
+
+        finish(() => reject(error));
+      };
+
+      request.onerror = () => {
+        finish(() => reject(new ApiError(0, 'NETWORK_ERROR', 'Не удалось загрузить файл')));
+      };
+
+      request.onabort = () => {
+        finish(() => reject(new ApiError(0, 'UPLOAD_ABORTED', 'Загрузка отменена')));
+      };
+
+      request.send(formData);
     };
 
-    request.onerror = () => {
-      reject(new ApiError(0, 'NETWORK_ERROR', 'Не удалось загрузить файл'));
-    };
-
-    request.onabort = () => {
-      reject(new ApiError(0, 'UPLOAD_ABORTED', 'Загрузка отменена'));
-    };
-
-    const formData = new FormData();
-    formData.append('file', file);
-    request.send(formData);
+    send(getAccessToken(), true);
   });
 }
 

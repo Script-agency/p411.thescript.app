@@ -18,6 +18,7 @@ import {
   renameTag,
   subscribeToSessionExpired,
   unhideEntry,
+  uploadAttachment,
   unpublishEntry,
   updateCategory,
   type AuthResponse,
@@ -194,6 +195,64 @@ describe('logout', () => {
     expect(fetchMock.mock.calls[1]?.[0]).toBe(`${apiBaseUrl}/auth/logout`);
     const headers = fetchMock.mock.calls[1]?.[1]?.headers as Headers;
     expect(headers.get('Authorization')).toBe('Bearer token-1');
+  });
+});
+
+describe('uploadAttachment', () => {
+  it('refreshes the session on 401 and keeps the same Idempotency-Key', async () => {
+    const instances: FakeXmlHttpRequest[] = [];
+
+    class FakeXmlHttpRequest {
+      static readonly instances = instances;
+      readonly headers: Record<string, string> = {};
+      readonly upload: { onprogress?: (event: ProgressEvent) => void } = {};
+      status = 0;
+      responseText = '';
+      withCredentials = false;
+      responseType = '';
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onabort: (() => void) | null = null;
+
+      constructor() {
+        instances.push(this);
+      }
+
+      open(): void {}
+
+      setRequestHeader(name: string, value: string): void {
+        this.headers[name] = value;
+      }
+
+      send(): void {}
+    }
+
+    vi.stubGlobal('XMLHttpRequest', FakeXmlHttpRequest);
+    vi.stubGlobal('document', { cookie: 'csrf_token=csrf-1' });
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ accessToken: 'fresh-upload-token', user } satisfies AuthResponse),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const file = new File(['content'], 'file.txt', { type: 'text/plain' });
+    const promise = uploadAttachment('entry-1', file, 'stable-key-123');
+
+    const first = instances[0]!;
+    first.status = 401;
+    first.responseText = JSON.stringify({ code: 'UNAUTHORIZED', detail: 'Expired' });
+    first.onload?.();
+
+    await vi.waitFor(() => expect(instances).toHaveLength(2));
+    const second = instances[1]!;
+    expect(second.headers['Idempotency-Key']).toBe('stable-key-123');
+    expect(first.headers['Idempotency-Key']).toBe('stable-key-123');
+    expect(second.headers.Authorization).toBe('Bearer fresh-upload-token');
+
+    second.status = 201;
+    second.responseText = JSON.stringify({ id: 'attachment-1' });
+    second.onload?.();
+
+    await expect(promise).resolves.toMatchObject({ id: 'attachment-1' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
