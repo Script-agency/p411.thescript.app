@@ -30,6 +30,7 @@ export function SearchPage() {
   const searchKey = searchParams.toString();
   const filters = useMemo(() => parseSearchFilters(new URLSearchParams(searchKey)), [searchKey]);
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1);
+  const cursor = searchParams.get('cursor') ?? undefined;
   const [data, setData] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -64,6 +65,7 @@ export function SearchPage() {
       q: filters.q || undefined,
       page,
       limit: PAGE_SIZE,
+      cursor,
       sort: filters.sort,
       categoryId: filters.categoryId || undefined,
       tags: filters.tags.length > 0 ? filters.tags : undefined,
@@ -95,7 +97,7 @@ export function SearchPage() {
     return () => {
       active = false;
     };
-  }, [filters, page, reloadToken]);
+  }, [filters, page, cursor, reloadToken]);
 
   const activeFilterCount = countActiveSearchFilters(filters);
   const filterOnlyCount = countActiveSearchFilters({ ...filters, q: '' });
@@ -137,6 +139,16 @@ export function SearchPage() {
 
   function setPage(nextPage: number): void {
     setSearchParams(buildSearchPageParams(filters, nextPage));
+  }
+
+  function goNextPage(): void {
+    const nextCursor = data?.pagination.nextCursor;
+
+    if (!nextCursor || page >= 100) {
+      return;
+    }
+
+    setSearchParams(buildSearchPageParams(filters, page + 1, nextCursor));
   }
 
   return (
@@ -276,8 +288,12 @@ export function SearchPage() {
                 <button
                   className="button button--secondary button--small"
                   type="button"
-                  disabled={page >= Math.max(1, data.pagination.totalPages)}
-                  onClick={() => setPage(page + 1)}
+                  disabled={
+                    !data.pagination.nextCursor ||
+                    page >= 100 ||
+                    page >= Math.max(1, data.pagination.totalPages)
+                  }
+                  onClick={goNextPage}
                 >
                   Вперёд
                 </button>

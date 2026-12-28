@@ -33,6 +33,8 @@ describe('search state', () => {
     expect(params.get('tags')).toBe('ownership');
     expect(params.get('type')).toBe('article');
     expect(params.get('page')).toBe('2');
+    expect(params.get('cursor')).toBeNull();
+    expect(buildSearchPageParams(filters, 3, 'next-cursor').get('cursor')).toBe('next-cursor');
     expect(params.get('sort')).toBeNull();
     expect(countActiveSearchFilters(filters)).toBe(4);
   });

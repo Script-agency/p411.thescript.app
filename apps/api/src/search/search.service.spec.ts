@@ -6,6 +6,7 @@ import type { Database } from '../auth/auth.types';
 import type { Entry } from '../database/schema';
 import type { SettingsService } from '../settings/settings.service';
 import { SearchService } from './search.service';
+import type { SearchQueryDto } from './dto/search.query';
 
 type SearchInternals = {
   toEntrySummary(
@@ -66,5 +67,24 @@ describe('SearchService restoreUntil', () => {
 
     expect(summary.restoreUntil).toEqual(new Date('2026-12-08T00:00:00.000Z'));
     expect(settings.getSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects offset pagination beyond the Elasticsearch result window', async () => {
+    const service = new SearchService(
+      {} as unknown as Database,
+      {} as unknown as Client,
+      {} as unknown as Redis,
+      { getSettings: vi.fn() } as unknown as SettingsService,
+    );
+
+    await expect(
+      service.search({
+        page: 101,
+        limit: 100,
+        sort: 'relevance',
+      } as SearchQueryDto),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'SEARCH_RESULT_WINDOW_EXCEEDED' }),
+    });
   });
 });

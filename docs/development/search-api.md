@@ -81,7 +81,7 @@ Endpoint публичный: гостю и авторизованному пол
 - `publishedAt|createdAt|updatedAt`: дата;
 - во всех режимах последний tie-breaker — `id asc`.
 
-`nextCursor` — base64url JSON с выбранной сортировкой и значениями `search_after`. Курсор с другой сортировкой отклоняется `400 INVALID_SEARCH_CURSOR`.
+`nextCursor` — base64url JSON с выбранной сортировкой и значениями `search_after`. Курсор с другой сортировкой отклоняется `400 INVALID_SEARCH_CURSOR`. Offset-пагинация без курсора ограничена `from + size <= 10 000` (защита `max_result_window` Elasticsearch): при превышении возвращается `400 SEARCH_RESULT_WINDOW_EXCEEDED`; UI переходит вперёд по `nextCursor` (`M-07`).
 
 ## 7. Тесты
 

@@ -27,6 +27,7 @@ import type { SearchQueryDto } from './dto/search.query';
 import { ENTRY_INDEX_ALIAS } from './entry-index.definition';
 
 const SEARCH_REDIS_NAMESPACE = process.env.NODE_ENV === 'test' ? 'authority-test' : 'authority';
+const MAX_RESULT_WINDOW = 10_000;
 
 export const POPULAR_QUERIES_KEY = `${SEARCH_REDIS_NAMESPACE}:search:popular-queries`;
 export const SEARCH_SUGGEST_CACHE_PREFIX = `${SEARCH_REDIS_NAMESPACE}:search:suggest:`;
@@ -124,12 +125,21 @@ export class SearchService {
     };
     const sort = this.buildSort(query.sort);
     const cursor = query.cursor ? this.decodeCursor(query.cursor, query.sort) : null;
+    const offset = cursor ? 0 : (query.page - 1) * query.limit;
+
+    if (!cursor && offset + query.limit > MAX_RESULT_WINDOW) {
+      throw new BadRequestException({
+        code: 'SEARCH_RESULT_WINDOW_EXCEEDED',
+        detail: `Offset pagination is limited to ${MAX_RESULT_WINDOW} results; use cursor pagination`,
+      });
+    }
+
     const request: estypes.SearchRequest = {
       index: ENTRY_INDEX_ALIAS,
       query: { bool },
       sort,
       size: query.limit,
-      from: cursor ? undefined : (query.page - 1) * query.limit,
+      from: cursor ? undefined : offset,
       search_after: cursor ?? undefined,
       track_total_hits: true,
       _source: false,

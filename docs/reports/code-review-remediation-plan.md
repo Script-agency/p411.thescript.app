@@ -108,7 +108,7 @@
 | **M-05** | Идемпотентный logout с очисткой refresh-cookie даже при истёкшем access/refresh | `auth/auth.controller.ts`, `apps/web/src/api.ts`, тесты | `docs/development/auth.md`, `docs/development/sessions.md` | `fix(auth): всегда очищать refresh-cookie при выходе` | выполнено |
 | **M-06a** | Синхронизировать `viewsCount` с поисковым индексом (отдельное событие/debounce) | `entries/entries.service.ts`, `search/search-outbox.processor.ts`, `search/search-indexer.service.ts`, тесты | `docs/development/search-sync.md`, `docs/development/search-api.md` | `fix(search): синхронизировать просмотры записей с поисковым индексом` | выполнено |
 | **M-06b** | Убрать хардкод 30 дней в `restoreUntil` поисковой выдачи; брать из настроек | `search/search.service.ts`, тесты | `docs/development/search-api.md`, `docs/development/settings.md` | `fix(search): учитывать настройку срока восстановления в выдаче` | выполнено |
-| **M-07** | Cursor-пагинация в SearchPage (`nextCursor`) и защита от ES `max_result_window`/offset-лимитов | `apps/web/src/pages/SearchPage.tsx`, `search.service.ts`, тесты | `docs/development/search-ui.md`, `docs/development/search-api.md`, `docs/development/performance.md` | `fix(search): перевести пагинацию выдачи на cursor и ограничить offset` | не начато |
+| **M-07** | Cursor-пагинация в SearchPage (`nextCursor`) и защита от ES `max_result_window`/offset-лимитов | `apps/web/src/pages/SearchPage.tsx`, `search.service.ts`, тесты | `docs/development/search-ui.md`, `docs/development/search-api.md`, `docs/development/performance.md` | `fix(search): перевести пагинацию выдачи на cursor и ограничить offset` | выполнено |
 | **M-16** | Синхронизировать валидацию пароля/тегов на фронте с настройками платформы | `RegisterPage.tsx`, `ResetPasswordPage.tsx`, `ProfilePage.tsx`, `EntryEditorForm.tsx`, `api.ts`, backend endpoint настроек при необходимости | `docs/development/settings.md`, `docs/development/auth.md`, `docs/development/entry-editor.md` | `fix(web): синхронизировать валидацию пароля и тегов с настройками платформы` | не начато |
 | **M-17** | `EntryEditPage`: показывать загрузку вместо ложной ошибки; `key={entry.id}` для формы | `apps/web/src/pages/EntryEditPage.tsx`, тесты | `docs/development/entry-editor.md`, `docs/development/my-entries.md` | `fix(web): показывать загрузку и сбрасывать форму при смене редактируемой записи` | выполнено |
 | **M-18** | XHR-загрузка вложений: refresh при 401 и стабильный `Idempotency-Key` на файл | `apps/web/src/api.ts`, `AttachmentsSection.tsx`, тесты | `docs/development/attachments-ui.md`, `docs/development/sessions.md` | `fix(web): обновлять сессию и сохранять идемпотентность при загрузке вложений` | не начато |
@@ -179,7 +179,7 @@
 - [x] M-05: logout всегда очищает refresh-cookie
 - [x] M-06a: синхронизация просмотров с поиском
 - [x] M-06b: `restoreUntil` из настроек в поиске
-- [ ] M-07: cursor-пагинация поиска
+- [x] M-07: cursor-пагинация поиска
 - [ ] M-16: валидация пароля/тегов из настроек
 - [x] M-17: загрузка и сброс формы в `EntryEditPage`
 - [ ] M-18: refresh и идемпотентность XHR-загрузки

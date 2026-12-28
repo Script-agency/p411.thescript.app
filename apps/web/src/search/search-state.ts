@@ -36,7 +36,11 @@ export function parseSearchFilters(params: URLSearchParams): SearchFilters {
   return filters;
 }
 
-export function buildSearchPageParams(filters: SearchFilters, page = 1): URLSearchParams {
+export function buildSearchPageParams(
+  filters: SearchFilters,
+  page = 1,
+  cursor?: string | null,
+): URLSearchParams {
   const params = new URLSearchParams();
 
   if (filters.q) {
@@ -82,6 +86,10 @@ export function buildSearchPageParams(filters: SearchFilters, page = 1): URLSear
 
   if (page > 1) {
     params.set('page', String(page));
+  }
+
+  if (cursor) {
+    params.set('cursor', cursor);
   }
 
   return params;

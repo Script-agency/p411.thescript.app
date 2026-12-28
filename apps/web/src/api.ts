@@ -874,6 +874,7 @@ export async function searchEntries(params: {
   q?: string;
   page?: number;
   limit?: number;
+  cursor?: string;
   sort?: string;
   categoryId?: string;
   tags?: string[];
@@ -897,6 +898,10 @@ export async function searchEntries(params: {
 
   if (params.limit) {
     search.set('limit', String(params.limit));
+  }
+
+  if (params.cursor) {
+    search.set('cursor', params.cursor);
   }
 
   if (params.sort) {
