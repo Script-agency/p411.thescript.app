@@ -15,6 +15,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { MyEntriesPage } from './pages/MyEntriesPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
@@ -51,6 +52,7 @@ function App() {
                   <Route path="admin/tags" element={<AdminTagsPage />} />
                   <Route path="admin/audit" element={<AdminAuditPage />} />
                   <Route path="admin/settings" element={<AdminSettingsPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
               </Routes>
             </ConfirmProvider>

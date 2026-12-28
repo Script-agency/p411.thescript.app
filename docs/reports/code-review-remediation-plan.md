@@ -127,7 +127,7 @@
 | **M-13** | Nginx: сохранять `X-Forwarded-Proto` и `X-Request-Id` за Caddy/TLS | `docs/operations/docker.md`, `docs/adr/0009-docker-stack-and-images.md` | `fix(docker): сохранять X-Forwarded-Proto и X-Request-Id за reverse proxy` | выполнено |
 | **M-14** | Настраиваемые пул PostgreSQL и `query_timeout` (env + дефолты) | `docs/development/backend.md`, `docs/development/performance.md`, `docs/operations/docker.md`, `.env.example` | `fix(api): сделать пул PostgreSQL и таймауты запросов настраиваемыми` | выполнено |
 | **M-15** | Retention для failed/DLQ-задач, обслуживание DLQ и метрики | `docs/development/queues.md`, `docs/operations/docker.md`, `docs/project/status.md` | `fix(worker): ограничить хранение упавших задач и добавить обслуживание DLQ` | выполнено |
-| **Low-1** | Добавить 404-роут, обновить устаревшую главную страницу | `docs/user-guide.md`, `docs/development/ui.md` | `fix(web): добавить страницу 404 и актуализировать главную страницу` | не начато |
+| **Low-1** | Добавить 404-роут, обновить устаревшую главную страницу | `docs/user-guide.md`, `docs/development/ui.md` | `fix(web): добавить страницу 404 и актуализировать главную страницу` | выполнено |
 | **Low-2** | Убрать ремоунт `Topbar` по `locationKey`; исправить ссылку health в футере; `resolveApiUrl` для аватаров | `docs/development/ui.md`, `docs/development/profile.md`, `docs/operations/docker.md` | `fix(web): убрать лишний ремоунт шапки и исправить URL аватаров и health-ссылки` | не начато |
 | **Low-3** | Уточнить сброс фильтров поиска и тексты срока восстановления; лимиты вложений из настроек | `docs/development/search-ui.md`, `docs/development/my-entries.md`, `docs/development/attachments-ui.md` | `fix(web): уточнить сброс фильтров, сроки восстановления и лимиты вложений` | не начато |
 | **Low-4** | Дополнить фильтр `targetType` в аудите (`category`, `tag`, `settings`) | `docs/development/audit.md`, `docs/admin-guide.md` | `fix(admin): дополнить фильтр типов объектов в журнале аудита` | не начато |
@@ -191,7 +191,7 @@
 - [x] M-13: nginx proxy headers
 - [x] M-14: настраиваемый пул PostgreSQL и таймауты
 - [x] M-15: retention очередей и DLQ
-- [ ] Low-1: 404 и главная страница
+- [x] Low-1: 404 и главная страница
 - [ ] Low-2: ремоунт `Topbar`, health-ссылка, URL аватаров
 - [ ] Low-3: сброс фильтров, сроки, лимиты вложений
 - [ ] Low-4: фильтр типов в аудите
