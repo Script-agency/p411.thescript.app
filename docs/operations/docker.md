@@ -66,9 +66,9 @@ Nginx проксирует `/api/` в сервис `api:3000` и отдаёт SP
 
 `docker/api.Dockerfile`:
 
-- build stage устанавливает зависимости, собирает `packages/shared` и `apps/api`;
+- build и prod-deps stages используют `node:22.24.0-alpine`, закреплённый по digest (`P3-3`);
 - отдельный prod-deps stage устанавливает только production-зависимости API (`pnpm install --prod --filter @authority/api...`);
-- runtime stage — на `alpine:3.22` с `apk upgrade` и пакетом `nodejs` (без npm/corepack и dev-инструментов), содержит собранный API, production-зависимости, Drizzle-схему миграций и OpenAPI-контракт, запускается под пользователем `node`;
+- runtime stage — на `alpine:3.22.8` (digest-пин) с `apk upgrade` и пакетом `nodejs` (без npm/corepack и dev-инструментов), содержит собранный API, production-зависимости, Drizzle-схему миграций и OpenAPI-контракт, запускается под пользователем `node`;
 - worker использует тот же образ с командой `node apps/api/dist/worker.js`.
 
 Загрузка вложений в API идёт потоково через временный файл в `/tmp/authority-uploads`, а не через 100-МБ буфер в памяти. В контейнере должен быть доступен для записи `/tmp` (стандартный writable temp в runtime-образе); при большом числе одновременных загрузок учитывайте место на диске под временные файлы до 100 МБ каждый (`H-04a`).
@@ -79,8 +79,8 @@ Worker сканирует вложения потоково (S3 → `zINSTREAM` 
 
 `docker/web.Dockerfile`:
 
-- собирает `apps/web` через Vite;
-- копирует статику в `nginx:stable-alpine` с обновлением Alpine-пакетов (`apk upgrade --no-cache`);
+- собирает `apps/web` через Vite (build stage на `node:22.24.0-alpine` с digest-пином);
+- копирует статику в `nginx:1.30.9-alpine` (digest-пин) с обновлением Alpine-пакетов (`apk upgrade --no-cache`);
 - использует конфигурацию `docker/nginx/default.conf`.
 
 ### Миграции
@@ -149,7 +149,8 @@ pnpm stage:logs    # логи профилей app и stage
 - ограничена по времени (`timeout-minutes: 45`);
 - при push в `main` или `dev` публикует образы в GitHub Container Registry;
 - теги образов: `<sha>` и имя ветки;
-- CI и security workflow используют Node.js 22, как и `node:22-alpine` в Dockerfile (`P3-2`).
+- CI и security workflow используют Node.js 22, как и `node:22.24.0-alpine` в Dockerfile (`P3-2`);
+- все GitHub Actions закреплены на commit SHA, Docker-образы (включая сервисы workflow, `semgrep:1.190.0` и `trufflehog:3.101.0`) — на теги версий/digest, `playwright-core` — на `1.66.1`; Dependabot обновляет npm, actions и Docker-образы в Compose/Dockerfile (`P3-3`).
 
 Образы:
 
@@ -178,3 +179,4 @@ HTTPS-профиль `stage` с Caddy подготовлен и проверен
 - Stage-деплой и HTTPS reverse proxy не автоматизированы.
 - Поисковый индекс/алиас создаётся автоматически при старте API/worker; если в Elasticsearch обнаружен concrete-индекс `entries`, старт останавливается с ошибкой до устранения конфликта (`H-05`).
 - `docker compose --profile app up` требует остановить локальный `pnpm dev`, если он занимает порт `3000`.
+- Образы в `docker-compose.yml` закреплены по digest; Dependabot обновляет их в `docker/` и корневом `docker-compose.yml`, а digest-пины в workflow-сервисах и security-сканерах пересматриваются при плановом обновлении (`P3-3`).

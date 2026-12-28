@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
@@ -22,7 +22,7 @@ ENV VITE_API_URL=$VITE_API_URL
 RUN pnpm --filter @authority/shared build \
   && pnpm --filter @authority/web build
 
-FROM nginx:stable-alpine AS runtime
+FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS runtime
 
 RUN apk upgrade --no-cache
 

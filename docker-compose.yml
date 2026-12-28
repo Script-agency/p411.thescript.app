@@ -53,7 +53,7 @@ x-app-environment: &app-environment
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: authority-postgres
     restart: unless-stopped
     environment:
@@ -79,7 +79,7 @@ services:
           memory: 512M
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: authority-redis
     restart: unless-stopped
     command: ['redis-server', '--appendonly', 'yes']
@@ -101,7 +101,7 @@ services:
           memory: 256M
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3@sha256:01c1732062b4a846c5ca687b0094b89bad0bfed00c6d71626db32fb8f3131a78
     container_name: authority-elasticsearch
     restart: unless-stopped
     environment:
@@ -137,7 +137,7 @@ services:
   # and the same MINIO_* environment variables. The service keeps the name
   # `minio` for compatibility with the application configuration.
   minio:
-    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
     container_name: authority-minio
     restart: unless-stopped
     environment:
@@ -165,7 +165,7 @@ services:
           memory: 512M
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     container_name: authority-mailpit
     restart: unless-stopped
     environment:
@@ -187,7 +187,7 @@ services:
           memory: 256M
 
   clamav:
-    image: clamav/clamav:stable
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     container_name: authority-clamav
     restart: unless-stopped
     ports:
@@ -286,7 +286,7 @@ services:
 
   caddy:
     profiles: ['stage']
-    image: caddy:2.8-alpine
+    image: caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17
     container_name: authority-caddy
     restart: unless-stopped
     environment:

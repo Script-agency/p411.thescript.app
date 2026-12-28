@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
@@ -19,7 +19,7 @@ COPY apps/api apps/api
 RUN pnpm --filter @authority/shared build \
   && pnpm --filter @authority/api build
 
-FROM node:22-alpine AS prod-deps
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS prod-deps
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
@@ -34,7 +34,7 @@ COPY packages/shared/package.json packages/shared/package.json
 
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter @authority/api...
 
-FROM alpine:3.22 AS runtime
+FROM alpine:3.22.8@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS runtime
 
 ENV NODE_ENV=production
 

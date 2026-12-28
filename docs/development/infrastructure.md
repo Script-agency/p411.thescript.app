@@ -8,12 +8,12 @@
 
 | Сервис | Образ | Контейнер | Порты на хосте | Внутренний порт | Назначение |
 | --- | --- | --- | --- | --- | --- |
-| `postgres` | `postgres:16-alpine` | `authority-postgres` | `127.0.0.1:${POSTGRES_PORT:-5432}` | `5432` | Основная БД PostgreSQL |
-| `redis` | `redis:7-alpine` | `authority-redis` | `127.0.0.1:${REDIS_PORT:-6379}` | `6379` | Кеш, очереди, rate limiting |
-| `elasticsearch` | `docker.elastic.co/elasticsearch/elasticsearch:8.15.3` | `authority-elasticsearch` | `127.0.0.1:${ELASTICSEARCH_PORT:-9200}` | `9200` | Полнотекстовый поиск |
-| `minio` | `pgsty/silo:RELEASE.2026-12-16T00-00-00Z` | `authority-minio` | `127.0.0.1:${MINIO_PORT:-9000}`, `127.0.0.1:${MINIO_CONSOLE_PORT:-9001}` | `9000`, `9001` | S3-совместимое объектное хранилище |
-| `mailpit` | `axllent/mailpit:latest` | `authority-mailpit` | `127.0.0.1:${SMTP_PORT:-1025}`, `127.0.0.1:${MAILPIT_PORT:-8025}` | `1025`, `8025` | SMTP-сервер и веб-интерфейс для разработки |
-| `clamav` | `clamav/clamav:stable` | `authority-clamav` | `127.0.0.1:${CLAMAV_PORT:-3310}` | `3310` | Антивирусная проверка файлов |
+| `postgres` | `postgres:16-alpine` (digest) | `authority-postgres` | `127.0.0.1:${POSTGRES_PORT:-5432}` | `5432` | Основная БД PostgreSQL |
+| `redis` | `redis:7-alpine` (digest) | `authority-redis` | `127.0.0.1:${REDIS_PORT:-6379}` | `6379` | Кеш, очереди, rate limiting |
+| `elasticsearch` | `docker.elastic.co/elasticsearch/elasticsearch:8.15.3` (digest) | `authority-elasticsearch` | `127.0.0.1:${ELASTICSEARCH_PORT:-9200}` | `9200` | Полнотекстовый поиск |
+| `minio` | `pgsty/silo:RELEASE.2026-12-16T00-00-00Z` (digest) | `authority-minio` | `127.0.0.1:${MINIO_PORT:-9000}`, `127.0.0.1:${MINIO_CONSOLE_PORT:-9001}` | `9000`, `9001` | S3-совместимое объектное хранилище |
+| `mailpit` | `axllent/mailpit:v1.35.1` (digest) | `authority-mailpit` | `127.0.0.1:${SMTP_PORT:-1025}`, `127.0.0.1:${MAILPIT_PORT:-8025}` | `1025`, `8025` | SMTP-сервер и веб-интерфейс для разработки |
+| `clamav` | `clamav/clamav:1.5.5` (digest) | `authority-clamav` | `127.0.0.1:${CLAMAV_PORT:-3310}` | `3310` | Антивирусная проверка файлов |
 
 Все порты публикуются только на loopback `127.0.0.1`, чтобы сервисы не были доступны из локальной сети.
 
@@ -196,7 +196,7 @@ API создаёт ленивое подключение ioredis с `retryStrate
 - Пока нет контейнеризации API и worker-процессов.
 - Backend использует инфраструктуру для `health/ready`, но доменные репозитории и worker ещё не подключены.
 - `health/ready` API пока не проверяет PostgreSQL, Redis, Elasticsearch и S3.
-- Образы `latest`/`stable` у Mailpit и ClamAV могут обновляться; для production и CI рекомендуется зафиксировать версии или digest.
+- Образы Mailpit, ClamAV и базовые образы Dockerfile закреплены версиями и digest (`P3-3`); Dependabot отслеживает Docker-образы в `docker-compose.yml` и `docker/`, а digest-пины сервисов внутри CI workflow обновляются при плановом пересмотре.
 - CI использует Node.js 22 (как и `node:22-alpine` в Dockerfile), образ API/worker собирается один раз с двумя тегами, job `docker` ограничена `timeout-minutes: 45` (`P3-2`).
 - При первом запуске ClamAV требуется время на загрузку сигнатур.
 
