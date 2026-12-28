@@ -120,7 +120,7 @@
 | ID | Что исправляем | Документация | Коммит | Статус |
 |---|---|---|---|---|
 | **M-08** | Экранировать `%`/`_`/`\` в `ILIKE` (записи, теги, пользователи, аудит) | `docs/development/entries.md`, `docs/development/filters.md`, `docs/development/admin-users.md`, `docs/development/audit.md` | `fix(api): экранировать wildcard-символы в ILIKE-фильтрах` | выполнено |
-| **M-09** | Единая максимальная длина slug тегов (50) в фильтрах, поиске и хранении | `docs/development/tags.md`, `docs/development/filters.md`, `docs/development/search-api.md` | `fix(tags): согласовать длину slug тегов между фильтрами и хранением` | не начато |
+| **M-09** | Единая максимальная длина slug тегов (50) в фильтрах, поиске и хранении | `docs/development/tags.md`, `docs/development/filters.md`, `docs/development/search-api.md` | `fix(tags): согласовать длину slug тегов между фильтрами и хранением` | выполнено |
 | **M-10** | Убрать/запретить `roomId` в публичных фильтрах до реализации комнат | `docs/development/filters.md`, `docs/development/search-api.md` | `fix(entries): убрать противоречивый roomId из публичных фильтров` | не начато |
 | **M-11** | Включить `bodyMd` в hash идемпотентного создания записи | `docs/development/entries.md`, `docs/development/api-conventions.md` | `fix(entries): включать bodyMd в хеш идемпотентности` | не начато |
 | **M-12** | Блокировка строки/условные UPDATE при переходах статусов записи | `docs/development/entries.md`, `docs/development/entry-page.md`, `docs/development/audit.md` | `fix(entries): защитить переходы статусов записи от гонок` | не начато |
@@ -184,7 +184,7 @@
 - [x] M-17: загрузка и сброс формы в `EntryEditPage`
 - [x] M-18: refresh и идемпотентность XHR-загрузки
 - [x] M-08: экранирование `ILIKE`-wildcard
-- [ ] M-09: единая длина slug тегов
+- [x] M-09: единая длина slug тегов
 - [ ] M-10: убрать противоречивый `roomId`
 - [ ] M-11: `bodyMd` в idempotency hash
 - [ ] M-12: блокировки переходов статусов записи

@@ -15,7 +15,7 @@ Endpoint публичный: гостю и авторизованному пол
 - `limit` — размер страницы, 1–100, по умолчанию 20;
 - `cursor` — `nextCursor` из предыдущего ответа; использует `search_after` и исключает `from`;
 - `sort` — `relevance` или `createdAt|updatedAt|publishedAt|viewsCount:asc|desc`;
-- фильтры `CAT-03`: `type`, `categoryId` с потомками, `tag`, `tags`, `tagsMode`, `authorId`, `dateFrom`, `dateTo`, `language`, `isTemplate`, зарезервированный `roomId`.
+- фильтры `CAT-03`: `type`, `categoryId` с потомками, `tag`, `tags`, `tagsMode`, `authorId`, `dateFrom`, `dateTo`, `language`, `isTemplate`; `roomId` в публичном поиске не принимается до реализации комнат (`M-10`). Slug тегов фильтруется с лимитом 50 символов (`M-09`).
 
 `dateFrom`/`dateTo` применяются к `createdAt`; для даты без времени `dateTo` расширяется до конца дня UTC. Некорректный диапазон возвращает `400 INVALID_DATE_RANGE`.
 

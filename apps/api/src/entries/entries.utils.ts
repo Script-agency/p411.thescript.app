@@ -5,7 +5,7 @@ export function normalizeTagName(raw: string): string {
 }
 
 export function slugifyTag(name: string): string {
-  return slugify(name, 40) || 'tag';
+  return slugify(name, 50) || 'tag';
 }
 
 export function normalizeTagNames(tags: string[] | undefined): string[] {
