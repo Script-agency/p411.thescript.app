@@ -1088,6 +1088,10 @@ export async function fetchAuditEvents(params: {
   return apiRequest<AuditListResponse>(`/admin/audit${query ? `?${query}` : ''}`);
 }
 
+export async function fetchPublicSettings(): Promise<PlatformSettings> {
+  return apiRequest<PlatformSettings>('/settings/public');
+}
+
 export async function fetchPlatformSettings(): Promise<PlatformSettings> {
   return apiRequest<PlatformSettings>('/admin/settings');
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiError, resetPassword } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { usePlatformSettings } from '../settings/PlatformSettingsContext';
 import { Alert } from '../ui/Alert';
 import { userErrorMessage } from '../ui/errors';
 
@@ -10,6 +11,8 @@ export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { clearSession } = useAuth();
+  const { limits } = usePlatformSettings();
+  const minPasswordLength = limits.minPasswordLength;
   const token = searchParams.get('token');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -25,8 +28,8 @@ export function ResetPasswordPage() {
       return;
     }
 
-    if (password.length < 10) {
-      setError('Пароль должен содержать не менее 10 символов.');
+    if (password.length < minPasswordLength) {
+      setError(`Пароль должен содержать не менее ${minPasswordLength} символов.`);
       return;
     }
 
@@ -92,11 +95,11 @@ export function ResetPasswordPage() {
               name="password"
               autoComplete="new-password"
               required
-              minLength={10}
+              minLength={minPasswordLength}
               maxLength={200}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="Минимум 10 символов"
+              placeholder={`Минимум ${minPasswordLength} символов`}
             />
           </label>
 

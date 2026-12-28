@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 
 import { apiRequest, ApiError } from '../api';
 import { ResendEmailForm } from '../components/ResendEmailForm';
+import { usePlatformSettings } from '../settings/PlatformSettingsContext';
 import { Alert } from '../ui/Alert';
 import { userErrorMessage } from '../ui/errors';
 
@@ -11,6 +12,8 @@ interface RegisterResponse {
 }
 
 export function RegisterPage() {
+  const { limits } = usePlatformSettings();
+  const minPasswordLength = limits.minPasswordLength;
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
@@ -32,8 +35,8 @@ export function RegisterPage() {
       return;
     }
 
-    if (password.length < 10) {
-      setError('Пароль должен содержать не менее 10 символов');
+    if (password.length < minPasswordLength) {
+      setError(`Пароль должен содержать не менее ${minPasswordLength} символов`);
       return;
     }
 
@@ -89,7 +92,9 @@ export function RegisterPage() {
       <div className="auth-card">
         <p className="eyebrow">Регистрация</p>
         <h1 className="auth-title">Создать аккаунт</h1>
-        <p className="lead">Пароль должен содержать не менее 10 символов, включая букву и цифру.</p>
+        <p className="lead">
+          Пароль должен содержать не менее {minPasswordLength} символов, включая букву и цифру.
+        </p>
 
         <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
           <label>
@@ -128,11 +133,11 @@ export function RegisterPage() {
               name="password"
               autoComplete="new-password"
               required
-              minLength={10}
+              minLength={minPasswordLength}
               maxLength={200}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="Минимум 10 символов"
+              placeholder={`Минимум ${minPasswordLength} символов`}
             />
           </label>
 

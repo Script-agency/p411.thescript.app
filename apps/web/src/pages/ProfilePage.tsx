@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { apiRequest, updateProfile, uploadAvatar } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { ForbiddenState, LoadingState } from '../components/states';
+import { usePlatformSettings } from '../settings/PlatformSettingsContext';
 import { useTheme } from '../theme/ThemeProvider';
 import { Alert } from '../ui/Alert';
 import { userErrorMessage } from '../ui/errors';
@@ -11,6 +12,8 @@ import { THEME_OPTIONS, normalizeThemePreference } from '../theme/theme';
 
 export function ProfilePage() {
   const { user, status, updateUser } = useAuth();
+  const { limits } = usePlatformSettings();
+  const minPasswordLength = limits.minPasswordLength;
   const { preference } = useTheme();
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<unknown>(null);
@@ -93,8 +96,10 @@ export function ProfilePage() {
     const newPassword = String(formData.get('newPassword') ?? '');
     const confirmation = String(formData.get('newPasswordConfirmation') ?? '');
 
-    if (newPassword.length < 10) {
-      setPasswordError(new Error('Новый пароль должен содержать не менее 10 символов.'));
+    if (newPassword.length < minPasswordLength) {
+      setPasswordError(
+        new Error(`Новый пароль должен содержать не менее ${minPasswordLength} символов.`),
+      );
       return;
     }
 
@@ -277,7 +282,7 @@ export function ProfilePage() {
                 name="newPassword"
                 autoComplete="new-password"
                 required
-                minLength={10}
+                minLength={minPasswordLength}
                 maxLength={200}
               />
             </label>

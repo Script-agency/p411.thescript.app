@@ -9,6 +9,7 @@ import {
   type EntryType,
 } from '../api';
 import { LimitExceededState } from '../components/states';
+import { usePlatformSettings } from '../settings/PlatformSettingsContext';
 import { Alert } from '../ui/Alert';
 import { userErrorMessage } from '../ui/errors';
 import { ENTRY_TYPE_LABELS } from './entry-ui';
@@ -76,6 +77,9 @@ export function EntryEditorForm({
   onSubmit,
   onCancelPath,
 }: EntryEditorFormProps) {
+  const { limits } = usePlatformSettings();
+  const maxTagsPerEntry = limits.maxTagsPerEntry;
+  const maxTagLength = limits.maxTagLength;
   const [type, setType] = useState<EntryType>(initialValues.type);
   const [title, setTitle] = useState(initialValues.title);
   const [description, setDescription] = useState(initialValues.description);
@@ -148,13 +152,13 @@ export function EntryEditorForm({
         continue;
       }
 
-      if (next.length >= 10) {
-        setFormError('На запись можно добавить не более 10 тегов.');
+      if (next.length >= maxTagsPerEntry) {
+        setFormError(`На запись можно добавить не более ${maxTagsPerEntry} тегов.`);
         break;
       }
 
-      if (normalized.length > 50) {
-        setFormError('Длина тега не должна превышать 50 символов.');
+      if (normalized.length > maxTagLength) {
+        setFormError(`Длина тега не должна превышать ${maxTagLength} символов.`);
         continue;
       }
 
@@ -181,13 +185,13 @@ export function EntryEditorForm({
       .filter(Boolean);
     const finalTags = [...new Set([...tags, ...pendingTags])];
 
-    if (finalTags.length > 10) {
-      setFormError('На запись можно добавить не более 10 тегов.');
+    if (finalTags.length > maxTagsPerEntry) {
+      setFormError(`На запись можно добавить не более ${maxTagsPerEntry} тегов.`);
       return;
     }
 
-    if (finalTags.some((tag) => tag.length > 50)) {
-      setFormError('Длина тега не должна превышать 50 символов.');
+    if (finalTags.some((tag) => tag.length > maxTagLength)) {
+      setFormError(`Длина тега не должна превышать ${maxTagLength} символов.`);
       return;
     }
 
@@ -217,7 +221,8 @@ export function EntryEditorForm({
   const categoryOptions = flattenCategories(categories);
   const canPublish = allowPublish;
   const isLimitError = Boolean(
-    formError && (formError.includes('не более 10 тегов') || formError.includes('Длина тега')),
+    formError &&
+    (formError.includes(`не более ${maxTagsPerEntry} тегов`) || formError.includes('Длина тега')),
   );
 
   return (
@@ -319,7 +324,9 @@ export function EntryEditorForm({
         <div>
           <div className="field-label-row">
             <span className="field-label">Теги</span>
-            <span className="field-counter">{tags.length}/10</span>
+            <span className="field-counter">
+              {tags.length}/{maxTagsPerEntry}
+            </span>
           </div>
           <div className="tag-picker">
             {tags.map((tag) => (

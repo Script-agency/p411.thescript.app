@@ -45,6 +45,7 @@
 | Код | HTTP | Значение |
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 400 | Ошибка DTO или бизнес-валидации |
+| `SEARCH_RESULT_WINDOW_EXCEEDED` | 400 | Offset-пагинация поиска превышает `max_result_window` 10 000 |
 | `EMAIL_VERIFICATION_TOKEN_INVALID` | 400 | Токен подтверждения email недействителен или истёк |
 | `PASSWORD_RESET_TOKEN_INVALID` | 400 | Токен сброса пароля недействителен или истёк |
 | `INVALID_CURRENT_PASSWORD` | 400 | Неверный текущий пароль при смене пароля |
