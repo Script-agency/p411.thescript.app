@@ -1,4 +1,4 @@
-import type { EntryAuthor as EntryAuthorType } from '../api';
+import { resolveApiUrl, type EntryAuthor as EntryAuthorType } from '../api';
 
 type EntryAuthorProps = {
   author: EntryAuthorType;
@@ -14,7 +14,7 @@ export function EntryAuthor({ author, compact = false }: EntryAuthorProps) {
       {author.avatarUrl ? (
         <img
           className="entry-author-avatar"
-          src={author.avatarUrl}
+          src={resolveApiUrl(author.avatarUrl)}
           alt={`Аватар ${author.displayName}`}
         />
       ) : (

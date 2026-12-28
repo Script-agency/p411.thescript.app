@@ -1174,7 +1174,11 @@ export function resolveApiUrl(path: string): string {
     return path;
   }
 
-  const base = /^https?:\/\//i.test(apiBaseUrl) ? apiBaseUrl : window.location.origin;
+  const base = /^https?:\/\//i.test(apiBaseUrl)
+    ? apiBaseUrl
+    : typeof window !== 'undefined'
+      ? window.location.origin
+      : 'http://localhost';
   return new URL(path, base).toString();
 }
 

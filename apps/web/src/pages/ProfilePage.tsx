@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
-import { apiRequest, updateProfile, uploadAvatar } from '../api';
+import { apiRequest, resolveApiUrl, updateProfile, uploadAvatar } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { ForbiddenState, LoadingState } from '../components/states';
 import { usePlatformSettings } from '../settings/PlatformSettingsContext';
@@ -171,7 +171,11 @@ export function ProfilePage() {
           <h2 id="profile-avatar-title">Аватар</h2>
           <div className="profile-avatar-row">
             {user.avatarUrl ? (
-              <img className="profile-avatar" src={user.avatarUrl} alt="Аватар пользователя" />
+              <img
+                className="profile-avatar"
+                src={resolveApiUrl(user.avatarUrl)}
+                alt="Аватар пользователя"
+              />
             ) : (
               <div className="profile-avatar profile-avatar--fallback" aria-hidden="true">
                 {user.displayName.slice(0, 1).toUpperCase()}

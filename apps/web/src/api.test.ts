@@ -179,6 +179,16 @@ describe('refreshSession', () => {
   });
 });
 
+describe('resolveApiUrl', () => {
+  it('resolves relative avatar paths against the API base URL', async () => {
+    const { resolveApiUrl } = await import('./api');
+    expect(resolveApiUrl('/api/v1/avatars/user-1')).toBe(
+      `${new URL(apiBaseUrl).origin}/api/v1/avatars/user-1`,
+    );
+    expect(resolveApiUrl('https://cdn.example/avatar.png')).toBe('https://cdn.example/avatar.png');
+  });
+});
+
 describe('logout', () => {
   it('calls the idempotent logout endpoint without a refresh retry', async () => {
     const fetchMock = vi

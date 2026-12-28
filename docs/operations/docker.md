@@ -58,7 +58,7 @@ pnpm stage:up
 | PostgreSQL | `localhost:55432` в текущем локальном `.env` |
 | Redis | `localhost:56379` в текущем локальном `.env` |
 
-Nginx проксирует `/api/` в сервис `api:3000` и отдаёт SPA для остальных путей. Поэтому `VITE_API_URL` собирается как `/api/v1`. За Caddy/TLS Nginx сохраняет входящие `X-Forwarded-Proto` и `X-Request-Id`, подставляя `$scheme`/`$request_id` только при их отсутствии (`M-13`).
+Nginx проксирует `/api/` в сервис `api:3000` и отдаёт SPA для остальных путей. Поэтому `VITE_API_URL` собирается как `/api/v1`. За Caddy/TLS Nginx сохраняет входящие `X-Forwarded-Proto` и `X-Request-Id`, подставляя `$scheme`/`$request_id` только при их отсутствии (`M-13`). Ссылка health в футере SPA и относительные URL аватаров строятся от `apiBaseUrl`/`resolveApiUrl`, поэтому корректны и при отдельном origin API (`Low-2`).
 
 ## 3. Docker-образы
 

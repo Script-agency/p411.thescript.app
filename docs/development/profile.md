@@ -31,7 +31,7 @@
 - максимальный размер — 2 MB;
 - проверяется не только MIME клиента, но и магические байты сигнатуры (PNG `89 50 4E 47...`, JPEG `FF D8 FF`, WebP `RIFF....WEBP`); несовпадение возвращает `400 AVATAR_INVALID_SIGNATURE` (`M-02`);
 - файл сохраняется в приватный S3/Silo по ключу `avatars/{userId}/avatar`;
-- в БД сохраняется URL вида `/api/v1/avatars/{userId}?v=...`;
+- в БД сохраняется URL вида `/api/v1/avatars/{userId}?v=...`; SPA разрешает относительный `avatarUrl` через `resolveApiUrl` от `VITE_API_URL`/origin (`Low-2`);
 - публичный endpoint потоково отдаёт файл из S3 с `X-Content-Type-Options: nosniff`; для URL с `?v=` используется `Cache-Control: public, max-age=31536000, immutable`, без версии — `public, max-age=3600` (`M-02`);
 - при загрузке нового файла старый перезаписывается.
 

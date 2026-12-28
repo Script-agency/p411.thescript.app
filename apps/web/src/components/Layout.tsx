@@ -240,7 +240,6 @@ function Topbar({ apiState }: { apiState: ApiState }) {
 export function Layout() {
   const location = useLocation();
   const [apiState, setApiState] = useState<ApiState>('checking');
-  const locationKey = `${location.pathname}${location.search}${location.hash}`;
   const pageTitle = routeTitle(location.pathname);
 
   useEffect(() => {
@@ -277,7 +276,7 @@ export function Layout() {
         Перейти к основному содержимому
       </a>
 
-      <Topbar key={locationKey} apiState={apiState} />
+      <Topbar apiState={apiState} />
 
       <main id="main-content" tabIndex={-1}>
         <Outlet />
@@ -289,7 +288,7 @@ export function Layout() {
 
       <footer className="footer">
         <span>{APP_NAME} · веб-платформа обмена знаниями</span>
-        <a href="/api/v1/health/live">/api/v1/health/live</a>
+        <a href={`${apiBaseUrl}/health/live`}>{`${apiBaseUrl}/health/live`}</a>
       </footer>
     </div>
   );
